@@ -72,7 +72,9 @@
 
 /* main */
 .main { padding: 0 var(--g) 48px; }
+.app.header-static .top { position: relative; }
 .bar { position: sticky; top: 72px; z-index: 4; margin: 0 calc(-1 * var(--g)); padding: 24px var(--g) 16px; background: linear-gradient(var(--canvas) 78%, transparent); }
+.app.header-static .bar { top: 0; }
 .app:not([data-bg="off"]) .bar { background: transparent; }
 .app:not([data-bg="off"]) .top { border-bottom-color: transparent; }
 .app:not([data-bg="off"]) .top { background: color-mix(in srgb, var(--canvas) 55%, transparent); }

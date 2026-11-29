@@ -116,6 +116,8 @@ export class MarginApp {
     this.app.classList.toggle('margin-ui-still', !s.uiEffects);
     const prev = this.settings;
     this.settings = s;
+    this.app.classList.toggle('header-static', this.settings.headerStatic);
+    if (prev.headerStatic !== s.headerStatic) this.syncHeroAway();
     if (this.filter.update(s)) this.repaint();
     if ((prev.appFeed !== s.appFeed || prev.rerank !== s.rerank) && this.tab === 'rcmd') this.reload();
     if (prev.classicSources.join() !== s.classicSources.join()) {
@@ -152,6 +154,7 @@ export class MarginApp {
     this.app.dataset.homeWidth = this.settings.homeWidth;
     this.app.classList.toggle('margin-reduce', this.settings.reduceMotion);
     this.app.classList.toggle('margin-ui-still', !this.settings.uiEffects);
+    this.app.classList.toggle('header-static', this.settings.headerStatic);
     this.sunMoon.set(t, !reducedMotion());
     this.bg.apply(this.settings.bg, t, this.settings.palette).then(() => this.panel?.sync(this.settings));
   }
@@ -232,7 +235,7 @@ export class MarginApp {
 
   private syncHeroAway(): void {
     let away = false;
-    if (this.app.isConnected && !this.settings.homeHide.includes('search') && !this.app.classList.contains('hs-open')) {
+    if (!this.settings.headerStatic && this.app.isConnected && !this.settings.homeHide.includes('search') && !this.app.classList.contains('hs-open')) {
       const headRect = this.headEl.getBoundingClientRect();
       const heroRect = this.heroEl.getBoundingClientRect();
       const headerBottom = headRect.bottom || 72;

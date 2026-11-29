@@ -35,6 +35,7 @@ import { WatchHdrController } from './watch-hdr';
 const LISTEN_ICON = '<g data-iconmcp="headphones" transform="scale(1.5)" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 10 L2.25 8 A5.75 5.75 0 0 1 13.75 8 L13.75 10"/><rect x="2.25" y="9" width="3.25" height="4.75" rx="1"/><rect x="10.5" y="9" width="3.25" height="4.75" rx="1"/></g>';
 
 export type SkinKind = 'watch' | 'search' | 'page' | 'live';
+const hasCommentHash = () => /^#(?:reply\d+|comment)/i.test(location.hash);
 
 /**
  * 播放页：不替换 B 站原生播放器、弹幕、评论，只做两件事——
@@ -153,7 +154,7 @@ export class WatchSkin {
     this.media.addEventListener('change', () => this.applyTheme(false));
     // 搜索页没有播放器；普通视频、番剧、列表等换皮页都运行播放器相关设置
     if (kind !== 'search') this.watchScreen();
-    if (isWatch) { this.watchHeaderAutoHide(); startTriple(); podProgress(); startWatchCard(); }
+    if (isWatch) { this.watchHeaderAutoHide(); this.ensureReplySeek(); startTriple(); podProgress(); startWatchCard(); }
   }
 
   update(s: Settings): void {
@@ -162,6 +163,8 @@ export class WatchSkin {
     this.app.classList.toggle('margin-ui-still', !s.uiEffects);
     const prev = this.settings;
     this.settings = s;
+    document.documentElement.classList.toggle('margin-header-static', this.settings.headerStatic);
+    this.app.classList.toggle('header-static', this.settings.headerStatic);
     if (this.kind === 'watch') {
       this.syncPlayerCompatibility();
       this.hdr?.update(s);
@@ -173,7 +176,7 @@ export class WatchSkin {
       this.wideDone = '';
       this.screenSync?.();
     }
-    if (prev.watchHeaderHide !== s.watchHeaderHide) this.syncHeaderHide?.();
+    if (prev.watchHeaderHide !== s.watchHeaderHide || prev.headerStatic !== s.headerStatic) this.syncHeaderHide?.();
     this.head.setMsgRemind(s.msgRemind);
     this.panel.sync(s);
   }
@@ -200,6 +203,8 @@ export class WatchSkin {
     this.bgApp.dataset.theme = t;
     this.app.classList.toggle('margin-reduce', this.settings.reduceMotion);
     this.app.classList.toggle('margin-ui-still', !this.settings.uiEffects);
+    document.documentElement.classList.toggle('margin-header-static', this.settings.headerStatic);
+    this.app.classList.toggle('header-static', this.settings.headerStatic);
     this.bgApp.classList.toggle('margin-reduce', this.settings.reduceMotion);
     this.head.sunMoon.set(t, animate && !reducedMotion());
     const mode = this.settings.bg.mode;
@@ -219,6 +224,31 @@ export class WatchSkin {
       this.update(await loadSettings().catch(() => this.settings));
       toast(this.app, '主题设置保存失败，请重试');
     }
+  }
+
+  /** 评论组件可能在进入视口后才挂载。仅在原站还没滚动时补一次定位。 */
+  private ensureReplySeek(): void {
+    let stopWaiting: (() => void) | undefined;
+    let timer = 0;
+    const seek = () => {
+      stopWaiting?.();
+      clearTimeout(timer);
+      if (!/^#reply\d+/i.test(location.hash)) return;
+      const url = location.href;
+      const stop = every(100, () => {
+        if (document.querySelector('[data-server-rendered]')) return;
+        stop();
+        timer = window.setTimeout(() => {
+          if (location.href !== url || scrollY > 4) return;
+          const r = document.getElementById('commentapp')?.getBoundingClientRect();
+          if (!r || r.top < innerHeight) return;
+          scrollTo({ top: Math.max(0, scrollY + r.top - (this.settings.headerStatic ? 24 : 96)), behavior: 'instant' });
+        }, 1000);
+      }, { immediate: true });
+      stopWaiting = stop;
+    };
+    addEventListener('hashchange', seek);
+    seek();
   }
 
   private syncPlayerCompatibility(): void {
@@ -511,7 +541,7 @@ export class WatchSkin {
       const started = performance.now();
       let stableSince = started, lastTop = NaN, lastHeight = NaN, entered = playerScreen() === 'wide';
       const align = () => {
-        if (!this.settings.wide || this.settings.autoWeb || keyOf() !== bv || document.fullscreenElement || Math.abs(scrollY - startY) > 2) return;
+        if (!this.settings.wide || this.settings.autoWeb || hasCommentHash() || keyOf() !== bv || document.fullscreenElement || Math.abs(scrollY - startY) > 2) return;
         const p = player(), screen = playerScreen(), now = performance.now();
         if (!p || screen !== 'wide') {
           if (!entered && screen === 'normal' && now - started < 1000) requestAnimationFrame(align);
@@ -521,7 +551,7 @@ export class WatchSkin {
         const r = p.getBoundingClientRect();
         if (r.top !== lastTop || r.height !== lastHeight) { stableSince = now; lastTop = r.top; lastHeight = r.height; }
         if (now - stableSince < 120 && now - started < 1000) { requestAnimationFrame(align); return; }
-        const top = Math.max(this.host.getBoundingClientRect().bottom + 12, (innerHeight - r.height) / 2);
+        const top = Math.max(this.settings.headerStatic ? 16 : this.host.getBoundingClientRect().bottom + 12, (innerHeight - r.height) / 2);
         scrollTo({ top: Math.max(0, scrollY + r.top - top), behavior: 'instant' });
       };
       requestAnimationFrame(align);
@@ -531,6 +561,7 @@ export class WatchSkin {
       if (document.querySelector('[data-server-rendered]')) return;
       // 自动网页全屏优先；和宽屏同时开启时不再点宽屏
       if (this.settings.autoWeb && bv !== this.autoDone) {
+        if (hasCommentHash()) { this.autoDone = bv; return; }
         const p = player(), btn = webBtn(), v = video();
         if (!p || !btn || !v || (v as HTMLVideoElement).readyState < 1) return;
         this.autoDone = bv;
@@ -546,7 +577,7 @@ export class WatchSkin {
       const screen = playerScreen(), startY = scrollY;
       if ((screen === 'normal' || screen === 'wide') && !document.fullscreenElement) {
         if (screen === 'normal') btn.click();
-        alignWide(bv, startY);
+        if (!hasCommentHash()) alignWide(bv, startY);
       }
     }, { immediate: true });
     document.addEventListener('fullscreenchange', () => sync());
@@ -560,13 +591,14 @@ export class WatchSkin {
     let hidden = false;
     let hovering = false;
     let lastY = scrollY;
+    const enabled = () => this.settings.watchHeaderHide && !this.settings.headerStatic;
     const pinned = () =>
       hovering
       || !!top.querySelector('input:focus, textarea:focus, [contenteditable]:focus')
       || this.app.classList.contains('sheeted')
       || !!this.app.querySelector('.cp[data-open="true"], .cm[data-state="open"], .dw:not([hidden]), .dp[data-open], .idcl-stage:not([hidden])');
     const setHidden = (next: boolean) => {
-      const want = next && this.settings.watchHeaderHide && !pinned();
+      const want = next && enabled() && !pinned();
       if (want === hidden) return;
       hidden = want;
       this.app.toggleAttribute('data-header-hidden', hidden);
@@ -576,7 +608,7 @@ export class WatchSkin {
       const y = scrollY;
       const dy = y - lastY;
       lastY = y;
-      if (!this.settings.watchHeaderHide) { setHidden(false); return; }
+      if (!enabled()) { setHidden(false); return; }
       if (y <= 24) { setHidden(false); return; }
       if (dy > 8 && y > 88) setHidden(true);
       else if (dy < -6) setHidden(false);
@@ -587,11 +619,11 @@ export class WatchSkin {
     this.app.addEventListener('margin:sheet', () => { if (pinned()) setHidden(false); });
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('pointermove', (e) => {
-      if (this.settings.watchHeaderHide && e.clientY <= 14) setHidden(false);
+      if (enabled() && e.clientY <= 14) setHidden(false);
     }, { passive: true });
     this.syncHeaderHide = () => {
       lastY = scrollY;
-      if (!this.settings.watchHeaderHide) setHidden(false);
+      if (!enabled()) setHidden(false);
     };
   }
 }

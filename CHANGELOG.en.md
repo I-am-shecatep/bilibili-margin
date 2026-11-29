@@ -4,6 +4,20 @@
 
 New entries are grouped under Added, Changed, and Fixed, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version headings link to their GitHub releases. The display version and the browser update version are recorded separately so the latter can keep increasing for automatic updates.
 
+## [v0.7.5](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.5) · 2026-11-29 · Page-top header, inline replies, and portrait player fixes
+
+### Added
+
+- Added “Keep header at the top of the page” (`headerStatic`, off by default) under Settings → Search & Header. The header sits at the top of watch, home, and takeover pages and scrolls away with the content. Enabling it automatically disables watch-page header auto-hide on scroll.
+- Added an inline Reply box to Replies to Me and @ Mentions in Message Center. Use `Ctrl/Cmd+Enter` to send. Drafts survive submission errors and background refreshes, and View Original Comment jumps directly to the comment (#277).
+
+### Fixed
+
+- Fixed portrait video overflow (#279, #278). Removed `height: 100%` from `.bpx-player-video-area` and kept `min-width: 0` and `min-height: 0` across normal, wide, square, and RTX modes. This keeps Flexbox’s default `min-height: auto` under `overflow: clip` from expanding the video area and shifting the danmaku input over the Like, Coin, and Favorite controls or creator cards. Cleared backgrounds and shadows from the `#bilibili-player-placeholder` subtree to remove the gray box below the input, tightened wrapped video metadata pills to a `14px` radius, and kept `.ms-act.ghost` actions transparent by excluding them from the primary fill.
+- Matched the expanded floating Quick Menu’s surface and text to the active light or dark theme on watch pages (#278).
+- Improved message-list `#reply` links with support for `t.bilibili.com`, `item_id` for comment likes only, `seek_rpid` / `rpid`, stale fragment removal, and an `av` URL fallback. Watch pages preserve `#reply<rpid>` jumps through `autoWeb`, `alignWide`, and lazy `#commentapp` loading (#277).
+- Updated the clipping assertions in `tests/watch-startup.mjs` to check `overflow: clip` and `mask: none`.
+
 ## [v0.7.4](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.4) · 2026-11-28 · Multi-source random throwback feed and native Space header fix
 
 ### Added

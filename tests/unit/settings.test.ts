@@ -65,6 +65,16 @@ describe('settings 迁移（merge / loadSettings）', () => {
     expect(sanitizeSettings({ watchHeaderHide: true })?.watchHeaderHide).toBe(true);
     expect(sanitizeSettings({ watchHeaderHide: 'true' })?.watchHeaderHide).toBe(false);
   });
+  it('静态顶栏默认关闭，可保存并且只接受布尔值', async () => {
+    expect(DEFAULTS.headerStatic).toBe(false);
+    for (const [stored, expected] of [[undefined, false], ['true', false], [false, false], [true, true]] as const) {
+      store.set('margin:settings', { headerStatic: stored });
+      expect((await loadSettings()).headerStatic).toBe(expected);
+      expect(sanitizeSettings({ headerStatic: stored })?.headerStatic).toBe(expected);
+    }
+    await saveSettings({ headerStatic: false });
+    expect((await loadSettings()).headerStatic).toBe(false);
+  });
   it('旧设置使用经典搜索，切换新版可以保存和重新载入', async () => {
     store.set('margin:settings', {});
     expect((await loadSettings()).searchStyle).toBe('classic');

@@ -221,6 +221,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const cfsS = segmented<string>([['14', '14'], ['15', '15'], ['16', '16'], ['17', '17']], String(s0.commentSize), (v) => save({ commentSize: Number(v) as 14 | 15 | 16 | 17 }));
   const hoverT = toggle(s0.headHover, '顶栏悬停指示', (v) => save({ headHover: v }));
   const labelsT = toggle(s0.headLabels, '顶栏显示文字', (v) => save({ headLabels: v }));
+  const headerStaticT = toggle(s0.headerStatic, '顶栏固定在页面顶部', (v) => save({ headerStatic: v }));
   const feedLayout = segmented<Settings['feedLayout']>([['classic', '经典'], ['sidebar', '左侧关注']], s0.feedLayout, v => save({ feedLayout: v }));
   const dfsS = segmented<string>([['14', '14'], ['16', '16'], ['18', '18'], ['20', '20']], String(s0.dynamicSize), (v) => save({ dynamicSize: Number(v) as 14 | 16 | 18 | 20 }));
   const feedAutoT = toggle(s0.feedAutoRefresh, '动态自动刷新', (v) => save({ feedAutoRefresh: v }));
@@ -720,6 +721,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('Ctrl+K 打开命令面板', 'B 站自己没有 Ctrl+K；和浏览器或其他扩展冲突时关掉，按 / 照样能打开', cmdKT),
     row('悬停指示', '指示条跟随鼠标移到的顶栏图标；关闭后跟随点击', hoverT),
     row('顶栏显示文字', '在快捷入口图标旁显示名称，默认关闭', labelsT),
+    row('顶栏固定在页面顶部', '开启后顶栏停留在页面最上方随页面滚走，不再跟随滚动悬浮遮挡内容', headerStaticT),
     drawer('顶栏入口', () => { const n = get().headHide.length; return n ? `已隐藏 ${n} 个` : '全部显示'; },
       h('p', { class: 'sd-note' }, '关掉的入口不在顶栏显示；用箭头调整快捷入口顺序。「设置」始终保留'),
       headList, h('div', { class: 'hl-foot' }, headReset)));
@@ -774,6 +776,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('X 式重排', '按你的观看历史重新排：常看完的 UP 往前，秒退和「不感兴趣」的往后，混入关注的人 48 小时内的新稿，看过的不再出现。只在本机计算，可和 App 推荐流一起用', rankT));
 
   const deps: [HTMLElement, ...(() => boolean)[]][] = [
+    [watchHeaderHideT, off(headerStaticT)],
     [sponsorT, on(externalT)],         // 小电视空降助手（background/sponsor）
     [updateInterval, on(externalT)],   // 更新提醒查 GitHub（background/update-reminder）
     // 「检查更新」按钮保持可点：外部服务关闭时点击会提示去隐私分类开启（reported-20261118 回归）
@@ -867,6 +870,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       glass.set(s.glass);
       hoverT.setAttribute('aria-checked', String(s.headHover));
       labelsT.setAttribute('aria-checked', String(s.headLabels));
+      headerStaticT.setAttribute('aria-checked', String(s.headerStatic));
       feedLayout.set(s.feedLayout);
       dfsS.set(String(s.dynamicSize));
       feedAutoT.setAttribute('aria-checked', String(s.feedAutoRefresh));

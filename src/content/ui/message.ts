@@ -1,6 +1,6 @@
 import type { Settings } from '../../shared/settings';
 import { nav } from '../api/http';
-import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, messages, readAllMessages, readAllSessions, replies, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type Session, type Unread } from '../api/msg';
+import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, messages, readAllMessages, readAllSessions, replies, replyNotice, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type ReplyTarget, type Session, type Unread } from '../api/msg';
 import { dayBucket, fmtAgo, h, icon, ICONS } from './dom';
 import { openLightbox } from './lightbox';
 import { toast } from './controls';
@@ -115,7 +115,7 @@ export class MessageApp {
   /** 重拉当前视图：私信豁免（护草稿）；被动轮询 / 焦点回归在已翻页或已往下滚时只更新未读角标，不清空列表打断阅读。 */
   private async hardRefresh(mode: 'poll' | 'return' | 'manual'): Promise<void> {
     if (this.view === 'whisper') return;
-    if (mode !== 'manual' && Date.now() - this.shownAt < 10_000) return;
+    if (mode !== 'manual' && (Date.now() - this.shownAt < 10_000 || this.pane.querySelector('.ms-reply-box'))) return;
     if (mode === 'manual') {
       void this.refreshUnread();
       this.show();
@@ -124,7 +124,7 @@ export class MessageApp {
     const view = this.view, gen = this.gen;
     this.shownAt = Date.now();
     const u = await this.refreshUnread();
-    if (gen !== this.gen || this.view !== view) return;
+    if (gen !== this.gen || this.view !== view || this.pane.querySelector('.ms-reply-box')) return;
     const top = this.shell.app.scrollTop;
     if (this.feedPage > 1 || top > 40) return;
     if (mode === 'poll') {
@@ -322,20 +322,84 @@ export class MessageApp {
     const badge = n.kind === 'like' ? icon(ICONS.heart)
       : n.kind === 'at' ? document.createTextNode('@') : icon(ICONS.message);
     const showQuote = n.quote && n.quote !== n.title;
+    const main = h('div', { class: 'ms-main' },
+      h('div', { class: 'ms-line' },
+        h('p', { class: 'ms-sent' }, h('span', { class: 'ms-who' }, ...who), ' ', h('span', { class: 'ms-verb' }, n.verb),
+          n.title ? h('a', { class: 'ms-obj', href: n.url || '#', ...ext }, n.title) : null),
+        h('time', {}, fmtAgo(n.time))),
+      // 先给上下文（你被回复 / @ 的那条），再给对方说的话；引用用左侧细线而不是同样的正文，避免短句看起来像两句回复（评论区 K-aloy）
+      showQuote ? h('a', { class: 'ms-quote', href: n.url || '#', ...ext }, h('span', { class: 'ms-q-k' }, n.kind === 'reply' ? '你的评论' : '原文'), n.quote) : null,
+      n.content ? h('p', { class: 'ms-text' }, n.content) : null);
+    if (n.kind === 'reply' || n.kind === 'at') {
+      const link = (label: string) => h('a', { class: 'ms-act ghost', href: n.url, ...ext }, icon(ICONS.message), label);
+      const target = n.replyTarget;
+      if (target) {
+        const button = h('button', { class: 'ms-act ghost ms-reply-btn', type: 'button', 'aria-expanded': 'false' }, icon(ICONS.message), '回复');
+        const acts = h('div', { class: 'ms-acts' }, button, n.url ? link('查看原评论') : null);
+        main.append(acts);
+        button.addEventListener('click', () => {
+          const box = main.querySelector('.ms-reply-box');
+          if (box) { box.remove(); button.setAttribute('aria-expanded', 'false'); }
+          else this.openReply(target, u?.name, main, acts, button);
+        });
+      } else if (n.url) {
+        main.append(h('div', { class: 'ms-acts' }, link(n.kind === 'reply' ? '去回复' : '查看原内容')));
+      }
+    }
     return h('article', { class: `ms-row ${n.kind}` },
       h('a', { class: 'ms-faces', href: u ? `https://space.bilibili.com/${u.mid}` : '#', 'aria-label': u ? `${u.name} 的个人空间` : '个人空间', ...ext },
         ...n.users.slice(0, n.kind === 'like' ? 3 : 1).map((x) => h('img', { class: 'ms-face', src: x.face ? `${x.face}@80w_80h_1c.webp` : '', alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' })),
         h('i', { class: 'ms-badge' }, badge)),
-      h('div', { class: 'ms-main' },
-        h('div', { class: 'ms-line' },
-          h('p', { class: 'ms-sent' }, h('span', { class: 'ms-who' }, ...who), ' ', h('span', { class: 'ms-verb' }, n.verb),
-            n.title ? h('a', { class: 'ms-obj', href: n.url || '#', ...ext }, n.title) : null),
-          h('time', {}, fmtAgo(n.time))),
-        // 先给上下文（你被回复 / @ 的那条），再给对方说的话；引用用左侧细线而不是同样的正文，避免短句看起来像两句回复（评论区 K-aloy）
-        showQuote ? h('a', { class: 'ms-quote', href: n.url || '#', ...ext }, h('span', { class: 'ms-q-k' }, n.kind === 'reply' ? '你的评论' : '原文'), n.quote) : null,
-        n.content ? h('p', { class: 'ms-text' }, n.content) : null,
-        n.kind === 'reply' && n.url ? h('div', { class: 'ms-acts' }, h('a', { class: 'ms-act ghost', href: n.url, ...ext }, icon(ICONS.message), '去回复')) : null),
+      main,
       n.image ? h('a', { class: 'ms-thumb', href: n.url || '#', 'aria-label': n.title ? `打开「${n.title}」` : '打开原内容', ...ext }, h('img', { src: `${n.image}@240w_150h_1c.webp`, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' })) : null);
+  }
+
+  private openReply(target: ReplyTarget, name: string | undefined, main: HTMLElement, acts: HTMLElement, button: HTMLButtonElement): void {
+    const placeholder = name ? `回复 @${name}` : '写下回复';
+    const input = h('textarea', { class: 'ms-reply-in', rows: 2, maxlength: 1000, placeholder, 'aria-label': placeholder });
+    const error = h('p', { class: 'ms-reply-err', role: 'status', hidden: true });
+    const cancel = h('button', { class: 'ms-act ghost', type: 'button' }, '取消');
+    const send = h('button', { class: 'ms-act', type: 'submit' }, '发送');
+    const box = h('form', { class: 'ms-reply-box' }, input, error, h('div', { class: 'ms-reply-foot' }, cancel, send));
+    let sending = false;
+    const close = () => {
+      box.remove();
+      button.setAttribute('aria-expanded', 'false');
+      button.focus();
+    };
+    const setSending = (value: boolean) => {
+      sending = value;
+      input.disabled = button.disabled = cancel.disabled = send.disabled = value;
+      send.textContent = value ? '发送中…' : '发送';
+    };
+    cancel.addEventListener('click', close);
+    box.addEventListener('keydown', e => {
+      if (e.isComposing || sending) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.requestSubmit(); }
+    });
+    box.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (sending) return;
+      error.hidden = true;
+      setSending(true);
+      try {
+        const sent = await replyNotice(target, input.value);
+        input.value = '';
+        main.append(h('p', { class: 'ms-replied' }, `我回复：${sent.message}`));
+        toast(this.shell.app, '回复已发送');
+        setSending(false);
+        close();
+      } catch (e) {
+        error.textContent = e instanceof Error ? e.message : '发送失败，请重试';
+        error.hidden = false;
+        setSending(false);
+        input.focus();
+      }
+    });
+    acts.after(box);
+    button.setAttribute('aria-expanded', 'true');
+    input.focus();
   }
 
   // ---- 私信 ----

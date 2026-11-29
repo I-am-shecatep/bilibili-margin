@@ -1,5 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { postForm } from './http';
+
 const https = (u: unknown) => String(u ?? '').replace(/^\/\//, 'https://').replace(/^http:/, 'https:');
+const posId = (v: unknown) => {
+  const s = String(v ?? '').trim();
+  return /^[1-9]\d*$/.test(s) ? s : '';
+};
 const BASE = { build: '0', mobi_app: 'web' };
 
 /** 跨标签页「消息已读」信号。顶栏消息入口是 target=_blank，页内 CustomEvent 传不过去，
@@ -45,28 +51,45 @@ async function get<T>(url: string, params: Record<string, string | number> = {})
 }
 
 export interface Person { mid: number; name: string; face: string }
+export interface ReplyTarget { type: number; oid: string; root: string; parent: string }
 export interface Notice {
   id: number; kind: 'reply' | 'at' | 'like' | 'system';
   users: Person[]; more: number; time: number;
   verb: string; content: string; quote: string; title: string; image: string; url: string;
+  replyTarget?: ReplyTarget;
 }
 export interface Page { list: Notice[]; cursor: { id: number; time: number } | null; top?: string }
 export interface Unread { reply: number; at: number; like: number; system: number; chat: number }
 
-/**
- * 通知跳转链接：B 站 msgfeed 的 uri 现在返回裸链接（不再拼 #reply 锚点），点过去定位不到那条评论。
- * rpid 从两处兜底取：① item 的 id 字段（source_id=对方的新评论，target_id / root_id=我的评论）；
- * ② native_uri 的 comment_secondary_id / comment_root_id 参数（like 接口的 id 字段已被删光，rpid 只在这里）。
- * 已带锚点的链接和非主站链接原样返回。
- */
-function jumpUrl(kind: 'reply' | 'at' | 'like', item: any): string {
-  const u = https(item?.uri);
-  if (!u || !/^https:\/\/www\.bilibili\.com\//.test(u) || /#reply\d+/.test(u)) return u;
-  const n = String(item?.native_uri ?? '');
-  const ids = kind === 'like' ? [] : [item.source_id, item.target_id, item.root_id];
-  const rpid = [...ids.map(Number), Number(/comment_secondary_id=(\d+)/.exec(n)?.[1]), Number(/comment_root_id=(\d+)/.exec(n)?.[1])]
-    .find((x) => Number.isInteger(x) && x > 0) ?? 0;
-  return rpid ? `${u}#reply${rpid}` : u;
+/** 通知的裸链接从消息字段或客户端链接补评论锚点。 */
+export function jumpUrl(kind: 'reply' | 'at' | 'like', item: any): string {
+  let u = https(item?.uri);
+  const native = String(item?.native_uri ?? '');
+  if (!u) {
+    const aid = /^bilibili:\/\/video\/(\d+)/.exec(native)?.[1];
+    if (aid) u = `https://www.bilibili.com/video/av${aid}`;
+  }
+  if (!u || /#reply\d+/.test(u) || !/^https:\/\/(?:www|t|m|opus)\.bilibili\.com\//.test(u)) return u;
+  const params = new URLSearchParams(native.split('?')[1]?.split('#')[0]);
+  const nativeIds = ['comment_secondary_id', 'comment_root_id', 'seek_rpid', 'comment_id', 'rpid'].map(key => params.get(key));
+  const ids = kind === 'like'
+    ? [item?.type === 'reply' ? item?.item_id : undefined, ...nativeIds]
+    : [item?.source_id, item?.target_id, item?.root_id, ...nativeIds];
+  const rpid = ids.map(posId).find(Boolean);
+  return rpid ? `${u.split('#')[0]}#reply${rpid}` : u;
+}
+
+function parseReplyTarget(item: any): ReplyTarget | undefined {
+  const type = Number(item?.business_id);
+  const oid = posId(item?.subject_id), parent = posId(item?.source_id), root = posId(item?.root_id) || parent;
+  return Number.isInteger(type) && type > 0 && oid && parent ? { type, oid, root, parent } : undefined;
+}
+
+export async function replyNotice(target: ReplyTarget, message: string): Promise<{ rpid: string; message: string }> {
+  const text = message.trim();
+  if (!text) throw new Error('回复内容不能为空');
+  const data = await postForm<any>('/x/v2/reply/add', { type: target.type, oid: target.oid, root: target.root, parent: target.parent, message: text, plat: 1 });
+  return { rpid: String(data?.reply?.rpid_str ?? data?.reply?.rpid ?? ''), message: String(data?.reply?.content?.message ?? text) };
 }
 
 const person = (u: any): Person => ({ mid: u?.mid ?? 0, name: u?.nickname ?? u?.name ?? '', face: https(u?.avatar ?? u?.face) });
@@ -100,6 +123,7 @@ export async function replies(c: Page['cursor']): Promise<Page> {
       verb: `回复了我的${VERB[x.item?.type] ?? '内容'}`, content: x.item?.source_content ?? '',
       quote: x.item?.target_reply_content || x.item?.root_reply_content || x.item?.title || '',
       title: x.item?.title ?? '', image: https(x.item?.image), url: jumpUrl('reply', x.item),
+      replyTarget: parseReplyTarget(x.item),
     })),
     cursor: d.cursor && !d.cursor.is_end ? { id: d.cursor.id, time: d.cursor.time } : null,
   };
@@ -112,6 +136,7 @@ export async function ats(c: Page['cursor']): Promise<Page> {
       id: x.id, kind: 'at', users: [person(x.user)], more: 0, time: x.at_time,
       verb: `在${VERB[x.item?.type] ?? '内容'}中 @ 了我`, content: x.item?.source_content ?? '', quote: x.item?.title ?? '',
       title: x.item?.title ?? '', image: https(x.item?.image), url: jumpUrl('at', x.item),
+      replyTarget: parseReplyTarget(x.item),
     })),
     cursor: d.cursor && !d.cursor.is_end ? { id: d.cursor.id, time: d.cursor.time } : null,
   };

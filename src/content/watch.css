@@ -64,12 +64,13 @@ html.margin-skin body { background: var(--m-canvas) !important; color: var(--m-i
 html.margin-skin #biliMainHeader,
 html.margin-skin .bili-header.fixed-header { display: none !important; }
 #margin-watch-top { position: fixed; top: 0; left: 0; right: 0; z-index: 10000; height: 72px; pointer-events: none; }
+html.margin-header-static #margin-watch-top { position: absolute !important; top: 0; left: 0; right: 0; }
 /* 原生评论图片详情的 bili-popup 默认层级低于顶栏。 */
 html.margin-skin bili-popup { z-index: 10001 !important; }
 #margin-watch-top[hidden] { display: none !important; }
 html.margin-watch .video-container-v1, html.margin-watch .playlist-container { padding-top: 96px !important; }
 /* 「看评论」、#comment 锚点等滚动落点同样让出顶栏（72px + 24px 间距），否则评论标题和输入框会压在顶栏底下；网页全屏或顶栏自动收起后不再让位 */
-html.margin-watch:not(.margin-webscreen):not(.margin-watch-header-hidden) { scroll-padding-top: 96px; }
+html.margin-watch:not(.margin-webscreen):not(.margin-watch-header-hidden):not(.margin-header-static) { scroll-padding-top: 96px; }
 html.margin-watch .follow-btn-inner { background:var(--margin-primary,var(--m-ink))!important;color:var(--margin-primary-fg,var(--m-canvas))!important; }
 
 /* 广告与推广：统一由 global.css 的 html.margin-ads-hide 控制（v0.47） */
@@ -92,7 +93,10 @@ html.margin-watch .video-info-detail svg, html.margin-watch .video-info-detail .
 html.margin-watch #playerWrap { border-radius: var(--m-player-radius); background: transparent !important; }
 /* 播放器后面的黑色占位层：圆角外露出来就是「黑边」 */
 html.margin-watch #bilibili-player-placeholder, html.margin-watch #bilibili-player-placeholder-top,
-html.margin-watch #bilibili-player-placeholder-bottom { background: transparent !important; border-radius: var(--m-player-radius); }
+html.margin-watch #bilibili-player-placeholder-bottom { border-radius: var(--m-player-radius); }
+html.margin-watch #bilibili-player-placeholder, html.margin-watch #bilibili-player-placeholder * {
+  background: transparent !important; box-shadow: none !important;
+}
 html.margin-watch #app.app-v1, html.margin-watch #app { background: transparent !important; }
 /* 原生加载阶段尚未写入 data-screen，先沿用普通模式的圆角。 */
 html.margin-watch .bpx-player-container:not([data-screen]),
@@ -108,8 +112,9 @@ html.margin-watch .bpx-player-container[data-screen="wide"] .bpx-player-video-ar
   border-radius: var(--m-player-radius) var(--m-player-radius) 0 0; overflow: clip;
 }
 html.margin-watch :is(.bpx-player-video-area, .bpx-player-video-perch, .bpx-player-video-wrap) {
-  box-sizing: border-box; width: 100%; height: 100%; padding: 0 !important; border: 0 !important; outline: 0 !important;
+  box-sizing: border-box; min-width: 0; min-height: 0; padding: 0 !important; border: 0 !important; outline: 0 !important;
 }
+html.margin-watch :is(.bpx-player-video-perch, .bpx-player-video-wrap) { width: 100%; height: 100%; }
 html.margin-watch .bpx-player-video-area[data-margin-exact-fit="1"] .bpx-player-video-wrap :is(video, bwp-video) {
   object-fit: cover !important; width: 100% !important; height: 100% !important;
 }
@@ -323,7 +328,7 @@ html.margin-watch .video-info-meta { margin-top: 2px; }
 html.margin-watch .video-info-meta > .video-info-detail-list, html.margin-watch .video-info-detail-list.video-info-detail-content {
   width: fit-content !important; max-width: 100%; flex: 0 1 auto !important;
   display: inline-flex !important; align-items: center; flex-wrap: wrap; gap: 0 !important; height: auto !important;
-  padding: 0 4px; border-radius: 999px; border: 1px solid var(--m-line);
+  padding: 0 4px; border-radius: 14px; border: 1px solid var(--m-line);
   background: color-mix(in srgb, var(--m-surface) 78%, transparent) !important;
   box-shadow: 0 1px 2px rgb(0 0 0 / .04);
 }

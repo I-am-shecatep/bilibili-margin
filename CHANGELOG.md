@@ -4,6 +4,20 @@
 
 新条目按「新增」「改进」「修复」归类，参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。版本标题链接到对应的 GitHub Release。扩展的显示版本和包内更新版本分别记录，包内版本持续递增。
 
+## [v0.7.5](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.5) · 2026-11-29 · 顶栏随页面滚动、消息快捷回复与竖屏播放修复
+
+### 新增
+
+- 设置 → 搜索与顶栏新增「顶栏固定在页面顶部」（`headerStatic`，默认关闭）。开启后，播放页、首页和接管页的顶栏停在页面最上方，随内容一起滚出视口，并自动停用播放页的「顶栏下滚自动隐藏」。
+- 消息中心的「回复我的」和「@ 我的」支持行内「回复」，可用 `Ctrl/Cmd+Enter` 发送。提交失败或后台刷新时保留草稿，并提供「查看原评论」直达链接（#277）。
+
+### 修复
+
+- 修复竖屏视频溢出（#279、#278）。移除 `.bpx-player-video-area` 的 `height: 100%`，在普通、宽屏、方形和 RTX 模式下统一设置 `min-width: 0` 与 `min-height: 0`，解决 Flexbox 默认 `min-height: auto` 在 `overflow: clip` 下撑开视频区的问题，避免弹幕发送栏遮挡点赞、投币、收藏按钮或 UP 主卡片。清除 `#bilibili-player-placeholder` 及其子元素的背景和阴影，消除发送栏下方的灰块。将可换行的视频信息胶囊圆角收至 `14px`，并让 `.ms-act.ghost` 按钮保留低调的透明样式，避免被主按钮填色覆盖。
+- 播放页展开「快捷」浮动菜单时，面板和文字跟随当前浅色或深色主题（#278）。
+- 改进消息列表的 `#reply` 评论链接提取，支持 `t.bilibili.com`，仅在评论获赞时使用 `item_id`，支持 `seek_rpid` / `rpid`，拼接前清除旧片段，并支持 `av` 链接回退。播放页保留 `#reply<rpid>` 定位，避免 `autoWeb`、`alignWide` 或 `#commentapp` 懒加载打断跳转（#277）。
+- 更新 `tests/watch-startup.mjs` 的裁剪断言，核对 `overflow: clip` 和 `mask: none`。
+
 ## [v0.7.4](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.4) · 2026-11-28 · 老片回顾多来源随机混排与空间关注/粉丝页顶栏修复
 
 ### 新增

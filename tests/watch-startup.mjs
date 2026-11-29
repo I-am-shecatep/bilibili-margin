@@ -50,7 +50,7 @@ try {
       const area = document.querySelector('.bpx-player-video-area');
       if (!area?.getBoundingClientRect().width) { requestAnimationFrame(firstFrame); return; }
       const style = getComputedStyle(area);
-      window.firstPlayerFrame = { radius: parseFloat(style.borderTopLeftRadius), mask: style.maskImage };
+      window.firstPlayerFrame = { radius: parseFloat(style.borderTopLeftRadius), mask: style.maskImage, overflow: style.overflow };
     };
     requestAnimationFrame(firstFrame);
   });
@@ -58,7 +58,8 @@ try {
   await page.locator('#margin-watch-top .top').waitFor();
   const first = await page.evaluate(() => window.firstPlayerFrame);
   assert.equal(first.radius, 16, 'cold-start first paint has square corners');
-  assert.notEqual(first.mask, 'none', 'cold-start first paint lacks clipping');
+  assert.equal(first.overflow, 'clip', 'cold-start first paint lacks clipping');
+  assert.equal(first.mask, 'none', 'cold-start first paint should not mask frames');
   const sample = () => page.evaluate(() => {
     const player = document.querySelector('.bpx-player-container');
     const area = player.querySelector('.bpx-player-video-area');
@@ -72,7 +73,8 @@ try {
     results.push(result);
     try {
       assert.equal(result.radius, radius, `${name}: loading surface radius`);
-      assert.equal(result.mask !== 'none', rounded, `${name}: loading surface clipping`);
+      assert.equal(result.overflow === 'clip', rounded, `${name}: loading surface clipping`);
+      assert.equal(result.mask, 'none', `${name}: loading surface should not mask frames`);
       assert(result.player && result.video, `${name}: native media identity changed`);
       if (width) assert.equal(result.width, width, `${name}: player width`);
       assert.equal(result.wrapperOverflow, 'visible', `${name}: wrapper clips wide or mini player`);

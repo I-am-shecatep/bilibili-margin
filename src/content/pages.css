@@ -352,6 +352,10 @@ html.margin-space-native body::before {
   z-index: 100; pointer-events: none; background: color-mix(in srgb, var(--m-canvas) 82%, transparent);
   backdrop-filter: blur(18px) saturate(1.35); border-bottom: 1px solid var(--m-line);
 }
+html.margin-space-native.margin-header-static { scroll-padding-top: 64px; }
+html.margin-space-native.margin-header-static body::before { position: absolute !important; }
+html.margin-space-native.margin-header-static :is(.space-navbar, .nav-bar.space-navbar, .n-fix) { top: 0 !important; }
+html.margin-space-native.margin-header-static :is(.follow-sidenav, .relation-sidenav, .vui_sidebar) { top: 64px !important; }
 html.margin-space-native[data-margin-glass="flat"] body::before { background: var(--m-canvas); backdrop-filter: none; }
 @media (prefers-reduced-transparency: reduce) {
   html.margin-space-native body::before { background: var(--m-canvas); backdrop-filter: none; }
