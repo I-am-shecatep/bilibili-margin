@@ -1,8 +1,9 @@
+import { type BiliId } from '../../shared/json';
 import { addWatchLater, removeWatchLater } from '../api/search';
 import { h, icon, ICONS } from './dom';
 
 /** 封面右上角「稍后再看」（#2：首页、空间、动态的视频封面都有），悬停出现；已加入后变成对勾 */
-export function laterButton(bvid: string, aid?: number): HTMLElement {
+export function laterButton(bvid: string, aid?: BiliId): HTMLElement {
   const b = h('button', { class: 'card-later', type: 'button', title: '稍后再看', 'aria-label': '加入稍后再看', 'aria-pressed': 'false' }, icon(ICONS.later)) as HTMLButtonElement;
   b.addEventListener('click', async (e) => {
     e.preventDefault(); e.stopPropagation();

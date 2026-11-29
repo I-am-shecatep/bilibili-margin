@@ -10,6 +10,27 @@ const out = resolve(process.env.SMOKE_OUT || 'tests/artifacts/reported-20261118'
 mkdirSync(out, { recursive: true });
 const checks = [], snapshots = [];
 const selected = process.env.ISSUE_CASE;
+
+async function checkCardControls(card, charged = false) {
+  await card.hover();
+  const later = card.locator('.card-later');
+  assert.equal(await later.getAttribute('aria-pressed'), 'false');
+  await later.click();
+  await card.locator('.card-later[data-state="ok"]').waitFor();
+  assert.equal(await later.getAttribute('aria-pressed'), 'true');
+  const selectors = ['.card-play', '.card-later', '.dur', ...(charged ? ['.tag-charge'] : [])];
+  const boxes = await Promise.all(selectors.map(selector => card.locator(selector).boundingBox()));
+  boxes.forEach((a, i) => {
+    assert.ok(a && a.width && a.height, selectors[i]);
+    for (let j = 0; j < i; j++) {
+      const b = boxes[j];
+      assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y,
+        `${selectors[i]} overlaps ${selectors[j]}`);
+    }
+  });
+  assert.equal(await card.locator('.card-play').evaluate(button => !!button.closest('a')), false);
+}
+
 for (const app of [true, false]) {
   const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'margin-issues-181-')), {
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }),
@@ -18,9 +39,16 @@ for (const app of [true, false]) {
   });
   try {
     let privateSpace = false, completeReads = 0, releaseReads = 0, releaseStatus = 200;
+    let chargedFeed = false;
     const folderReads = [];
     await installMocks(context, address => {
       const u = new URL(address);
+      if (chargedFeed && u.pathname === '/x/v2/history/toview/add') return { code: 0, data: null };
+      if (chargedFeed && u.pathname.endsWith('/web-dynamic/v1/feed/all')) {
+        const body = apiBody(address);
+        body.data.items[0].basic = { is_only_fans: true };
+        return body;
+      }
       if (privateSpace && u.pathname.includes('/fav/folder/created/')) folderReads.push(address);
       if (privateSpace && u.pathname.includes('/fav/folder/created/list-all')) {
         completeReads++;
@@ -38,18 +66,62 @@ for (const app of [true, false]) {
     const page = context.pages()[0] || await context.newPage();
     page.on('dialog', dialog => dialog.accept());
     if (!selected || selected === '199') {
-      for (const selector of ['.card-block', '.card-nope', '.card-later']) {
+      for (const selector of ['.card-block', '.card-nope', '.card-later', '.card-play']) {
         await page.goto('https://www.bilibili.com/');
         const card = page.locator('#margin-root .home-grid .card:not(.sk)').first();
         await card.waitFor(); await card.locator('.cover').hover();
-        if (selector !== '.card-later') await card.locator('.card-more').click();
-        const button = selector === '.card-later' ? card.locator(selector) : page.getByRole('menuitem', {name: selector === '.card-block' ? /^不看「/ : '不感兴趣'});
+        const menuAction = selector === '.card-block' || selector === '.card-nope';
+        if (menuAction) await card.locator('.card-more').click();
+        const button = menuAction ? page.getByRole('menuitem', {name: selector === '.card-block' ? /^不看「/ : '不感兴趣'}) : card.locator(selector);
         await button.waitFor({ state: 'visible' });
         const previous = context.pages().length;
         await button.click(); await page.waitForTimeout(400);
         assert.equal(page.url(), 'https://www.bilibili.com/', `${selector} navigated away from the card action`);
         assert.equal(context.pages().length, previous, `${selector} opened the video`);
         checks.push(`199 ${app ? 'app' : 'browser'} ${selector} does not open its containing link`);
+      }
+    }
+    if (!app && (!selected || selected === '252')) {
+      const saved = await worker.evaluate(async () => (await chrome.storage.local.get('margin:settings'))['margin:settings']);
+      const store = value => worker.evaluate(settings => chrome.storage.local.set({ 'margin:settings': settings }), value);
+      const originalCookie = (await context.cookies()).filter(cookie => cookie.name === 'bili_jct' && cookie.domain === '.bilibili.com');
+      await context.addCookies([{ name: 'bili_jct', value: 'fixture', domain: '.bilibili.com', path: '/' }]);
+      chargedFeed = true;
+      try {
+        for (const theme of ['dark', 'light']) {
+          await store({ ...saved, theme, filters: {}, homeHide: [], favDirect: true });
+          await page.goto('https://www.bilibili.com/');
+          const home = page.locator('.home-grid .card:not(.sk)').first();
+          await checkCardControls(home);
+          await page.locator('.top [aria-label="收藏"]').click();
+          const favorites = page.getByRole('dialog', { name: '收藏夹', exact: true });
+          const fav = favorites.locator('.fav-grid .card:not(.sk)').first();
+          await checkCardControls(fav);
+          await fav.locator('.cover').click({ button: 'right' });
+          await page.getByRole('menuitem', { name: '在当前窗口播放', exact: true }).click();
+          await page.locator('.vm-layer[data-state="open"] .vm-ctrl-close').click();
+          assert.equal(await favorites.isVisible(), true);
+          assert.equal(await fav.locator('.cover').evaluate(el => el.getRootNode().activeElement === el), true);
+          await page.goto('https://space.bilibili.com/2/video');
+          await checkCardControls(page.locator('.tk-space .grid .card:has(.tag-charge)').first(), true);
+          await page.goto('https://t.bilibili.com/');
+          await checkCardControls(page.locator('.fd-list .dy-media:has(.tag-charge)').first(), true);
+          checks.push(`252 ${theme}: play, checked watch-later, duration and charge markers fit; favorites context menu retains drawer focus`);
+        }
+        await store({ ...saved, filters: {}, homeHide: ['modalPlay'] });
+        await page.goto('https://www.bilibili.com/');
+        const home = page.locator('.home-grid .card:not(.sk)').first();
+        await home.locator('.cover').waitFor();
+        assert.equal(await home.locator('.card-play').count(), 0);
+        await home.locator('.cover').click({ button: 'right' });
+        await page.getByRole('menuitem', { name: '在当前窗口播放', exact: true }).click();
+        await page.locator('.vm-layer[data-state="open"] iframe').waitFor();
+        checks.push('252 hiding the home play button preserves the context-menu action');
+      } finally {
+        chargedFeed = false;
+        await store(saved);
+        await context.clearCookies({ name: 'bili_jct', domain: '.bilibili.com' });
+        await context.addCookies(originalCookie);
       }
     }
     if (!app && (!selected || selected === '200')) {
@@ -60,19 +132,25 @@ for (const app of [true, false]) {
       const popup = await context.newPage();
       await popup.goto(`chrome-extension://${new URL(worker.url()).hostname}/popup.html`);
       await popup.waitForFunction(() => document.querySelector('#ver').textContent);
-      await popup.evaluate(() => {
-        window.settingWrites = 0;
-        const set = chrome.storage.local.set.bind(chrome.storage.local);
-        chrome.storage.local.set = async values => {
-          if (values['margin:settings']) window.settingWrites++;
-          await new Promise(resolve => setTimeout(resolve, 100));
-          return set(values);
+      await worker.evaluate(() => {
+        const area = chrome.storage.local, original = area.set;
+        self.issue200Probe = { count: 0, restore: () => { area.set = original; } };
+        area.set = async values => {
+          if (values['margin:settings']) {
+            self.issue200Probe.count++;
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          return original.call(area, values);
         };
-        const button = document.querySelector('#enabled'); button.click(); button.click();
       });
-      await popup.waitForTimeout(350);
-      assert.equal(await popup.evaluate(() => window.settingWrites), 1, 'rapid clicks must produce one settings write');
-      await popup.waitForFunction(() => !document.querySelector('#enabled').disabled && document.querySelector('#enabled').getAttribute('aria-checked') === 'false');
+      try {
+        await popup.evaluate(() => { const button = document.querySelector('#enabled'); button.click(); button.click(); });
+        await popup.waitForFunction(() => !document.querySelector('#enabled').disabled && document.querySelector('#enabled').getAttribute('aria-checked') === 'false');
+        await popup.waitForTimeout(350);
+        assert.equal(await worker.evaluate(() => self.issue200Probe.count), 1, 'rapid clicks must produce one settings write');
+      } finally {
+        await worker.evaluate(() => { self.issue200Probe.restore(); delete self.issue200Probe; });
+      }
       await page.waitForTimeout(500);
       const disabledNavigations = navigations;
       await page.waitForTimeout(800);

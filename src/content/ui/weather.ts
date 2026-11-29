@@ -18,11 +18,12 @@ import { onSettingsChange } from '../../shared/settings';
 const GRID = { cols: 30, rows: 26, horizon: 19 };
 const deg = (n: number) => `${Math.round(n)}°`;
 
-export function createWeather(onPrivacy?: () => void): HTMLElement {
+export function createWeather(onPrivacy?: () => void) {
   const el = h('section', { class: 'wx', 'aria-label': '天气' });
   el.append(h('div', { class: 'wx-sky sk' }), h('div', { class: 'wx-side' }));
   let wx: Wx | null = null, refreshFailed = false;
   let tick = 0, visible = false;
+  let disposed = false;
   let stop: (() => void) | null = null;
 
   const localHour = () => {
@@ -69,7 +70,7 @@ export function createWeather(onPrivacy?: () => void): HTMLElement {
     stop?.(); stop = null;
     stopClock?.(); stopClock = null;
     const app = el.closest('.app');
-    if (!wx || !visible || document.hidden) return;
+    if (disposed || !wx || !visible || document.hidden) return;
     minute();
     stopClock = every(15_000, minute);
     if (reducedMotion()) return;
@@ -78,10 +79,12 @@ export function createWeather(onPrivacy?: () => void): HTMLElement {
       tick++; paint();
     });
   };
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }).observe(el);
+  const observer = new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); });
+  observer.observe(el);
   document.addEventListener('visibilitychange', run);
-  onMotionChange(run);
-  addEventListener('margin:wx-loc', () => load());
+  const stopMotion = onMotionChange(run);
+  const onLocation = () => load();
+  addEventListener('margin:wx-loc', onLocation);
 
   let closeCity: (() => void) | null = null;
   const editCity = (place: HTMLElement) => {
@@ -162,6 +165,7 @@ export function createWeather(onPrivacy?: () => void): HTMLElement {
 
   let loadSequence = 0;
   const load = (quiet = false) => {
+    if (disposed) return;
     const request = ++loadSequence;
     let finished = false;
     void localWeather().then(cached => {
@@ -195,7 +199,21 @@ export function createWeather(onPrivacy?: () => void): HTMLElement {
         h('div', { class: 'wx-recovery' }, choose, retry)));
     });
   };
-  onSettingsChange((next, previous) => { if (next.privacyExternal !== previous.privacyExternal) load(); });
+  const stopSettings = onSettingsChange((next, previous) => {
+    if (next.weather && next.privacyExternal !== previous.privacyExternal) load();
+  });
   load();
-  return el;
+  return { el, dispose() {
+    disposed = true;
+    loadSequence++;
+    stopSettings();
+    stopMotion();
+    observer.disconnect();
+    document.removeEventListener('visibilitychange', run);
+    removeEventListener('margin:wx-loc', onLocation);
+    stop?.();
+    stopClock?.();
+    closeCity?.();
+    el.remove();
+  } };
 }

@@ -1,11 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { postForm } from './http';
+import { decimalId, parseJson, readJson, type BiliId as Id } from '../../shared/json';
+import { httpUrl } from '../../shared/url';
 
-const https = (u: unknown) => String(u ?? '').replace(/^\/\//, 'https://').replace(/^http:/, 'https:');
-const posId = (v: unknown) => {
-  const s = String(v ?? '').trim();
-  return /^[1-9]\d*$/.test(s) ? s : '';
-};
+const https = (u: unknown) => httpUrl(u)?.replace(/^http:/, 'https:') ?? '';
+const posId = (v: unknown) => { const id = decimalId(v); return id && /^[1-9]/.test(id) ? id : ''; };
+let clockOffset = 0;
+export const messageNow = () => Math.floor((Date.now() + clockOffset) / 1000);
+function readMessageResponse(r: Response) {
+  const date = Date.parse(r.headers.get('Date') ?? '');
+  if (Number.isFinite(date)) clockOffset = date - Date.now();
+  return readJson(r, ['content']);
+}
 const BASE = { build: '0', mobi_app: 'web' };
 
 /** 跨标签页「消息已读」信号。顶栏消息入口是 target=_blank，页内 CustomEvent 传不过去，
@@ -45,20 +51,20 @@ async function get<T>(url: string, params: Record<string, string | number> = {})
   // 每次请求 URL 都不同，任何缓存层都无从匹配，只能回源。
   const q = new URLSearchParams({ ...BASE, _t: String(Date.now()), ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) });
   const r = await fetch(`${url}?${q}`, { credentials: 'include', cache: 'no-cache' });
-  const j = await r.json();
+  const j = await readMessageResponse(r);
   if (j.code !== 0) throw new Error(j.message || j.msg || `code ${j.code}`);
   return j.data as T;
 }
 
-export interface Person { mid: number; name: string; face: string }
+export interface Person { mid: Id; name: string; face: string }
 export interface ReplyTarget { type: number; oid: string; root: string; parent: string }
 export interface Notice {
-  id: number; kind: 'reply' | 'at' | 'like' | 'system';
+  id: Id; kind: 'reply' | 'at' | 'like' | 'system';
   users: Person[]; more: number; time: number;
   verb: string; content: string; quote: string; title: string; image: string; url: string;
   replyTarget?: ReplyTarget;
 }
-export interface Page { list: Notice[]; cursor: { id: number; time: number } | null; top?: string }
+export interface Page { list: Notice[]; cursor: { id: Id; time: number } | null; top?: string }
 export interface Unread { reply: number; at: number; like: number; system: number; chat: number }
 
 /** 通知的裸链接从消息字段或客户端链接补评论锚点。 */
@@ -158,7 +164,7 @@ export async function likes(c: Page['cursor']): Promise<Page> {
 /** 系统通知正文：保留 B 站的 #{文字}{"链接"} 写法（界面里渲染成可点链接）；全站公告的 content 是 {"web": "..."} */
 function noticeText(raw: unknown): string {
   let t = String(raw ?? '');
-  if (t.startsWith('{')) { try { const j = JSON.parse(t); t = String(j.web ?? j.content ?? j.text ?? t); } catch { /* 原样 */ } }
+  if (t.startsWith('{')) { try { const j = parseJson(t); t = String(j.web ?? j.content ?? j.text ?? t); } catch { /* 原样 */ } }
   return t;
 }
 
@@ -194,18 +200,18 @@ export async function systemRead(cursor: string, csrf: string): Promise<void> {
 }
 
 /** 私信会话标为已读（v0.46）：B 站网页版打开会话时发的 update_ack */
-export async function ackSession(talker: number, seq: number, csrf: string): Promise<void> {
+export async function ackSession(talker: Id, seq: Id, csrf: string): Promise<void> {
   const body = new URLSearchParams({ talker_id: String(talker), session_type: '1', ack_seqno: String(seq), build: '0', mobi_app: 'web', csrf_token: csrf, csrf });
   const response = await fetch('https://api.vc.bilibili.com/session_svr/v1/session_svr/update_ack', { method: 'POST', credentials: 'include', body });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const result = await response.json();
+  const result = await readMessageResponse(response);
   if (result.code !== 0) throw new Error(result.message || result.msg || `code ${result.code}`);
 }
 
 // ---- 私信 ----
-export interface Session { talker: number; unread: number; last: string; ts: number; maxSeq?: number; person?: Person }
+export interface Session { talker: Id; unread: number; last: string; ts: number; maxSeq?: string; lastKey?: string; lastSender?: Id; lastRecalled?: boolean; lastTarget?: string; person?: Person }
 export interface MsgCard { title: string; desc: string; cover: string; url: string; rows: [string, string][]; action: string }
-export interface Msg { sender: number; type: number; text: string; image: string; ts: number; key: string; seq: number; card?: MsgCard; emotes?: MessageEmote[]; autoReply?: boolean }
+export interface Msg { sender: Id; type: number; text: string; image: string; ts: number; key: string; seq: Id; recallTarget?: string; pendingKey?: boolean; card?: MsgCard; emotes?: MessageEmote[]; autoReply?: boolean }
 export interface MessageEmote { text: string; url: string; size?: number }
 export interface EmotePack { id: number; name: string; emotes: MessageEmote[] }
 export interface MessageImage { url: string; width: number; height: number; imageType: string; original: number; size: number }
@@ -231,17 +237,16 @@ const VIDEO_URL = (c: any) => (c.bvid ? `https://www.bilibili.com/video/${c.bvid
 function tipText(c: any): string {
   let v = c;
   if (v && !Array.isArray(v) && typeof v === 'object') v = v.content ?? v.text ?? '';
-  if (typeof v === 'string' && v.trim().startsWith('[')) { try { v = JSON.parse(v); } catch { /* 原样 */ } }
+  if (typeof v === 'string' && v.trim().startsWith('[')) { try { v = parseJson(v); } catch { /* 原样 */ } }
   const t = Array.isArray(v) ? v.map((x: any) => String(x?.text ?? '')).join('') : String(v ?? '');
   return t.replace(/#\{([^}]*)\}\{[^}]*\}/g, '$1');
 }
 export function msgText(type: number, raw: string): { text: string; image: string; card?: MsgCard } {
   if (type === 5) return { text: '撤回了一条消息', image: '' };
   let c: any = {};
-  try { c = JSON.parse(raw); } catch { return { text: raw, image: '' }; }
+  try { c = parseJson(raw) ?? {}; } catch { return { text: raw, image: '' }; }
   if (type === 1) return { text: c.content ?? '', image: '' };
   if (type === 2) return { text: '', image: https(c.url) };
-  if (type === 5) return { text: '撤回了一条消息', image: '' };
   if (type === 6) return { text: '', image: https(c.url) };
   if (type === 18 || Array.isArray(c)) return { text: tipText(c), image: '' };
   const rows: [string, string][] = Array.isArray(c.modules) ? c.modules.map((m: any) => [String(m.title ?? ''), String(m.detail ?? m.text ?? '')] as [string, string]).filter((r: [string, string]) => r[0] || r[1]) : [];
@@ -260,12 +265,18 @@ export interface SessionPage { list: Session[]; more: boolean; endTs: number }
 // 原站用 msg_source 区分关注、收到消息、关键词及航海触发的自动回复。
 const isAutoReply = (source: number) => [8, 9, 10, 11].includes(source);
 /** 私信会话一页 20 个（v0.49：以前只拉第一页，后面的会话看不到、未读也清不掉，顶栏红点一直在；B 站评论反馈） */
-export async function sessions(endTs = 0): Promise<SessionPage> {
+export async function sessions(endTs = 0, me?: Id): Promise<SessionPage> {
   const d = await get<any>('https://api.vc.bilibili.com/session_svr/v1/session_svr/get_sessions', { session_type: 1, group_fold: 1, unfollow_fold: 0, sort_rule: 2, ...(endTs ? { end_ts: endTs } : {}) });
   const raw: any[] = d.session_list ?? [];
-  const list: Session[] = raw.filter((s: any) => s.session_type === 1).map((s: any) => ({
-    talker: s.talker_id, unread: s.unread_count ?? 0, ts: s.session_ts ? Math.floor(s.session_ts / 1e6) : s.last_msg?.timestamp ?? 0, maxSeq: Number(s.max_seqno) || 0,
+  const list: Session[] = raw.filter((s: any) => s.session_type === 1 && decimalId(s.talker_id) !== undefined).map((s: any) => ({
+    talker: s.talker_id, unread: s.unread_count ?? 0, ts: s.session_ts ? Math.floor(s.session_ts / 1e6) : s.last_msg?.timestamp ?? 0, maxSeq: decimalId(s.max_seqno),
+    lastKey: decimalId(s.last_msg?.msg_key),
+    lastTarget: s.last_msg?.msg_type === 5 ? recallTarget(s.last_msg.content) : undefined,
+    lastSender: s.last_msg?.sender_uid,
+    lastRecalled: s.last_msg?.msg_status === 1 || s.last_msg?.msg_type === 5,
     last: s.last_msg ? (() => {
+      if (s.last_msg.msg_status === 1 || s.last_msg.msg_type === 5)
+        return me && String(me) === String(s.last_msg.sender_uid) ? '你撤回了一条消息' : '撤回了一条消息';
       const t = msgText(s.last_msg.msg_type, s.last_msg.content);
       const preview = t.text || (t.card ? `[卡片] ${t.card.title || t.card.desc}` : '[图片]');
       return isAutoReply(s.last_msg.msg_source) ? `[自动回复]${preview}` : preview;
@@ -276,24 +287,28 @@ export async function sessions(endTs = 0): Promise<SessionPage> {
   return { list, more: !!d.has_more && !!lastTs, endTs: lastTs };
 }
 
-const peopleCache = new Map<number, Person>();
+const peopleCache = new Map<string, Person>();
+function cachePerson(p: Person) {
+  peopleCache.set(String(p.mid), p);
+  if (peopleCache.size > 300) peopleCache.delete(peopleCache.keys().next().value!);
+}
 /** 资料分批补齐，不阻塞会话与聊天；缓存只留在当前页面内存。 */
 export async function fillPeople(list: Session[], onUpdate?: () => void): Promise<void> {
   const apply = () => {
     let changed = false;
-    list.forEach(s => { const p = peopleCache.get(s.talker); if (!s.person && p?.name) { s.person = p; changed = true; } });
+    list.forEach(s => { const p = peopleCache.get(String(s.talker)); if (!s.person && p?.name) { s.person = p; changed = true; } });
     if (changed) onUpdate?.();
   };
   apply();
   const need = list.filter((s) => !s.person && s.talker).map((s) => s.talker);
   if (!need.length) return;
   const cards = await get<any[]>('https://api.vc.bilibili.com/account/v1/user/cards', { uids: need.slice(0, 50).join(',') }).catch(() => []);
-  for (const c of Array.isArray(cards) ? cards : []) { const p = person(c); if (p.name) peopleCache.set(p.mid, p); }
+  for (const c of Array.isArray(cards) ? cards : []) { const p = person(c); if (p.name) cachePerson(p); }
   apply();
-  const miss = need.filter((m) => !peopleCache.get(m)?.name).slice(0, 10);
+  const miss = need.filter((m) => !peopleCache.get(String(m))?.name).slice(0, 10);
   await Promise.all(miss.map(async (mid) => {
     const c = await get<any>('https://api.bilibili.com/x/web-interface/card', { mid }).catch(() => null);
-    if (c?.card?.name) { peopleCache.set(mid, { mid, name: String(c.card.name), face: https(c.card.face ?? '') }); apply(); }
+    if (c?.card?.name) { cachePerson({ mid, name: String(c.card.name), face: https(c.card.face ?? '') }); apply(); }
   }));
 }
 
@@ -305,7 +320,7 @@ export async function readAllSessions(csrf: string, onProgress?: (n: number) => 
     const raw: any[] = d.session_list ?? [];
     for (const s of raw) {
       if (s.session_type !== 1 || !s.unread_count || !s.max_seqno) continue;
-      await ackSession(s.talker_id, Number(s.max_seqno), csrf);
+      await ackSession(s.talker_id, s.max_seqno, csrf);
       done++;
       onProgress?.(done);
     }
@@ -330,15 +345,53 @@ export async function readAllMessages(csrf: string): Promise<(keyof Unread)[]> {
   return tasks.filter((_,i) => results[i].status === 'rejected').map(([key]) => key);
 }
 
-export async function messages(talker: number): Promise<Msg[]> {
+function recallTarget(content: unknown): string | undefined {
+  if (typeof content !== 'string') return decimalId(content) ?? decimalId((content as { msg_key?: unknown } | null)?.msg_key);
+  const raw = content.trim();
+  if (/^\d+$/.test(raw)) return decimalId(raw);
+  try {
+    const value = parseJson(raw);
+    return decimalId(value?.msg_key ?? value);
+  } catch { return undefined; }
+}
+
+export function maxSeq(a: Id, b: Id): string {
+  const x = decimalId(a) ?? '0', y = decimalId(b) ?? '0';
+  return x.length > y.length || (x.length === y.length && x > y) ? x : y;
+}
+
+/** 控制事件有自己的 key；撤回和被撤回的原消息按目标 key 合并，保留服务器提示和最大的已读序号。 */
+export function mergeMessages(previous: Msg[], incoming: Msg[]): Msg[] {
+  const list = [...previous];
+  for (const m of incoming) {
+    const key = m.recallTarget || m.key;
+    let index = list.findIndex(x => key ? (x.recallTarget || x.key) === key : !m.pendingKey && String(m.seq) !== '0' && String(x.seq) === String(m.seq));
+    if (index < 0 && key) index = list.findIndex(x => x.pendingKey && String(x.sender) === String(m.sender)
+      && x.type === m.type && x.text === m.text && x.image === m.image && Math.abs(x.ts - m.ts) <= 30);
+    if (index < 0) { list.push(m); continue; }
+    const old = list[index];
+    const winner = old.type === 5 && (m.type !== 5 || (old.recallTarget && !m.recallTarget)) ? old : m;
+    list[index] = { ...winner, seq: maxSeq(old.seq, m.seq) };
+  }
+  return list.sort((a, b) => {
+    if (a.ts !== b.ts) return a.ts - b.ts;
+    const x = String(a.seq), y = String(b.seq);
+    if (x === y) return 0;
+    if (x === '0' || y === '0') return x === '0' ? 1 : -1;
+    return maxSeq(x, y) === x ? 1 : -1;
+  });
+}
+
+export async function messages(talker: Id): Promise<Msg[]> {
   const d = await get<any>('https://api.vc.bilibili.com/svr_sync/v1/svr_sync/fetch_session_msgs', { talker_id: talker, session_type: 1, size: 30 });
   (d.e_infos ?? []).forEach((e: any) => parseEmote(e));
-  return (d.messages ?? []).map((m: any): Msg => {
+  return mergeMessages([], (d.messages ?? []).map((m: any): Msg => {
     const type = m.msg_status === 1 ? 5 : m.msg_type;
     const body = msgText(type, m.content);
     const emotes = [...new Set(body.text.match(/\[[^\]\n]{1,100}\]/g) ?? [])].map(text => knownEmotes.get(text)).filter((e): e is MessageEmote => !!e);
-    return { sender: m.sender_uid, type, ...body, ts: m.timestamp, key: String(m.msg_key), seq: Number(m.msg_seqno) || 0, emotes, autoReply: isAutoReply(m.msg_source) };
-  }).reverse();
+    return { sender: m.sender_uid, type, ...body, ts: m.timestamp, key: decimalId(m.msg_key) ?? '', seq: decimalId(m.msg_seqno) ?? '0',
+      recallTarget: m.msg_type === 5 ? recallTarget(m.content) : undefined, emotes, autoReply: isAutoReply(m.msg_source) };
+  }).reverse());
 }
 
 /** 原版私信的表情面板也使用 reply 场景，按当前登录账号返回可用表情包。 */
@@ -361,7 +414,7 @@ export async function uploadMessageImage(file: File, csrf: string, signal?: Abor
   const body = new FormData(); body.append('file_up', file); body.append('biz', 'im'); body.append('csrf', csrf); body.append('csrf_token', csrf);
   const response = await fetch('https://api.bilibili.com/x/dynamic/feed/draw/upload_bfs', { method: 'POST', credentials: 'include', body, signal });
   if (!response.ok) throw new Error(`图片上传失败（HTTP ${response.status}）`);
-  const j = await response.json();
+  const j = await readMessageResponse(response);
   if (j.code !== 0) throw new Error(j.message || '图片上传失败');
   const d = j.data, url = https(d?.image_url);
   if (!isMessageImageUrl(url) || !(d?.image_width > 0 && d?.image_height > 0)) throw new Error('图片上传结果不完整，请重试');
@@ -369,33 +422,36 @@ export async function uploadMessageImage(file: File, csrf: string, signal?: Abor
 }
 
 function isMessageImageUrl(raw: string): boolean {
-  try { const u = new URL(raw); return u.protocol === 'https:' && /(^|\.)(biliimg\.com|hdslb\.com)$/.test(u.hostname); } catch { return false; }
+  try { const u = new URL(raw); return !u.username && !u.password && u.protocol === 'https:' && /(^|\.)(biliimg\.com|hdslb\.com)$/.test(u.hostname); } catch { return false; }
 }
 
-export function sendText(me: number, to: number, text: string, csrf: string, newFace = false): Promise<boolean> {
+export function sendText(me: Id, to: Id, text: string, csrf: string, newFace = false) {
   return sendMessage(me, to, 1, { content: text }, csrf, newFace);
 }
-export function sendImage(me: number, to: number, image: MessageImage, csrf: string): Promise<boolean> {
+export function sendImage(me: Id, to: Id, image: MessageImage, csrf: string) {
   if (!isMessageImageUrl(image.url) || !(image.width > 0 && image.height > 0)) throw new Error('图片信息无效，请重新选择');
   return sendMessage(me, to, 2, image, csrf);
 }
-export function canRecallMessage(message: Msg, me: number, now = Date.now() / 1000): boolean {
-  return message.sender === me && [1, 2, 6].includes(message.type) && /^\d+$/.test(message.key) && message.ts > 0 && now >= message.ts && now - message.ts <= 120;
+export function canRecallMessage(message: Msg, me: Id, now = messageNow()): boolean {
+  const age = now - message.ts;
+  return String(message.sender) === String(me) && [1, 2, 6].includes(message.type) && /^\d+$/.test(message.key) && message.ts > 0 && age >= -30 && age <= 120;
 }
 /** Same send_msg type 5 and raw msg_key as the native message client; server remains authoritative. */
-export async function recallMessage(me: number, to: number, message: Msg, csrf: string): Promise<void> {
+export async function recallMessage(me: Id, to: Id, message: Msg, csrf: string): Promise<void> {
   if (!canRecallMessage(message, me)) throw new Error('只能撤回自己在两分钟内发送的消息');
-  if (!await sendMessage(me, to, 5, message.key, csrf)) throw new Error('撤回失败，请稍后重试或检查是否已超过时限');
+  const result = await sendMessage(me, to, 5, message.key, csrf);
+  if (!result.ok) throw new Error(`撤回失败，请稍后重试（${result.code ?? 'HTTP'}：${result.message || '服务器拒绝了请求'}）`);
 }
-async function sendMessage(me: number, to: number, type: 1 | 2 | 5, content: object | string, csrf: string, newFace = false): Promise<boolean> {
+interface SendResult { ok: boolean; key?: string; code?: number; message?: string }
+async function sendMessage(me: Id, to: Id, type: 1 | 2 | 5, content: object | string, csrf: string, newFace = false): Promise<SendResult> {
   const dev = crypto.randomUUID().toUpperCase();
   const body = new URLSearchParams({
     'msg[sender_uid]': String(me), 'msg[receiver_type]': '1', 'msg[receiver_id]': String(to), 'msg[msg_type]': String(type), 'msg[msg_status]': '0',
-    'msg[content]': typeof content === 'string' ? content : JSON.stringify(content), 'msg[new_face_version]': newFace ? '1' : '0', 'msg[dev_id]': dev, 'msg[timestamp]': String(Math.floor(Date.now() / 1000)),
+    'msg[content]': typeof content === 'string' ? content : JSON.stringify(content), 'msg[new_face_version]': newFace ? '1' : '0', 'msg[dev_id]': dev, 'msg[timestamp]': String(messageNow()),
     from_firework: '0', build: '0', mobi_app: 'web', csrf_token: csrf, csrf,
   });
   const r = await fetch('https://api.vc.bilibili.com/web_im/v1/web_im/send_msg', { method: 'POST', credentials: 'include', body });
-  if (!r.ok) return false;
-  const j = await r.json().catch(() => ({}));
-  return j.code === 0;
+  if (!r.ok) return { ok: false, code: r.status, message: r.statusText };
+  const j = await readMessageResponse(r);
+  return j.code === 0 ? { ok: true, key: decimalId(j.data?.msg_key) } : { ok: false, code: j.code, message: j.message || j.msg };
 }

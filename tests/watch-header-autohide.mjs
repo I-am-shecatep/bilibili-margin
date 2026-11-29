@@ -68,6 +68,23 @@ try {
   await page.mouse.move(800, 400);
   await page.screenshot({ path: join(out, 'visible.png'), clip: { x: 0, y: 0, width: 1600, height: 140 } });
 
+  const settingsButton = page.locator('#margin-watch-top .hd-settings');
+  await settingsButton.focus();
+  await page.evaluate(() => scrollTo({ top: 100, behavior: 'instant' }));
+  await page.waitForTimeout(260);
+  assert.equal((await headerState(page)).hiddenAttr, false, 'keyboard focus pins the header button');
+  await settingsButton.blur();
+  await page.evaluate(async () => {
+    for (let step = 0; step < 12; step++) {
+      scrollBy({ top: 1, behavior: 'instant' });
+      await new Promise(requestAnimationFrame);
+    }
+  });
+  assert.equal((await headerState(page)).hiddenAttr, true, 'small same-direction deltas accumulate');
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForTimeout(260);
+  assert.equal((await headerState(page)).hiddenAttr, false);
+
   // 下滚超过阈值后自动隐藏且不拦截点击
   await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' }));
   await page.waitForTimeout(300);
@@ -119,6 +136,7 @@ try {
   results.push('reduced motion toggles the watch header without transition');
 
   // 关闭开关后在已下滚状态下立刻恢复显示
+  await settingsButton.blur();
   await page.mouse.move(800, 400);
   await page.evaluate(() => scrollTo({ top: 2000, behavior: 'instant' }));
   await page.waitForTimeout(100);

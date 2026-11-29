@@ -1,6 +1,7 @@
 import type { Video } from '../api/feed';
 import { fmtCount, fmtDateTime, fmtDuration, h, icon, ICONS } from './dom';
 import { laterButton } from './later-btn';
+import { cardPlayButton } from './card-play';
 import { followStatus } from '../api/follow-status';
 
 const thumb = (url: string) => (url ? `${url}@672w_378h_1c.webp` : '');
@@ -21,11 +22,11 @@ export function videoCard(v: Video, index: number, opts: CardOpts = {}): HTMLEle
     v.coop ? h('span', { class: 'coop', title: '多位 UP 主联合投稿' }, '合作') : null,
     // v0.51：充电专属等角标（右上角，避开左上角的「合作」）
     v.badge ? h('span', { class: 'tag-charge', title: v.badge }, v.badge) : null,
-    laterButton(v.bvid, v.aid),
   );
   const el = h('article', { class: `card${opts.compact ? ' compact' : ''}`, style: `--i:${index % 12}` },
-    cover,
-    opts.more ? h('button', { class: 'card-more', type: 'button', title: '更多操作', 'aria-label': '更多操作', 'aria-haspopup': 'menu' }, icon(ICONS.more)) : null,
+    h('div', { class: 'card-cover-wrap' }, cover,
+      opts.hide?.has('modalPlay') ? null : cardPlayButton(v), laterButton(v.bvid, v.aid),
+      opts.more ? h('button', { class: 'card-more', type: 'button', title: '更多操作', 'aria-label': '更多操作', 'aria-haspopup': 'menu' }, icon(ICONS.more)) : null),
     h('div', { class: 'body' },
       h('a', { class: 'title', href, target: '_blank', rel: 'noopener', title: v.title }, v.title),
       metaRow(v, opts),

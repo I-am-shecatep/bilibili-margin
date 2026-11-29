@@ -6,8 +6,8 @@
 /* 用 :where() 把特异性降到零：子元素自己声明的 pointer-events（如工具提示 .tt 的 none）始终优先 */
 :where(.app.wt > :not(.top), .app.wt .top > *) { pointer-events: auto; }
 .app.wt .top { position: relative; transition: transform .22s var(--ease-out), opacity .18s var(--ease-out); }
-.app.wt[data-header-hidden] .top { transform: translateY(-100%); opacity: 0; }
-.app.wt[data-header-hidden] .top > * { pointer-events: none; }
+.app.wt[data-header-hidden] .top:not(:focus-within) { transform: translateY(-100%); opacity: 0; }
+.app.wt[data-header-hidden] .top:not(:focus-within) > * { pointer-events: none; }
 .app.wt.margin-reduce .top, .app.wt.margin-ui-still .top { transition: none; }
 @media (prefers-reduced-motion: reduce) { .app.wt .top { transition: none; } }
 .app.wt .top:has(.et-labels) { display: flex; padding-inline: clamp(16px, 3vw, 64px); }

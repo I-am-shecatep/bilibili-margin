@@ -1,3 +1,4 @@
+import { decimalId, readJson } from '../../shared/json';
 import { nav } from './http';
 
 export interface DynamicPicture { img_src: string; img_width: number; img_height: number; img_size: number }
@@ -15,7 +16,7 @@ export async function uploadDynamicImage(file: File, biz: 'draw' | 'new_dyn' = '
   const form = new FormData(); form.append('file_up', file); form.append('category', 'daily'); form.append('biz', biz); form.append('csrf', csrf());
   const response = await fetch('https://api.bilibili.com/x/dynamic/feed/draw/upload_bfs', { method: 'POST', credentials: 'include', body: form, signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(`图片上传失败（HTTP ${response.status}）`);
-  const reply = await response.json();
+  const reply = await readJson(response);
   if (reply.code !== 0) throw new Error(reply.message || '图片上传失败');
   const data = reply.data;
   let url: URL; try { url = new URL(String(data?.image_url).replace(/^http:/, 'https:')); } catch { throw new Error('图片上传结果无效'); }
@@ -39,9 +40,9 @@ export async function publishDynamic(text: string, pictures: DynamicPicture[]): 
   } catch { throw new Error('未收到发布确认，请先查看动态列表确认是否已发布，再决定重试；草稿已保留'); }
   if (!response.ok) throw new Error(`发布响应异常（HTTP ${response.status}），请先查看动态列表确认结果；草稿已保留`);
   let reply;
-  try { reply = await response.json(); } catch { throw new Error('未能确认发布结果，请先查看动态列表；草稿已保留'); }
+  try { reply = await readJson(response); } catch { throw new Error('未能确认发布结果，请先查看动态列表；草稿已保留'); }
   if (reply.code !== 0) throw new Error(reply.message || '发布失败，草稿已保留');
-  const id = reply.data?.dyn_id_str;
-  if (typeof id !== 'string' || !/^\d+$/.test(id)) throw new Error('发布返回成功但未提供动态编号，请先查看动态列表确认结果；草稿已保留');
+  const id = decimalId(reply.data?.dyn_id_str) ?? decimalId(reply.data?.dyn_id);
+  if (!id) throw new Error('发布返回成功但未提供动态编号，请先查看动态列表确认结果；草稿已保留');
   return id;
 }

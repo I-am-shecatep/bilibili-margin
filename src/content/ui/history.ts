@@ -1,3 +1,5 @@
+import { type BiliId } from '../../shared/json';
+import { parseVideoUrl } from '../../shared/video-modal';
 import type { Settings } from '../../shared/settings';
 import { openBili } from '../navigation';
 import { nav } from '../api/http';
@@ -6,6 +8,7 @@ import { bvidFromHref } from '../tags';
 import { dayBucket, fmtDuration, h, icon, ICONS } from './dom';
 import { segmented, toast } from './controls';
 import { PageShell } from './shell';
+import { cardPlayButton } from './card-play';
 import { targetOfHistory } from '../filter-targets';
 
 const KINDS: [HistKind, string][] = [['all', '全部'], ['archive', '视频'], ['live', '直播'], ['article', '专栏']];
@@ -167,10 +170,11 @@ export class HistoryApp {
       it.live ? h('span', { class: 'hi-live' }, 'LIVE') : null,
       pct ? h('span', { class: 'hi-prog' }, h('i', { style: `width:${pct}%` })) : null);
     const del = h('button', { class: 'hi-del', type: 'button', 'aria-label': '删除这条记录', title: '删除这条记录' }, icon(ICONS.close)) as HTMLButtonElement;
+    const video = it.kind === 'archive' ? parseVideoUrl(it.url) : null;
     const li = h('li', { class: 'hi-row' },
       h('time', { class: 'hi-time' }, clock(it.viewAt)),
       h('i', { class: 'hi-dot' }),
-      h('a', { class: 'hi-card', href: it.url, ...ext },
+      h('div', { class: 'hi-media' }, h('a', { class: 'hi-card', href: it.url, ...ext },
         cover,
         h('span', { class: 'hi-body' },
           h('span', { class: 'hi-title' }, it.title),
@@ -179,7 +183,9 @@ export class HistoryApp {
             upLink(it.author, it.mid),
             it.badge ? h('span', { class: 'hi-badge' }, it.badge) : null),
           h('span', { class: 'hi-note' }, h('span', { class: 'hi-kind' }, KIND_LABEL[it.kind] ?? it.kind.toUpperCase()), h('span', {}, it.device), prog ? h('span', {}, prog) : null))),
+        video ? cardPlayButton({ ...video, title: it.title, t: video.t || (done ? 0 : Math.max(0, Math.floor(it.progress))) }) : null),
       del);
+    del.disabled = !it.kid;
     del.addEventListener('click', async (e) => {
       e.preventDefault();
       if (del.disabled) return;
@@ -243,7 +249,7 @@ export class HistoryApp {
 }
 
 /** 卡片本身是链接，UP 主名不能再嵌一个 <a>；做成可聚焦的 role=link，点了去空间（#2） */
-function upLink(name: string, mid: number): HTMLElement {
+function upLink(name: string, mid: BiliId): HTMLElement {
   const el = h('span', { class: `hi-up${mid ? ' link' : ''}` }, name || ' ');
   if (!mid) return el;
   el.setAttribute('role', 'link');

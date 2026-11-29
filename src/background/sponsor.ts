@@ -1,3 +1,4 @@
+import { readJson } from '../shared/json';
 import { loadSettings } from '../shared/settings';
 import { parseSponsorSegments, type SponsorSegment } from '../shared/sponsor';
 import { optionalFetch } from '../shared/privacy';
@@ -23,7 +24,7 @@ export async function getSponsorSegments(bvid: string): Promise<SponsorSegment[]
       headers: { 'x-ext-version': `MARGIN/${chrome.runtime.getManifest().version}` },
     });
     if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
-    const data = r.status === 404 ? [] : parseSponsorSegments(await r.json(), bvid);
+    const data = r.status === 404 ? [] : parseSponsorSegments(await readJson(r), bvid);
     if (cache.size >= 32) cache.delete(cache.keys().next().value!);
     cache.set(bvid, { at: Date.now(), data });
     return data;

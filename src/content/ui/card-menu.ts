@@ -5,19 +5,32 @@ import type { ContextMenu, MenuEntry } from './context-menu';
 import { toast } from './controls';
 import { ICONS } from './dom';
 import { openBili } from '../navigation';
+import { openVideoModal } from './video-modal';
+import { PLAY_HERE, playTargets } from './card-play';
 
 /** 视频卡片右键菜单：新标签打开、稍后再看、复制链接 / BV 号、UP 主空间、屏蔽 UP */
 export function bindCardMenu(container: HTMLElement, cm: ContextMenu, toastRoot: () => HTMLElement, opts: { onBlock?: (v: Video) => void; onLater?: () => void; onDislike?: (v: Video, card: HTMLElement) => void } = {}): void {
   function open(e: MouseEvent): void {
+    if (e.defaultPrevented) return;
     const trigger = (e.target as Element).closest<HTMLElement>('.card-more');
     if (e.type === 'click' ? !trigger : e.shiftKey) return;
-    const card = (e.target as Element).closest('.card');
-    const v = card && cardData.get(card);
-    if (!v) return;
+    const card = (e.target as Element).closest<HTMLElement>('.card, .dy-media, .hi-media');
+    if (!card) return;
+    const v = cardData.get(card);
+    const play = card.querySelector<HTMLButtonElement>('.card-play');
+    const opener = (e.target as Element).closest<HTMLElement>('a,button') ?? play ?? card.querySelector<HTMLElement>('a.cover');
+    if (!v) {
+      const target = play && playTargets.get(play);
+      if (!target || e.type !== 'contextmenu') return;
+      e.preventDefault();
+      cm.show(e.clientX, e.clientY, [{ label: PLAY_HERE, icon: ICONS.play, run: () => { openVideoModal(target, opener); } }], opener ?? undefined);
+      return;
+    }
     e.preventDefault();
     const url = `https://www.bilibili.com/video/${v.bvid}`;
     const copy = (text: string, msg: string) => navigator.clipboard.writeText(text).then(() => toast(toastRoot(), msg), () => toast(toastRoot(), '复制失败'));
     const items: MenuEntry[] = [
+      { label: PLAY_HERE, icon: ICONS.play, run: () => { openVideoModal(v, opener); } },
       { label: '新标签页打开', icon: ICONS.arrow, shortcut: '↵', run: async () => {
         try {
           const result = await chrome.runtime.sendMessage({ margin: 'open-video-tab', bvid: v.bvid });
@@ -40,7 +53,7 @@ export function bindCardMenu(container: HTMLElement, cm: ContextMenu, toastRoot:
       return;
     }
     if (neg.length) items.push('separator', ...neg);
-    cm.show(e.clientX, e.clientY, items);
+    cm.show(e.clientX, e.clientY, items, opener ?? undefined);
   }
   container.addEventListener('contextmenu', open);
   container.addEventListener('click', open);

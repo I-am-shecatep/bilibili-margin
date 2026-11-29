@@ -18,10 +18,9 @@
 @container (max-width: 255px) {
   .home-grid .card .meta > .pubtime { flex-basis: 100%; text-align: end; }
 }
-.card:has(> .card-more) { position: relative; }
 .card-more { position: absolute; top: 8px; left: 8px; z-index: 3; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; color: #fff; background: rgb(0 0 0 / .62); opacity: 0; pointer-events: none; }
 .card-more svg { width: 15px; height: 15px; }
-.card:hover > .card-more, .card-more:focus-visible { opacity: 1; pointer-events: auto; }
+.card:is(:hover, :focus-within) .card-more { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .card-more { opacity: 1; pointer-events: auto; } }
 .pv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s var(--ease-out); z-index: 1; background: #000; }
 .cover.playing .pv, .dy-vcover.playing .pv { opacity: 1; }
@@ -30,8 +29,8 @@
 .coop { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px; font: 500 11px/1.5 var(--sans); color: #fff; background: rgb(0 0 0 / .62); pointer-events: none; }
 .cover.playing .coop { opacity: 0; }
 /* v0.51：充电专属等封面角标（空间接口的 elec_arc_badge）；右上角与「稍后再看」同位置，悬停时淡出让位 */
-.tag-charge { position: absolute; right: 8px; top: 8px; z-index: 2; padding: 2px 8px; border-radius: 6px; font: 500 11px/1.5 var(--sans); color: #fff; background: #fb7299; pointer-events: none; box-shadow: 0 1px 8px rgb(251 114 153 / .3); transition: opacity 150ms var(--ease-out); }
-:is(.card, .dy-video):hover .tag-charge, .card:focus-within .tag-charge, .cover.playing .tag-charge { opacity: 0; }
+.tag-charge { position: absolute; right: 8px; top: 8px; z-index: 2; padding: 2px 8px; border-radius: 6px; font: 500 11px/1.5 var(--sans); color: #17181a; background: #fb7299; pointer-events: none; box-shadow: 0 1px 8px rgb(251 114 153 / .3); transition: opacity 150ms var(--ease-out); }
+:is(.card, .dy-video):hover .tag-charge, .card:focus-within .tag-charge, .dy-video:focus-within .tag-charge, .cover.playing .tag-charge { opacity: 0; }
 
 /* sheet */
 .sheet-layer { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
@@ -211,7 +210,7 @@
 .pgc-cover { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: var(--chip); }
 .pgc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .45s var(--ease-out); }
 .pgc-card:hover .pgc-cover img { transform: scale(1.04); }
-.pgc-badge { position: absolute; right: 8px; top: 8px; padding: 2px 6px; border-radius: 6px; font: 500 10px/1.4 var(--sans); color: #fff; background: #fb7299; pointer-events: none; }
+.pgc-badge { position: absolute; right: 8px; top: 8px; padding: 2px 6px; border-radius: 6px; font: 500 10px/1.4 var(--sans); color: #17181a; background: #fb7299; pointer-events: none; }
 .pgc-ep { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; font: 500 11px/1.3 var(--sans); color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / .72)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .pgc-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 500 13.5px/1.45 var(--sans); color: var(--ink); transition: color .2s var(--ease-out); }
 .pgc-title:hover { color: var(--accent); }

@@ -1,9 +1,10 @@
+import { decimalId, type BiliId } from '../../shared/json';
 import { getJSON } from './http';
 
-interface Part { cid: number; page: number }
-interface Episode { bvid: string; cid?: number; pages?: Part[] }
+interface Part { cid: BiliId; page: number }
+interface Episode { bvid: string; cid?: BiliId; pages?: Part[] }
 interface Video extends Episode { ugc_season?: { sections: { episodes: Episode[] }[] } }
-interface Visit { view_at: number; history: { business: string; bvid: string; cid: number; page: number } }
+interface Visit { view_at: number; history: { business: string; bvid: string; cid: BiliId; page: number } }
 
 export function resumeTarget(entry: URL, video: Video, visits: Visit[], opened: number): URL | undefined {
   if (video.bvid !== entry.searchParams.get('bvid')) return;
@@ -12,7 +13,9 @@ export function resumeTarget(entry: URL, video: Video, visits: Visit[], opened: 
     if (view_at >= opened || h.business !== 'archive') continue;
     const episode = h.bvid === video.bvid ? video : episodes.find(e => e.bvid === h.bvid);
     if (!episode) continue;
-    const part = episode.pages?.find(p => p.cid === h.cid)?.page ?? (episode.cid === h.cid && h.page === 1 ? 1 : 0);
+    const cid = decimalId(h.cid);
+    if (cid === undefined) return;
+    const part = episode.pages?.find(p => decimalId(p.cid) === cid)?.page ?? (decimalId(episode.cid) === cid && h.page === 1 ? 1 : 0);
     if (!Number.isInteger(part) || part < 1 || (h.bvid === video.bvid && part === 1)) return;
     const target = h.bvid === video.bvid ? new URL(entry) : new URL('/video/' + h.bvid + '/', entry);
     if (part > 1) target.searchParams.set('p', String(part));

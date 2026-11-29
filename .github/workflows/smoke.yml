@@ -30,6 +30,7 @@ jobs:
           SMOKE_OUT: smoke-artifacts/popup-version
       - name: Search return, hover pagination, page preferences and follow avatars
         run: |
+          SMOKE_OUT=smoke-artifacts/search-exact node tests/search-exact.mjs
           SMOKE_OUT=smoke-artifacts/search-return node tests/search-return.mjs
           SMOKE_OUT=smoke-artifacts/hover-list-feedback node tests/hover-list-feedback.mjs
           SMOKE_OUT=smoke-artifacts/page-redesign node tests/page-redesign.mjs
@@ -51,8 +52,15 @@ jobs:
           SMOKE_OUT: smoke-artifacts/reported-20261118
       - name: Native Lit publish button and motion
         run: node tests/button-motion.mjs
+      - name: In-page video playback, frame isolation and focus
+        run: node tests/video-modal.mjs
+        env:
+          SMOKE_OUT: smoke-artifacts/video-modal
       - name: Favorite actions, message recall and viewport edges
         run: |
+          SMOKE_OUT=smoke-artifacts/message-recall-280 node tests/message-recall-280.mjs
+          node tests/watchlater-resume.mjs
+          SMOKE_OUT=smoke-artifacts/update-reminder-flow node tests/update-reminder-flow.mjs
           node tests/issues-20261110.mjs
           node tests/watch-edges.mjs
           node tests/favorite-transfer.mjs

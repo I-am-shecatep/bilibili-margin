@@ -10,23 +10,31 @@ on:
 concurrency:
   group: amo-publish
   cancel-in-progress: false
+permissions:
+  contents: read
 jobs:
   publish:
     runs-on: ubuntu-latest
-    env:
-      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Resolve tag
         id: t
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          tag="${{ inputs.tag }}"
-          [ -z "$tag" ] && tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          tag="$INPUT_TAG"
+          if [[ -z "$tag" ]]; then
+            tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Expected a release tag of the form vX.Y.Z.' >&2
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.t.outputs.tag }}
+          ref: refs/tags/${{ steps.t.outputs.tag }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,7 +42,14 @@ jobs:
       - run: npm ci
       - run: npm run pack:firefox
       - name: Publish to Firefox Add-ons
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
+          if [[ -z "$AMO_JWT_ISSUER" || -z "$AMO_JWT_SECRET" ]]; then
+            echo 'Firefox Add-ons credentials are incomplete.' >&2
+            exit 1
+          fi
           git archive --format=zip -o margin-source.zip HEAD
           npx --yes web-ext@8 sign --source-dir dist-firefox --channel listed \
             --upload-source-code margin-source.zip --approval-timeout 0 \

@@ -1,3 +1,4 @@
+import { decimalId, readJson } from '../../shared/json';
 import { every } from '../sched';
 import { fmtDuration, h } from '../ui/dom';
 import { danmakuJumpCandidates, type JumpCandidate, type JumpComment } from '../../shared/danmaku-jump';
@@ -92,10 +93,11 @@ export function setDanmakuJump(enabled: boolean): void {
       try {
         const response = await fetch(`https://api.bilibili.com/x/web-interface/view?bvid=${current.bvid}`, { credentials: 'omit', signal });
         if (!response.ok) return;
-        const meta = await response.json();
+        const meta = await readJson(response);
         const part = meta.code === 0 && meta.data?.pages?.find((item: { page: number }) => item.page === current.part);
-        if (!part || !/^\d+$/.test(String(part.cid)) || !Number.isFinite(part.duration) || part.duration <= 0) return;
-        const comments = await commentsFor(String(part.cid), signal);
+        const cid = decimalId(part?.cid);
+        if (!cid || cid === '0' || !Number.isFinite(part.duration) || part.duration <= 0) return;
+        const comments = await commentsFor(cid, signal);
         if (ownGeneration !== generation) return;
         duration = part.duration; candidates = danmakuJumpCandidates(comments, duration); tick();
       } catch { /* 弹幕不可用时继续原生播放；本页不自动重试。 */ }

@@ -67,14 +67,16 @@ async function main() {
   };
   delete environment.SEMGREP_APP_TOKEN;
   const semgrep = executable(win ? '.security-venv/Scripts/semgrep.exe' : '.security-venv/bin/semgrep', 'semgrep');
+  const publicScripts = readdirSync('public', { withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name.endsWith('.js')).map(entry => 'public/' + entry.name);
   const checks = [
     ['gitleaks', executable(`.security-tools/gitleaks${win ? '.exe' : ''}`, 'gitleaks'), ['dir', '.', '--config', '.gitleaks.toml', '--redact', '--report-format', 'json', '--report-path', 'artifacts/gitleaks.json', '--no-banner']],
     ['semgrep-rules', semgrep, ['--legacy', 'scan', '--test', '--config', 'security/semgrep.yml', 'security/semgrep.ts', '--metrics=off', '--disable-version-check', '--json']],
     // This preview is nested in a larger workspace repository. Bound discovery to this project.
-    ['semgrep', semgrep, ['--legacy', 'scan', '--config', 'security/semgrep.yml', '--metrics=off', '--disable-version-check', '--no-git-ignore', '--project-root', resolve('.'), '--json', '--output', 'artifacts/semgrep.json', '--error', '--strict', '--jobs=2', 'src']],
+    ['semgrep', semgrep, ['--legacy', 'scan', '--config', 'security/semgrep.yml', '--metrics=off', '--disable-version-check', '--no-git-ignore', '--project-root', resolve('.'), '--json', '--output', 'artifacts/semgrep.json', '--error', '--strict', '--jobs=2', 'src', ...publicScripts]],
     ['osv', executable(`.security-tools/osv-scanner${win ? '.exe' : ''}`, 'osv-scanner'), ['scan', 'source', '--lockfile=package-lock.json', '--format=json', '--output-file=artifacts/osv.json']],
   ];
-  const expected = sourceFiles('src');
+  const expected = [...sourceFiles('src'), ...publicScripts];
   const results = [];
   for (const [name, command, args] of checks) {
     const file = `artifacts/${name}.json`;

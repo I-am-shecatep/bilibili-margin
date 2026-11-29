@@ -52,7 +52,11 @@ try {
   check('native list is inert and hidden only while view is active', await page.locator('.video-list').evaluate(el => el.inert && el.getAttribute('aria-hidden') === 'true' && getComputedStyle(el).display === 'none'));
   check('native pagination remains visible', await page.locator('#native-next').isVisible());
   check('authors are visible in enhanced view', await page.locator('#margin-search-exact-results .mx-author').first().innerText() === '测试作者');
-  check('enhanced list has no nonfunctional native-action buttons', await page.locator('#margin-search-exact-results button').count() === 0);
+  const projected = page.locator('#margin-search-exact-results');
+  await projected.locator('.margin-search-play').first().waitFor({ state: 'attached' });
+  check('each enhanced card has one playback control and no nonfunctional native-action buttons',
+    await projected.evaluate(list => list.children.length === 3 && [...list.children].every(card =>
+      card.querySelectorAll('button').length === 1 && card.querySelector('button.margin-search-play[aria-label="在当前窗口播放"]'))));
   await page.locator('#margin-search-exact button').filter({ hasText: '恢复原版' }).click();
   check('restore returns original inert/aria state', await page.locator('.video-list').evaluate(el => !el.inert && !el.hasAttribute('aria-hidden') && !el.hasAttribute('data-margin-search-source')));
   check('restore retains keyboard focus on switch', await toggle.evaluate(el => document.activeElement === el));
@@ -102,6 +106,12 @@ try {
   await worker.evaluate(() => chrome.storage.local.set({ 'margin:settings': { enabled: false } }));
   await page.waitForTimeout(500);
   check('disabling the extension restores native search', await page.locator('#margin-search-exact').count() === 0 && await page.locator('[data-margin-search-source]').count() === 0);
+  await worker.evaluate(() => chrome.storage.local.set({ 'margin:settings': { enabled: true, watch: false } }));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  check('native search remains available with redesign disabled', await page.locator('.original-action').first().isVisible() && await page.locator('#margin-search-exact').count() === 0);
+  await worker.evaluate(() => chrome.storage.local.set({ 'margin:settings': { enabled: true, watch: true } }));
+  await page.locator('#margin-search-exact-results').waitFor();
+  check('re-enabling redesign mounts one control and restores opt-in', await toggle.isChecked() && await page.locator('#margin-search-exact').count() === 1);
   check('no uncaught extension/page errors', errors.length === 0);
 } finally {
   writeFileSync(join(out, 'report.json'), JSON.stringify({ passed: results.length, results, errors, scope: 'Loaded full extension in isolated Chromium; native-shaped fixtures. Live native-page validation is recorded separately.' }, null, 2));

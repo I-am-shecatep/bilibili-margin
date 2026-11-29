@@ -18,6 +18,9 @@ import { uiReducedMotion as reducedMotion } from '../motion';
 import { toast } from './controls';
 import { ThemeWriter } from './theme-writer';
 import { createCommandPalette } from './command-palette';
+import { createContextMenu } from './context-menu';
+import { bindCardMenu } from './card-menu';
+import { mountCardPlayback } from './card-play';
 import css from '../styles/index';
 import pagesCss from '../takeover.css?inline';
 
@@ -49,6 +52,7 @@ export class PageShell {
     const fav = createFavorites((g) => attachPreview(g, () => this.settings.hoverPreview), () => this.settings.favDirect, this.filter);
     const later = createLaterDrawer(() => this.app, this.filter);
     const hist = createHistoryDrawer();
+    const cm = createContextMenu();
     const palette = createCommandPalette([
       { id: 'page-settings', title: '设置', cat: '操作', icon: ICONS.gear, run: () => this.panel.sheet.open() },
       { id: 'page-favorites', title: '收藏夹', cat: '跳转', icon: ICONS.fav, run: () => fav.open() },
@@ -77,10 +81,11 @@ export class PageShell {
       this.bg.el, this.head.el, this.main,
       h('button', { type: 'button', class: 'page-back-top', 'aria-label': '返回顶部', onclick: () => this.app.scrollTo({ top: 0, behavior: this.settings.reduceMotion ? 'instant' : 'smooth' }) }, icon(ICONS.arrowUp)),
       h('footer', { class: 'foot tk-foot' }, exit, h('span', {}, '映间 MARGIN · 非 B 站官方')),
-      this.panel.sheet.el, fav.el, later.el, hist.el, palette.el,
+      this.panel.sheet.el, fav.el, later.el, hist.el, palette.el, cm.el,
     );
     // 标记抽屉状态；大面板使用实底，可见背景保持动态。
-    this.app.addEventListener('margin:sheet', () => { const on = !!this.app.querySelector('.sheet-layer[data-open="true"]'); this.app.classList.toggle('sheeted', on); });
+    mountCardPlayback(this.root, this.app, this.bg);
+    bindCardMenu(this.app, cm, () => this.app, { onLater: () => later.open() });
     this.root.append(this.app);
     mountUpdateNotice(this.app);
     mountUpdateReminder(this.app);
@@ -121,7 +126,9 @@ export class PageShell {
     this.app.classList.toggle('header-static', this.settings.headerStatic);
     document.documentElement.style.background = t === 'dark' ? '#111' : '#f5f4f1';
     this.sunMoon.set(t, !reducedMotion());
-    this.bg.apply(this.settings.bg, t, this.settings.palette).then(() => this.panel.sync(this.settings));
+    this.bg.apply(this.settings.bg, t, this.settings.palette)
+      .catch(() => console.warn('[MARGIN] 背景暂时不可用'))
+      .then(() => this.panel.sync(this.settings));
   }
 
   private async toggleTheme(): Promise<void> {

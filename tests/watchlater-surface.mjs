@@ -55,15 +55,15 @@ try{
   assert.ok(await page.evaluate(()=>window.originalGrid===document.querySelector('.watchlater-list-grid')));
   if (!baseline) {
     const audit = [];
-    for (const [name,url,selector] of [
+    for (const [name,url,selector,openDrawer] of [
       ['历史记录','https://www.bilibili.com/account/history','.hi-bar'],
       ['空间收藏夹','https://space.bilibili.com/2/favlist','.sp-bar .bar-row'],
       ['动态列表','https://t.bilibili.com/','.fd-bar'],
-      ['首页收藏抽屉','https://www.bilibili.com/','.fav-body > .seg'],
+      ['首页收藏抽屉','https://www.bilibili.com/','.fav-body .fav-tabs-row > .seg',true],
     ]) {
       await page.goto(url);
       await page.locator('#margin-root .app').waitFor();
-      if (selector.includes('fav-body')) await page.evaluate(()=>dispatchEvent(new Event('margin:open-fav')));
+      if (openDrawer) await page.evaluate(()=>dispatchEvent(new Event('margin:open-fav')));
       const bar = page.locator('#margin-root '+selector);
       await bar.waitFor({timeout:12000});
       for (const theme of ['dark','light']) {

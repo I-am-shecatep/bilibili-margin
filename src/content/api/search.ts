@@ -1,3 +1,4 @@
+import { readJson, positiveId, type BiliId } from '../../shared/json';
 import { getJSON, getWbi } from './http';
 export { searchHistory, rememberSearch, forgetSearch } from './search-history';
 /** 搜索联想、热搜、稍后再看——都是 B 站网页端自己在用的接口（只允许 www.bilibili.com 跨域） */
@@ -6,7 +7,7 @@ export interface Hot { keyword: string; name: string }
 
 export async function suggest(term: string, signal?: AbortSignal): Promise<Suggest[]> {
   const r = await fetch(`https://s.search.bilibili.com/main/suggest?term=${encodeURIComponent(term)}&main_ver=v1`, { credentials: 'include', signal });
-  const b = await r.json();
+  const b = await readJson(r);
   const tags = (b?.result?.tag ?? []) as { value: string; name: string }[];
   return tags.slice(0, 8).map((t) => ({ term: t.value, html: t.name }));
 }
@@ -25,7 +26,7 @@ export function hotSearch(): Promise<Hot[]> {
     .then(toHot)
     .then((l) => (l.length ? l : Promise.reject(new Error('empty'))))
     .catch(() => fetch('https://api.bilibili.com/x/web-interface/search/square?limit=10', { credentials: 'include' })
-      .then((r) => r.json()).then((b) => toHot(b?.data)))
+      .then((r) => readJson(r)).then((b) => toHot(b?.data)))
     .catch(() => { hotCache = null; return []; });
   return hotCache;
 }
@@ -41,17 +42,17 @@ export async function addWatchLater(bvid: string): Promise<{ ok: boolean; msg: s
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ bvid, csrf: token }),
   });
-  const b = await r.json().catch(() => ({ code: -1 }));
+  const b = await readJson(r).catch(() => ({ code: -1 }));
   return b.code === 0 ? { ok: true, msg: '已加入稍后再看' } : { ok: false, msg: b.message || '没加上，稍后再试' };
 }
 
 export const searchUrl = (q: string) => `https://search.bilibili.com/all?keyword=${encodeURIComponent(q)}`;
 
-export interface LaterItem { aid: number; bvid: string; title: string; cover: string; duration: number; progress: number; author: string; mid: number; addAt: number }
+export interface LaterItem { aid: BiliId; bvid: string; title: string; cover: string; duration: number; progress: number; author: string; mid: BiliId; addAt: number }
 /** 稍后再看列表；未登录返回 null */
 export async function watchLater(): Promise<LaterItem[] | null> {
   const r = await fetch('https://api.bilibili.com/x/v2/history/toview', { credentials: 'include' });
-  const b = await r.json();
+  const b = await readJson(r);
   if (b.code === -101) return null;
   if (b.code !== 0) throw new Error(b.message || `code ${b.code}`);
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
@@ -63,13 +64,14 @@ export async function watchLater(): Promise<LaterItem[] | null> {
 export async function removeWatchLater(videoId: number | string): Promise<boolean> {
   const token = csrf();
   if (!token) return false;
-  const aid = typeof videoId === 'number' ? videoId
-    : (await getJSON<{ aid: number }>('/x/web-interface/view', { bvid: videoId })).aid;
-  if (!Number.isSafeInteger(aid) || aid <= 0) return false;
+  const aid = typeof videoId === 'string' && /^BV[0-9A-Za-z]+$/.test(videoId)
+    ? positiveId((await getJSON<{ aid: BiliId }>('/x/web-interface/view', { bvid: videoId })).aid)
+    : positiveId(videoId);
+  if (!aid) return false;
   const r = await fetch('https://api.bilibili.com/x/v2/history/toview/del', {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ aid: String(aid), csrf: token }),
   });
-  const b = await r.json().catch(() => ({ code: -1 }));
+  const b = await readJson(r).catch(() => ({ code: -1 }));
   return b.code === 0;
 }

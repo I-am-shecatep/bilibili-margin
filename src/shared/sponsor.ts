@@ -1,4 +1,5 @@
 /** 小电视空降助手公开 API 数据；仅处理 sponsor / skip，不使用其他类型。 */
+import { decimalId } from './json';
 export interface SponsorSegment { cid: string; start: number; end: number; duration: number }
 export interface SponsorRange { start: number; end: number }
 export type SponsorMessage = { margin: 'sponsor'; bvid: string };
@@ -11,9 +12,10 @@ export function parseSponsorSegments(raw: unknown, bvid: string): SponsorSegment
     if (x?.category !== 'sponsor' || x.actionType !== 'skip' || (typeof x.votes === 'number' && x.votes < 0)) return [];
     const [start, end] = Array.isArray(x.segment) ? x.segment : [];
     const duration = x.videoDuration;
+    const cid = decimalId(x.cid);
     if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start ||
-      !Number.isFinite(duration) || duration < 0 || !/^\d+$/.test(String(x.cid))) return [];
-    return [{ cid: String(x.cid), start, end, duration }];
+      !Number.isFinite(duration) || duration < 0 || !cid) return [];
+    return [{ cid, start, end, duration }];
   });
 }
 

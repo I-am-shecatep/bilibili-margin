@@ -5,16 +5,12 @@ on:
     tags: ['v*']
   pull_request:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
-      EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
-      EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
-      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    outputs:
+      release_name: ${{ steps.notes.outputs.name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,17 +34,52 @@ jobs:
             echo; echo '---'; echo
           done > release-notes.md
       - if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.notes.outputs.name }}
+          name: release-bundle
+          if-no-files-found: error
+          path: |
+            margin.zip
+            margin-firefox.zip
+            dist-firefox/
+            release-notes.md
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: edge-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ needs.build.outputs.release_name }}
           files: |
             margin.zip
             margin-firefox.zip
           body_path: release-notes.md
       - name: Publish to Edge Add-ons
         id: edge
-        if: startsWith(github.ref, 'refs/tags/v') && env.EDGE_API_KEY != ''
-        run: node scripts/edge-publish.mjs margin.zip
+        env:
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          if [[ -n "$EDGE_PRODUCT_ID" && -n "$EDGE_CLIENT_ID" && -n "$EDGE_API_KEY" ]]; then
+            node scripts/edge-publish.mjs margin.zip
+          else
+            echo 'Edge Add-ons credentials are incomplete; skipping submission.'
+          fi
       # 上一版仍在审核：打上 edge-pending 标记，edge-retry.yml 会定时补交最新 Release。
       # 提交成功：清掉旧标记。edge-pending 不匹配 v*，推送它不会触发构建。
       - name: Mark Edge submission pending
@@ -60,8 +91,14 @@ jobs:
       # Firefox 附加组件商店：用 AMO API 密钥提交新版本（上架渠道，附源码包）。
       # 不等审核结果（approval-timeout 0），审核通过后已安装的 Firefox 自动更新。
       - name: Publish to Firefox Add-ons
-        if: startsWith(github.ref, 'refs/tags/v') && env.AMO_JWT_SECRET != ''
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
+          if [[ -z "$AMO_JWT_ISSUER" || -z "$AMO_JWT_SECRET" ]]; then
+            echo 'Firefox Add-ons credentials are incomplete; skipping submission.'
+            exit 0
+          fi
           git archive --format=zip -o margin-source.zip HEAD
           npx --yes web-ext@8 sign --source-dir dist-firefox --channel listed \
             --upload-source-code margin-source.zip --approval-timeout 0 \

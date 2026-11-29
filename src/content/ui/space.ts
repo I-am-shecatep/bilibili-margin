@@ -1,3 +1,4 @@
+import { positiveId, type BiliId } from '../../shared/json';
 import type { Settings } from '../../shared/settings';
 import { invalidateFollowStatus } from '../api/follow-status';
 import { block, follow, followTags, setUserTags, userTags, spaceInfo, spaceLive, spaceRecent, spaceVideos, spaceCollections, spaceCollectionVideos, createSpaceSearch, type SpaceCollection, type SpaceInfo, type VideoKind, type VideoOrder } from '../api/space';
@@ -9,6 +10,7 @@ import { fmtAgo, fmtCount, fmtDuration, h, icon, ICONS } from './dom';
 import type { Video } from '../api/feed';
 import { cardData } from './card';
 import { attachPreview } from './preview';
+import { cardPlayButton } from './card-play';
 import { csrf, PageShell } from './shell';
 import { createFavorites } from './favorites';
 import { createLaterDrawer } from './drawer';
@@ -83,7 +85,7 @@ export class SpaceApp {
   /** 最近投币 / 点赞：进页面时各请求一次，对方公开了才出标签 */
   private recent: Partial<Record<'coin' | 'like', Video[]>> = {};
 
-  constructor(settings: Settings, private mid: number, initial: Tab) {
+  constructor(settings: Settings, private mid: BiliId, initial: Tab) {
     this.shell = new PageShell(settings, 'space');
     this.shell.app.style.setProperty('--margin-dfs', `${settings.dynamicSize}px`);
     this.tab = initial;
@@ -169,8 +171,8 @@ export class SpaceApp {
     this.shell.filter.onChange(() => this.applyFilters());
     this.applyTabUi();
     this.load();
-    const fid = Number(new URLSearchParams(location.search).get('fid'));
-    if (this.tab === 'favorites' && Number.isSafeInteger(fid) && fid > 0) {
+    const fid = positiveId(new URLSearchParams(location.search).get('fid'));
+    if (this.tab === 'favorites' && fid) {
       const gen = this.gen;
       publicFolder(this.mid, fid).then(folder => { if (gen === this.gen && this.tab === 'favorites') this.openFolder(folder); })
         .catch(() => {
@@ -241,7 +243,7 @@ export class SpaceApp {
       openMenu([h('div', { class: 'sp-mh' }, '设置分组'), h('div', { class: 'sp-mload' }, '加载中…')]);
       const [tags, mine] = await Promise.all([followTags(), userTags(i.mid)]);
       const picked = new Set(mine);
-      const boxes = tags.filter((t) => t.id > 0 || t.id === -10).map((t) => {
+      const boxes = tags.map((t) => {
         const cb = h('input', { type: 'checkbox' }) as HTMLInputElement;
         cb.checked = picked.has(t.id);
         cb.addEventListener('change', () => { if (cb.checked) picked.add(t.id); else picked.delete(t.id); });
@@ -310,7 +312,7 @@ export class SpaceApp {
     const bangumiLink = h('a', { class: 'ghost small sp-native-following', href: `https://space.bilibili.com/${i.mid}/bangumi?margin=off`, target: '_blank', rel: 'noopener', 'aria-label': '追番／追剧' }, '追番／追剧', icon(ICONS.arrow));
     // 自己的空间：关注 / 私信换成收藏夹、历史记录、稍后再看（用户反馈：不想每次去顶栏找）
     account().then((me) => {
-      if (!me || me.mid !== i.mid) return;
+      if (!me || String(me.mid) !== String(i.mid)) return;
       this.isOwnSpace = true;
       this.applyTabUi();
       // 21st「Glass Button」(jahed, 4922)：玻璃胶囊 + 图标底片，hover 微抬。抽屉在这里本地创建，
@@ -381,10 +383,10 @@ export class SpaceApp {
     const ext = { target: '_blank', rel: 'noopener' };
     const el = h('article', { class: 'card vrow' },
       h('span', { class: 'vr-no' }, String(n).padStart(2, '0')),
-      h('a', { class: 'cover', href, ...ext, title: v.title },
+      h('div', { class: 'card-cover-wrap' }, h('a', { class: 'cover', href, ...ext, title: v.title },
         h('img', { src: v.cover ? `${v.cover}@320w_180h_1c.webp` : '', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }),
         v.duration ? h('span', { class: 'dur' }, fmtDuration(v.duration)) : null,
-        v.badge ? h('span', { class: 'tag-charge', title: v.badge }, v.badge) : null),
+        v.badge ? h('span', { class: 'tag-charge', title: v.badge }, v.badge) : null), cardPlayButton(v)),
       h('a', { class: 'vr-title', href, ...ext }, v.title),
       h('span', { class: 'vr-note' }, h('span', {}, `${fmtCount(v.views)} 播放`), h('span', {}, fmtAgo(v.pubdate))),
       h('a', { class: 'vr-go', href, ...ext, 'aria-label': '打开' }, icon(ICONS.arrow)));
@@ -463,7 +465,7 @@ export class SpaceApp {
       this.collectionHead.append(h('a', { class: 'btn small fav-play-all', href: folderPlayUrl(folder), ...link }, '播放全部'));
     }
     void nav().then(user => {
-      if (this.folder === folder && user.isLogin && user.mid === folder.mid) {
+      if (this.folder === folder && user.isLogin && String(user.mid) === String(folder.mid)) {
         this.collectionHead.append(h('a', { class: 'ghost small', href: folderUrl(folder) + '&margin=off', ...link }, '原版批量管理'));
       }
     }).catch(() => { /* 登录状态不可用时只提供播放入口 */ });
@@ -580,7 +582,7 @@ export class SpaceApp {
           const folder = this.folder;
           const [r, own] = await Promise.all([
             folderVideos(folder.id, this.page, this.q),
-            nav().then(n => n.isLogin && n.mid === folder.mid, () => false),
+            nav().then(n => n.isLogin && String(n.mid) === String(folder.mid), () => false),
           ]);
           if (gen !== this.gen) return;
           skNodes.forEach(n => (n as Element).remove());
@@ -705,7 +707,7 @@ export class SpaceApp {
         this.offset = r.offset;
         r.list.forEach((d) => {
           const card = dynCard(d);
-          if (viewer?.isLogin && this.mid === viewer.mid && d.mid === viewer.mid && /^\d+$/.test(d.id) && (d.editable || d.deleteParams)) {
+          if (viewer?.isLogin && String(this.mid) === String(viewer.mid) && String(d.mid) === String(viewer.mid) && /^\d+$/.test(d.id) && (d.editable || d.deleteParams)) {
             const tools = h('span', { class: 'dy-manage' });
             if (d.editable) tools.append(h('a', { class: 'ghost small', href: 'https://t.bilibili.com/' + d.id + '?margin=off#margin-edit', target: '_blank', rel: 'noopener' }, '编辑'));
             if (d.deleteParams) {

@@ -1,0 +1,33 @@
+html.margin-modal-frame {
+  color-scheme: light;
+  --bg1: #fff; --bg2: #f5f4f1; --bg3: #eeede9;
+  --text1: #17181a; --text2: #55575c; --text3: #66686d;
+}
+html.margin-modal-frame[data-margin-theme="dark"] {
+  color-scheme: dark;
+  --bg1: #1a1a1c; --bg2: #111112; --bg3: #232326;
+  --text1: #ededee; --text2: #b4b5b9; --text3: #9a9ba0;
+}
+.margin-modal-frame, .margin-modal-frame body {
+  min-width: 0 !important; background: var(--bg2) !important; color: var(--text1);
+}
+.margin-modal-frame :is(#biliMainHeader, .bili-header, .bili-footer, footer, .fixed-sidenav-storage,
+  .pop-live-small-mode, .ad-report, .recommend-list-v1, .right-container:not(:has(.video-pod, .multi-page, #multi_page))) {
+  display: none !important;
+}
+.margin-modal-frame .video-container-v1 {
+  box-sizing: border-box; display: block !important; width: 100% !important; min-width: 0 !important;
+  max-width: 1040px; margin: 0 auto !important; padding: 16px !important;
+}
+.margin-modal-frame :is(.left-container, .right-container) { width: 100% !important; min-width: 0 !important; margin: 0 !important; }
+.margin-modal-frame.margin-rtx-compat :is(#playerWrap, .bpx-player-container, .bpx-player-primary-area,
+  .bpx-player-video-area, .bpx-player-video-perch, .bpx-player-video-wrap) {
+  border-radius: 0 !important; overflow: visible !important; clip-path: none !important;
+  -webkit-mask-image: none !important; mask-image: none !important; isolation: auto !important;
+}
+.margin-modal-frame .m-hdr-position { position: relative; }
+.margin-modal-frame .m-hdr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.margin-modal-frame .m-hdr-fallback[data-hdr-strength="soft"] { --m-hdr-filter: contrast(1.03) saturate(1.05) brightness(1.01); }
+.margin-modal-frame .m-hdr-fallback[data-hdr-strength="standard"] { --m-hdr-filter: contrast(1.06) saturate(1.10) brightness(1.03); }
+.margin-modal-frame .m-hdr-fallback[data-hdr-strength="vivid"] { --m-hdr-filter: contrast(1.09) saturate(1.16) brightness(1.05); }
+.margin-modal-frame .m-hdr-fallback :is(video, bwp-video):not(bwp-video video) { filter: var(--m-hdr-filter); }

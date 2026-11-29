@@ -8,7 +8,8 @@ import { cachedThumb, shaderThumb } from '../bg/program';
 import { block, chipInput, pillToggles, rangeSlider, row, segmented, stepSlider, toast, toggle } from './controls';
 import { clampBatchSize } from '../../shared/batch';
 import { fmtCount, h, icon, ICONS } from './dom';
-import { createSettingsPage, type SettingsPage } from './settings-page';
+import { createSettingsPage, setSettingsDrawerOpen, type SettingsPage } from './settings-page';
+import { preferenceName, preferenceValue, resetPreferences, type Preference } from './settings-preferences';
 import { SITE_LINKS } from './header';
 import { appPoll, appQr, appRemember, appRevoke, appState } from '../api/appfeed';
 import { clearLoc, loadLoc, savedLoc, setLoc as setLocWithName } from '../api/weather';
@@ -38,7 +39,7 @@ export function createSettingsPanel(get: () => Settings, currentShader: () => Sh
 }
 
 function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentShader: () => ShaderId | null): SettingsPanel {
-  const save = (patch: Partial<Settings>) => saveSettings(patch);
+  const save = (patch: Parameters<typeof saveSettings>[0]) => saveSettings(patch);
   const say = (t: string) => toast((sheet.el.closest('.app') as HTMLElement | null) ?? sheet.el, t);
   const s0 = get();
   const version = chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version;
@@ -94,7 +95,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const searchT = partT('search', '搜索框');
   const dateT = partT('date', '日期栏');
   const refreshT = partT('refresh', '换一批');
-  const CARD_BITS: [HomeBit, string][] = [['author', 'UP 主'], ['views', '播放'], ['danmaku', '弹幕'], ['ago', '发布时间'], ['dur', '时长'], ['reason', '推荐理由']];
+  const CARD_BITS: [HomeBit, string][] = [['author', 'UP 主'], ['views', '播放'], ['danmaku', '弹幕'], ['ago', '发布时间'], ['dur', '时长'], ['reason', '推荐理由'], ['modalPlay', '页内播放按钮']];
   const shownCard = (hide: HomeBit[]) => CARD_BITS.map(([k]) => k).filter((k) => !hide.includes(k));
   const cardBits = pillToggles<HomeBit>(CARD_BITS, shownCard(s0.homeHide), (on) => {
     const keep = get().homeHide.filter((k) => !CARD_BITS.some(([c]) => c === k));
@@ -188,8 +189,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const movable = [...SITE_LINKS.map((l) => [l.title,l.icon]),...OWN.filter(([title]) => title !== '投稿')];
   const siteOrder = (st: Settings) => [...st.headOrder.filter((t) => movable.some(([label]) => label === t)),...movable.map(([label]) => label).filter((t) => !st.headOrder.includes(t))];
   let paintedHead = '';
-  const paintHead = () => {
-    const st = get();
+  const paintHead = (st = get()) => {
     const key = JSON.stringify([st.headOrder, st.headHide]);
     if (key === paintedHead) return;
     paintedHead = key;
@@ -239,8 +239,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const cdnMs = new Map<string, number>();
   const cdnList = h('div', { class: 'hl cdn', role: 'radiogroup', 'aria-label': '视频 CDN 节点' });
   let paintedCdn = '';
-  const paintCdn = () => {
-    const cur = get().cdn;
+  const paintCdn = (st = get()) => {
+    const cur = st.cdn;
     const key = JSON.stringify([cur, [...cdnMs]]);
     if (key === paintedCdn) return;
     paintedCdn = key;
@@ -288,7 +288,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   // 推荐批次导航（v0.53）：占据分类栏原来的「换一批」位置；关闭后恢复原来的单级「上一批」
   const batchSizeIn = h('input', {
     type: 'number', class: 'city-in batch-size-in', min: '1', max: '100', step: '1',
-    value: String(s0.batchSize), disabled: s0.batchAutoSize, 'aria-label': '每批视频数', inputmode: 'numeric',
+    value: String(s0.batchSize), 'aria-label': '每批视频数', inputmode: 'numeric',
   }) as HTMLInputElement;
   const commitBatchSize = () => {
     const n = clampBatchSize(Number(batchSizeIn.value));
@@ -305,17 +305,17 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const batchAutoSizeT = toggle(s0.batchAutoSize, '按窗口调整每批条数', (v) => save({ batchAutoSize: v }));
   const batchRefreshT = toggle(s0.batchRefresh, '批次条刷新按钮', (v) => save({ batchRefresh: v }));
   const batchPrefetchT = toggle(s0.batchPrefetch, '预载下一轮', (v) => save({ batchPrefetch: v }));
-  const batchOpts = h('div', { class: 'batch-opts', hidden: !s0.batchNav },
+  const batchOpts = h('div', { class: 'batch-opts', 'data-collapsed': !s0.batchNav },
     row('按窗口调整每批条数', '根据当前网格列数显示两行视频', batchAutoSizeT),
     row('每批视频数', '关闭自动调整后手动设置，1–100 条', batchSizeIn),
     row('预载下一轮', '始终保留一轮预载：加载、换一批或翻到预载内容后自动补下一轮；关闭则到末批点右箭头才请求', batchPrefetchT),
     row('显示刷新按钮', '关闭后批次条只保留左右箭头；刷新键可在任意批次直接追加新内容', batchRefreshT));
-  const batchNavT = toggle(s0.batchNav, '批次导航', (v) => { batchOpts.hidden = !v; void save({ batchNav: v }); });
+  const batchNavT = toggle(s0.batchNav, '批次导航', (v) => { batchOpts.toggleAttribute('data-collapsed', !v); void save({ batchNav: v }); });
 
-  const kw = chipInput(s0.filters.keywords, '输入关键词，回车添加；/正则/ 也可以', (v) => save({ filters: { ...get().filters, keywords: v } }));
-  const ups = chipInput(s0.filters.ups, 'UP 主昵称或 MID', (v) => save({ filters: { ...get().filters, ups: v } }));
-  const views = stepSlider([0, 1000, 10000, 50000, 100000, 1000000], s0.filters.minViews, (n) => (n ? `≥ ${fmtCount(n)}` : '不限'), (v) => save({ filters: { ...get().filters, minViews: v } }), '最低播放量');
-  const dur = segmented<string>([['0', '不限'], ['60', '1 分钟'], ['180', '3 分钟'], ['600', '10 分钟']], String(s0.filters.minDuration), (v) => save({ filters: { ...get().filters, minDuration: Number(v) } }));
+  const kw = chipInput(s0.filters.keywords, '输入关键词，回车添加；/正则/ 也可以', (v) => save({ filters: { keywords: v } }));
+  const ups = chipInput(s0.filters.ups, 'UP 主昵称或 MID', (v) => save({ filters: { ups: v } }));
+  const views = stepSlider([0, 1000, 10000, 50000, 100000, 1000000], s0.filters.minViews, (n) => (n ? `≥ ${fmtCount(n)}` : '不限'), (v) => save({ filters: { minViews: v } }), '最低播放量');
+  const dur = segmented<string>([['0', '不限'], ['60', '1 分钟'], ['180', '3 分钟'], ['600', '10 分钟']], String(s0.filters.minDuration), (v) => save({ filters: { minDuration: Number(v) } }));
   const adsT = toggle(s0.hideAds, '隐藏广告', (v) => save({ hideAds: v }));
   const sponsorT = toggle(s0.sponsorSkip, '跳过视频内广告', (v) => save({ sponsorSkip: v }));
   const jumpT = toggle(s0.danmakuJump, '弹幕跳转建议', (v) => save({ danmakuJump: v }));
@@ -323,11 +323,10 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
 
   const mode = segmented<BgMode>([['random', '随机'], ['fixed', '固定'], ['image', '图片'], ['off', '关闭']], s0.bg.mode, (v) => {
     if (v === 'image') { file.click(); return; }
-    save({ bg: { ...get().bg, mode: v } });
+    save({ bg: { mode: v } });
   });
   const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': '背景样式' });
-  const paintSwatches = () => {
-    const s = get();
+  const paintSwatches = (s = get()) => {
     const on = s.bg.mode === 'fixed' ? s.bg.shader : s.bg.mode === 'random' ? currentShader() : null;
     swatches.querySelectorAll<HTMLElement>('.sw-item').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === on)));
     // 用真实渲染的缩略图替换 CSS 色块（主题变了就重画）
@@ -335,8 +334,14 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   };
   // 缩略图：缓存里有的立刻贴上；没有的等面板可见时再一帧画一张，不在页面加载时编译着色器
   let thumbsVisible = false;
-  let thumbJob = 0;
+  let thumbDelay = 0, thumbFrame = 0;
+  const cancelThumbs = () => {
+    clearTimeout(thumbDelay);
+    cancelAnimationFrame(thumbFrame);
+    thumbDelay = thumbFrame = 0;
+  };
   const paintThumbs = () => {
+    cancelThumbs();
     const t = (swatches.closest('.app') as HTMLElement | null)?.dataset.theme === 'light' ? 'light' : 'dark';
     if (swatches.dataset.thumbs === t) return;
     const chips = [...swatches.querySelectorAll<HTMLElement>('.sw-chip')];
@@ -344,24 +349,24 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     for (const c of chips) { const url = cachedThumb(c.dataset.id as ShaderId, t); if (url) c.style.backgroundImage = `url(${url})`; else todo.push(c); }
     if (!todo.length) { swatches.dataset.thumbs = t; return; }
     if (!thumbsVisible || !sheet.isOpen()) return;
-    clearTimeout(thumbJob); cancelAnimationFrame(thumbJob);
     const step = () => {
+      thumbDelay = thumbFrame = 0;
       if (!thumbsVisible || !sheet.isOpen()) return;
       const c = todo.shift();
       if (!c) { swatches.dataset.thumbs = t; return; }
       const url = shaderThumb(c.dataset.id as ShaderId, t);
       if (url) c.style.backgroundImage = `url(${url})`;
-      thumbJob = requestAnimationFrame(step);
+      thumbFrame = requestAnimationFrame(step);
     };
-    thumbJob = window.setTimeout(step, 480);  // 等面板滑入动画结束再编译，免得动画卡
+    thumbDelay = window.setTimeout(step, 480);  // 等面板滑入动画结束再编译，免得动画卡
   };
   new IntersectionObserver((es) => { thumbsVisible = es.some((e) => e.isIntersecting); if (thumbsVisible) paintThumbs(); }).observe(swatches);
   sheet.el.addEventListener('margin:sheet', () => {
-    clearTimeout(thumbJob); cancelAnimationFrame(thumbJob);
+    cancelThumbs();
     if (sheet.isOpen() && thumbsVisible) paintThumbs();
   });
   for (const id of SHADER_IDS) {
-    const b = h('button', { type: 'button', class: 'sw-item', role: 'radio', onclick: () => save({ bg: { ...get().bg, mode: 'fixed', shader: id } }) },
+    const b = h('button', { type: 'button', class: 'sw-item', role: 'radio', onclick: () => save({ bg: { mode: 'fixed', shader: id } }) },
       h('span', { class: `sw-chip sw-${id}`, 'data-id': id }), h('span', {}, SHADER_NAMES[id]));
     b.dataset.v = id;
     swatches.append(b);
@@ -369,22 +374,22 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   // 随机范围：点掉不想随机到的样式（至少留一个）
   const poolBox = h('div', { class: 'pool-chips', role: 'group', 'aria-label': '随机范围' });
   let poolCur: ShaderId[] | null = null;  // 连点时 get() 可能还没收到上一次保存，先用本地值
-  const poolOf = () => { const p = poolCur ?? get().bg.pool ?? []; return p.length ? p : SHADER_IDS; };
-  const paintPool = () => { const p = poolOf(); poolBox.querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(p.includes(b.dataset.v as ShaderId)))); };
+  const poolOf = (s = get()) => { const p = poolCur ?? s.bg.pool ?? []; return p.length ? p : SHADER_IDS; };
+  const paintPool = (s = get()) => { const p = poolOf(s); poolBox.querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(p.includes(b.dataset.v as ShaderId)))); };
   for (const id of SHADER_IDS) {
     const b = h('button', { type: 'button', class: 'pool-chip', onclick: () => {
       const p = poolOf();
       const next = p.includes(id) ? p.filter((x) => x !== id) : [...p, id];
       if (!next.length) return;
       poolCur = next.length === SHADER_IDS.length ? [] : next;
-      save({ bg: { ...get().bg, pool: poolCur } });
+      save({ bg: { pool: poolCur } });
       paintPool();
     } }, SHADER_NAMES[id]);
     b.dataset.v = id;
     poolBox.append(b);
   }
   paintPool();
-  const intensity = rangeSlider(s0.bg.intensity, (n) => `${Math.round(n * 100)}%`, (v) => save({ bg: { ...get().bg, intensity: v } }), '背景强度',
+  const intensity = rangeSlider(s0.bg.intensity, (n) => `${Math.round(n * 100)}%`, (v) => save({ bg: { intensity: v } }), '背景强度',
     (v) => dispatchEvent(new CustomEvent('margin:bg-intensity', { detail: v })));
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': '选择背景图片' });
   file.addEventListener('change', async () => {
@@ -393,7 +398,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     if (!f) { mode.set(get().bg.mode); return; }
     const url = await compressImage(f);
     await chrome.storage.local.set({ [BG_IMAGE_KEY]: url });
-    save({ bg: { ...get().bg, mode: 'image' } });
+    save({ bg: { mode: 'image' } });
     // 已经是 image 模式时设置对象没变，storage.onChanged 不会触发，背景层得靠这个事件重读（#31）
     dispatchEvent(new CustomEvent('margin:bg-image'));
     say('背景图已更新');
@@ -440,7 +445,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     imageUrl.disabled = true; previewUrl.disabled = true;
     try {
       await chrome.storage.local.set({ [BG_IMAGE_KEY]: url });
-      await save({ bg: { ...get().bg, mode: 'image' } });
+      await save({ bg: { mode: 'image' } });
       dispatchEvent(new CustomEvent('margin:bg-image'));
       imageNote.textContent = '链接背景已应用'; say('背景图已更新');
     } catch { imageNote.textContent = '保存失败，请重试'; }
@@ -524,7 +529,11 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     } finally { rememberT.disabled = false; }
   });
   rememberT.disabled = true;
-  const stopPoll = () => { window.clearTimeout(pollT); pollT = 0; pollRun++; appBtn.disabled = false; };
+  const stopPoll = () => {
+    window.clearTimeout(pollT); pollT = 0; pollRun++;
+    appBtn.disabled = false; appQrBox.hidden = true; appQrNote.textContent = '';
+  };
+  sheet.el.addEventListener('margin:sheet', () => { if (!sheet.isOpen()) stopPoll(); });
   const paintApp = async () => {
     const st = await appState().catch(() => null);
     authed = !!st?.authed;
@@ -541,29 +550,30 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     let d = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     const svg = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="授权二维码"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`, 'image/svg+xml').documentElement;
-    appQrBox.replaceChildren(document.importNode(svg, true));
+    return document.importNode(svg, true);
   });
   appBtn.onclick = async () => {
     stopPoll();
     const run = pollRun;
-    appQrBox.hidden = true;
-    appQrNote.textContent = '';
+    const active = () => run === pollRun && sheet.isOpen() && sheet.el.isConnected;
     appBtn.disabled = true;
     const r = await appQr().catch((e) => ({ ok: false, error: String(e) } as { ok: boolean; url?: string; code?: string; error?: string }));
-    if (run !== pollRun) return;
+    if (!active()) return;
     appBtn.disabled = false;
     if (!r.ok || !r.url || !r.code) { say(`拿不到二维码：${r.error || '网络错误'}`); return; }
-    await drawQr(r.url);
-    if (run !== pollRun) return;
+    const qr = await drawQr(r.url).catch(() => null);
+    if (!active()) return;
+    if (!qr) { say('二维码生成失败，请重试'); return; }
+    appQrBox.replaceChildren(qr);
     appQrBox.hidden = false;
     appQrNote.textContent = '用手机 B 站 App 扫一扫，在手机上点「确认登录」';
     const code = r.code;
     const started = Date.now();
     const tick = async () => {
-      if (run !== pollRun) return;
-      if (!sheet.el.isConnected || Date.now() - started > 180_000) { appQrBox.hidden = true; appQrNote.textContent = '二维码已过期，再点一次「扫码授权」'; return; }
+      if (!active()) return;
+      if (Date.now() - started > 180_000) { appQrBox.hidden = true; appQrNote.textContent = '二维码已过期，再点一次「扫码授权」'; return; }
       const p = await appPoll(code).catch((error) => ({ state: 'error' as const, error: String(error) }));
-      if (run !== pollRun) return;
+      if (!active()) return;
       if (p?.state === 'done') { appQrBox.hidden = true; appQrNote.textContent = ''; say('授权好了，推荐换成你手机上的那套'); if (!get().appFeed) await save({ appFeed: true }); await paintApp(); return; }
       if (p?.state === 'expired') { appQrBox.hidden = true; appQrNote.textContent = '二维码已过期，再点一次「扫码授权」'; return; }
       if (p?.state === 'error') { appQrBox.hidden = true; appQrNote.textContent = `授权失败：${p.error || '服务暂时不可用'}，可重新扫码`; return; }
@@ -579,8 +589,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
    * 抽屉（v0.47.4，用户：非必要的设置收进抽屉）：标题行 + 当前值摘要 + 箭头，点开后高度用 grid 0fr→1fr 过渡，
    * 不读布局；收起时内容 inert，不进 Tab 顺序。参考 21st「Accordion」(coss.com) 与「Disclosure」(hero_ui) 的结构与键盘行为，原生重写。
    */
-  const drawers: (() => void)[] = [];
-  const drawer = (title: string, sum: () => string, ...kids: (Node | null)[]) => {
+  const drawers: ((s?: Settings) => void)[] = [];
+  const drawer = (title: string, sum: (s: Settings) => string, ...kids: (Node | null)[]) => {
     const id = `sd-${drawers.length}`;
     const note = h('small', { class: 'sd-sum' });
     const inner = h('div', { class: 'sd-in' }, ...kids.filter(Boolean) as Node[]);
@@ -588,11 +598,10 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     const btn = h('button', { type: 'button', class: 'sd-head', 'aria-expanded': 'false', 'aria-controls': id },
       h('span', { class: 'sd-t' }, title), note, h('span', { class: 'sd-chev', 'aria-hidden': 'true' })) as HTMLButtonElement;
     btn.querySelector('.sd-chev')!.append(icon(ICONS.chevronDown));
-    const set = (open: boolean) => { btn.setAttribute('aria-expanded', String(open)); wrap.toggleAttribute('data-open', open); inner.toggleAttribute('inert', !open); };
-    btn.onclick = () => set(btn.getAttribute('aria-expanded') !== 'true');
     const wrap = h('div', { class: 'sd' }, btn, panel);
-    const paint = () => { note.textContent = sum(); };
-    drawers.push(paint); paint(); set(false);
+    btn.onclick = () => setSettingsDrawerOpen(wrap, !wrap.hasAttribute('data-open'));
+    const paint = (s = get()) => { note.textContent = sum(s); };
+    drawers.push(paint); paint(); setSettingsDrawerOpen(wrap, false);
     return wrap;
   };
   const sub = (title: string) => h('h4', { class: 'stg-sub' }, title);
@@ -686,7 +695,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     sub('背景'),
     block('模式', '随机：每次打开换一款，不连续重复', mode),
     block('样式', null, swatches),
-    drawer('随机范围', () => { const n = get().bg.pool?.length ?? 0; return n ? `${n} / ${SHADER_IDS.length} 款` : '全部'; },
+    drawer('随机范围', s => { const n = s.bg.pool?.length ?? 0; return n ? `${n} / ${SHADER_IDS.length} 款` : '全部'; },
       h('p', { class: 'sd-note' }, '随机模式只在点亮的样式里挑；太花的点掉就不会再随机到'), poolBox),
     drawer('强度与自定义图片', () => '',
       block('强度', null, intensity),
@@ -704,7 +713,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('天气', '显示首页天气卡片；关闭后隐藏卡片且不再请求天气和城市定位', wxT),
     drawer('天气城市与卡片信息', () => { const l = savedLoc(); return l?.manual ? l.name : '自动定位'; },
       block('天气城市', '选中候选固定城市；点击「自动」恢复 IP 定位', cityBox),
-      block('卡片信息', '首页视频卡片下面显示哪些，点一下开关', cardBits)),
+      block('卡片信息', '选择首页视频卡片显示的信息和播放按钮', cardBits)),
     block('每行视频', '自动按窗口宽度排 6–8 个；也可以固定 4 / 5 / 6 个，卡片更大', cols),
     block('首页默认分区', '下次打开首页时显示', homeDefaultTab),
     block('老片回顾来源', '随机回顾里包含的视频来源，至少保留一项', classicSources),
@@ -722,7 +731,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('悬停指示', '指示条跟随鼠标移到的顶栏图标；关闭后跟随点击', hoverT),
     row('顶栏显示文字', '在快捷入口图标旁显示名称，默认关闭', labelsT),
     row('顶栏固定在页面顶部', '开启后顶栏停留在页面最上方随页面滚走，不再跟随滚动悬浮遮挡内容', headerStaticT),
-    drawer('顶栏入口', () => { const n = get().headHide.length; return n ? `已隐藏 ${n} 个` : '全部显示'; },
+    drawer('顶栏入口', s => { const n = s.headHide.length; return n ? `已隐藏 ${n} 个` : '全部显示'; },
       h('p', { class: 'sd-note' }, '关掉的入口不在顶栏显示；用箭头调整快捷入口顺序。「设置」始终保留'),
       headList, h('div', { class: 'hl-foot' }, headReset)));
 
@@ -742,7 +751,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('楼中楼对话树', '展开的楼中楼按「谁回复谁」缩进排列，用细线连起来，最多缩进三层', treeT),
     row('弹幕空降', h('span', {}, '默认关闭；点击带下划线的弹幕时间跳转，可撤销。只在本机解析。'), airT),
     row('弹幕跳转建议', '默认关闭；普通 BV 视频中至少 3 个不同发送者给出相同空降时间时提示，点击跳转，可撤销。仅从 B 站读取当前分 P 的弹幕。', jumpT),
-    drawer('视频 CDN 节点', () => CDNS.find(([x]) => x === get().cdn)?.[1] ?? 'B 站默认',
+    drawer('视频 CDN 节点', s => CDNS.find(([x]) => x === s.cdn)?.[1] ?? 'B 站默认',
       h('p', { class: 'sd-note' }, '卡顿或加载慢时换一个节点试试；测的是连接延迟，数字越小越好。新打开的视频生效'),
       cdnList, h('div', { class: 'hl-foot' }, cdnTest)));
 
@@ -776,6 +785,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('X 式重排', '按你的观看历史重新排：常看完的 UP 往前，秒退和「不感兴趣」的往后，混入关注的人 48 小时内的新稿，看过的不再出现。只在本机计算，可和 App 推荐流一起用', rankT));
 
   const deps: [HTMLElement, ...(() => boolean)[]][] = [
+    [batchAutoSizeT, on(batchNavT)], [batchSizeIn, on(batchNavT), off(batchAutoSizeT)],
+    [batchPrefetchT, on(batchNavT)], [batchRefreshT, on(batchNavT)],
     [watchHeaderHideT, off(headerStaticT)],
     [sponsorT, on(externalT)],         // 小电视空降助手（background/sponsor）
     [updateInterval, on(externalT)],   // 更新提醒查 GitHub（background/update-reminder）
@@ -795,23 +806,77 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       const live = conds.every((c) => c());
       host.toggleAttribute('data-off', !live);
       for (const el of host.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('button, input, select, textarea')) {
+        if (el.classList.contains('stg-row-reset')) continue;
         if (!live) { if (!el.disabled) { el.disabled = true; el.dataset.depOff = ''; } }
         else if ('depOff' in el.dataset) { el.disabled = false; delete el.dataset.depOff; }
       }
     }
   };
-  paintDeps();  // 首次打开不走 sync()，依赖状态要在这里先画一遍
-
-  return {
-    sheet,
-    sync(s) {
+  const bindings: [HTMLElement, ...Preference[]][] = [
+    [enabledT, 'enabled'], [watch, 'watch'], [pages, 'pageOff'], [theme, 'theme'], [msgT, 'msgRemind'],
+    [accent, 'accent'], [glass, 'glass'], [preview, 'hoverPreview'], [effects, 'uiEffects'], [reduceM, 'reduceMotion'], [intro, 'intro'],
+    [fontS, 'titleFont'], [fontIn, 'bodyFont'], [monoT, 'monoNum'], [zoomS, 'zoom'], [radS, 'radius'],
+    [favD, 'favDirect'], [favCols, 'favColumns'], [idD, 'idDrag'], [followListT, 'feedFollowList'], [feedLayout, 'feedLayout'],
+    [dfsS, 'dynamicSize'], [feedAutoT, 'feedAutoRefresh'], [mode, { bg: 'mode' }], [swatches, { bg: 'shader' }],
+    [poolBox, { bg: 'pool' }], [intensity, { bg: 'intensity' }],
+    [searchT, { homeHide: ['search'] }], [dateT, { homeHide: ['date'] }], [refreshT, { homeHide: ['refresh'] }],
+    [foot, 'footprint'], [wxT, 'weather'], [cardBits, { homeHide: CARD_BITS.map(([bit]) => bit) }],
+    [cols, 'cols'], [homeDefaultTab, 'homeDefaultTab'], [classicSources, 'classicSources'], [homeWidth, 'homeWidth'],
+    [orderBox, 'homeOrder'], [batchNavT, 'batchNav'], [batchAutoSizeT, 'batchAutoSize'], [batchSizeIn, 'batchSize'],
+    [batchPrefetchT, 'batchPrefetch'], [batchRefreshT, 'batchRefresh'], [tabRefreshT, 'tabRefresh'],
+    [searchStyle, 'searchStyle'], [palSpeedIn, 'paletteSpeed'], [hideHotT, 'hideHotSearch'], [cmdKT, 'cmdK'],
+    [hoverT, 'headHover'], [labelsT, 'headLabels'], [headerStaticT, 'headerStatic'], [headList, 'headHide', 'headOrder'],
+    [watchHeaderHideT, 'watchHeaderHide'], [cornersT, 'playerCorners'], [rtxCompatT, 'rtxCompat'], [hdrEnhanceT, 'hdrEnhance'],
+    [hdrStrengthS, 'hdrStrength'], [cfsS, 'commentSize'], [wideT, 'wide'], [autoExtT, 'autoplayExt'], [autoW, 'autoWeb'],
+    [webS, 'webScroll'], [spdK, 'speedKeys'], [treeT, 'replyTree'], [airT, 'danmakuAirborne'], [jumpT, 'danmakuJump'], [cdnList, 'cdn'],
+    [kw, { filters: 'keywords' }], [ups, { filters: 'ups' }], [views, { filters: 'minViews' }], [dur, { filters: 'minDuration' }],
+    [adsT, 'hideAds'], [sponsorT, 'sponsorSkip'], [externalT, 'privacyExternal'], [updateInterval, 'updateInterval'],
+    [historyT, 'searchHistory'], [appT, 'appFeed'], [rankT, 'rerank'],
+  ];
+  const reset = async (keys: Preference[], button: HTMLButtonElement, section = false) => {
+    try {
+      const saved = await save(resetPreferences(get(), keys));
+      panel.sync(saved);
+      if (sheet.isOpen() && !button.getClientRects().length) sheet.focusFilter();
+      if (section) say('本页设置已重置');
+    } catch { say('重置失败，请重试'); }
+  };
+  const items = bindings.map(([control, ...keys]) => {
+    const host = control.closest<HTMLElement>('.row, .block, .sd-in')!;
+    host.dataset.pref = keys.map(preferenceName).join(' ');
+    const button = h('button', { type: 'button', class: 'stg-row-reset' }, '重置');
+    button.onclick = () => void reset(keys, button);
+    const tools = h('span', { class: 'stg-row-state', hidden: true }, h('span', { class: 'stg-mod-label' }, '已修改'), button);
+    (host.querySelector('.row-label') ?? host).append(tools);
+    const defaults = keys.map(key => JSON.stringify(preferenceValue(DEFAULTS, key, siteOrder)));
+    return { host, keys, defaults, tools };
+  });
+  for (const section of sheet.el.querySelectorAll<HTMLElement>('.stg-sec')) {
+    const keys = items.filter(item => section.contains(item.host)).flatMap(item => item.keys);
+    const button = h('button', { type: 'button', class: 'ghost small stg-section-reset', hidden: true, disabled: true }, '重置本页');
+    button.onclick = () => void reset(keys, button, true);
+    section.querySelector('.stg-sec-h')!.append(button);
+  }
+  const paintModified = (s: Settings) => {
+    for (const { host, keys, defaults, tools } of items) {
+      const changed = keys.some((key, i) => JSON.stringify(preferenceValue(s, key, siteOrder)) !== defaults[i]);
+      if (changed) host.dataset.modified = 'true';
+      else delete host.dataset.modified;
+      tools.hidden = !changed;
+    }
+    sheet.refresh();
+  };
+  paintDeps();
+  paintModified(s0);
+  const panel: SettingsPanel = {
+    sheet, sync(s) {
       enabledT.setAttribute('aria-checked', String(s.enabled));
       externalT.setAttribute('aria-checked', String(s.privacyExternal));
       updateInterval.set(String(s.updateInterval));
       historyT.setAttribute('aria-checked', String(s.searchHistory));
       poolCur = null;
-      drawers.forEach((f) => f());
-      paintPool();
+      drawers.forEach((f) => f(s));
+      paintPool(s);
       theme.set(s.theme);
       preview.setAttribute('aria-checked', String(s.hoverPreview));
       intro.setAttribute('aria-checked', String(s.intro));
@@ -837,9 +902,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       batchRefreshT.setAttribute('aria-checked', String(s.batchRefresh));
       batchPrefetchT.setAttribute('aria-checked', String(s.batchPrefetch));
       batchAutoSizeT.setAttribute('aria-checked', String(s.batchAutoSize));
-      batchSizeIn.disabled = s.batchAutoSize;
       if (!batchSizeIn.matches(':focus')) batchSizeIn.value = String(s.batchSize);
-      batchOpts.hidden = !s.batchNav;
+      batchOpts.toggleAttribute('data-collapsed', !s.batchNav);
       cardBits.set(shownCard(s.homeHide));
       order = normalizeHomeOrder(s.homeOrder);
       paintOrder();
@@ -850,6 +914,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       rtxCompatT.setAttribute('aria-checked', String(s.rtxCompat));
       hdrEnhanceT.setAttribute('aria-checked', String(s.hdrEnhance));
       hdrStrengthS.set(s.hdrStrength);
+      autoExtT.setAttribute('aria-checked', String(s.autoplayExt));
       autoW.setAttribute('aria-checked', String(s.autoWeb));
       webS.setAttribute('aria-checked', String(s.webScroll));
       watchHeaderHideT.setAttribute('aria-checked', String(s.watchHeaderHide));
@@ -875,16 +940,21 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       dfsS.set(String(s.dynamicSize));
       feedAutoT.setAttribute('aria-checked', String(s.feedAutoRefresh));
       cmdKT.setAttribute('aria-checked', String(s.cmdK));
-      paintCdn();
-      paintHead();
+      paintCdn(s);
+      paintHead(s);
       if (!fontIn.matches(':focus')) fontIn.value = s.bodyFont;
       idD.setAttribute('aria-checked', String(s.idDrag));
       followListT.setAttribute('aria-checked', String(s.feedFollowList));
       kw.set(s.filters.keywords);
       ups.set(s.filters.ups);
+      views.set(s.filters.minViews);
+      dur.set(String(s.filters.minDuration));
+      intensity.set(s.bg.intensity);
       mode.set(s.bg.mode);
-      paintSwatches();
+      paintSwatches(s);
       paintDeps();
+      paintModified(s);
     },
   };
+  return panel;
 }

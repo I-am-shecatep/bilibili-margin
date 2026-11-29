@@ -17,7 +17,7 @@ rules:
   - id: margin-no-persistent-app-auth
     languages: [javascript, typescript]
     severity: ERROR
-    message: App authorization must remain in background-only session storage.
+    message: Keep app authorization out of storage.local. Remembered authorization belongs in background IndexedDB.
     pattern-either:
       - pattern: chrome.storage.local.get(APP_AUTH_KEY)
       - pattern: 'chrome.storage.local.set({..., [APP_AUTH_KEY]: $VALUE, ...})'
@@ -34,8 +34,14 @@ rules:
     languages: [javascript, typescript]
     severity: ERROR
     message: Optional external services must use optionalFetch and its consent check.
-    patterns:
-      - pattern: fetch($URL, ...)
-      - metavariable-regex:
-          metavariable: $URL
-          regex: '(?s).*https://(ipwho\.is|api\.open-meteo\.com|geocoding-api\.open-meteo\.com|bsbsb\.top|api\.github\.com).*'
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: $ENDPOINT
+          - metavariable-regex:
+              metavariable: $ENDPOINT
+              regex: '(?i)^["\x27\x60]?https?://(?:ipwho\.is|(?:api|geocoding-api)\.open-meteo\.com|www\.nmc\.cn|bsbsb\.top|(?:api\.)?github\.com)(?=[/:?#"\x27\x60]|$)'
+    pattern-sinks:
+      - patterns:
+          - pattern: fetch($URL, ...)
+          - focus-metavariable: $URL

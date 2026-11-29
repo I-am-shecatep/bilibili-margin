@@ -1,15 +1,16 @@
+import { decimalId, type BiliId } from '../../shared/json';
 import { getJSON, nav } from './http';
 
 type Status = boolean | undefined;
-const cache = new Map<number, { value: Status; at: number }>();
-const waiting = new Map<number, { promise: Promise<Status>; resolve: (value: Status) => void }>();
-const queue: number[] = [];
-let timer = 0, active = 0, account = 0, revision = 0;
+const cache = new Map<string, { value: Status; at: number }>();
+const waiting = new Map<string, { promise: Promise<Status>; resolve: (value: Status) => void }>();
+const queue: string[] = [];
+let timer = 0, active = 0, account = '', revision = 0;
 
 /** 关注变动后使当前页面的关系缓存失效；不持久化关注列表。 */
-export function invalidateFollowStatus(mid?: number): void {
+export function invalidateFollowStatus(mid?: BiliId): void {
   revision++;
-  if (mid) cache.delete(mid); else cache.clear();
+  if (mid) cache.delete(String(mid)); else cache.clear();
 }
 
 function schedule(): void {
@@ -27,7 +28,7 @@ function flush(): void {
       try {
         const info = await nav();
         if (info.isLogin && info.mid) {
-          if (account !== info.mid) { account = info.mid; cache.clear(); revision++; }
+          if (account !== String(info.mid)) { account = String(info.mid); cache.clear(); revision++; }
           generation = revision;
           values = await getJSON('/x/relation/relations', { fids: mids.join(',') });
           valid = generation === revision;
@@ -48,8 +49,9 @@ function flush(): void {
 }
 
 /** 同帧卡片按 UP 合并，最多两批并发，每批 40 人；成功缓存五分钟。 */
-export function followStatus(mid: number): Promise<Status> {
-  if (!Number.isSafeInteger(mid) || mid <= 0) return Promise.resolve(undefined);
+export function followStatus(id: BiliId): Promise<Status> {
+  const mid = decimalId(id);
+  if (!mid || mid === '0') return Promise.resolve(undefined);
   const known = cache.get(mid);
   if (known && Date.now() - known.at < (known.value === undefined ? 15_000 : 300_000)) return Promise.resolve(known.value);
   const pending = waiting.get(mid);

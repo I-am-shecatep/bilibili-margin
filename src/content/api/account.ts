@@ -1,20 +1,22 @@
+import { readJson, positiveId, type BiliId } from '../../shared/json';
 import { getJSON, getWbi } from './http';
 import { unread } from './msg';
 
 /** 顶栏用到的账号信息：等级、硬币、B 币、大会员 */
 export interface Account {
-  mid: number; name: string; face: string; level: number; exp: number; next: number;
+  mid: BiliId; name: string; face: string; level: number; exp: number; next: number;
   coins: number; bcoin: number; vip: boolean; vipLabel: string; vipColor: string;
 }
 export interface AccountStat { following: number; follower: number; dynamic: number }
 
 export async function account(): Promise<Account | null> {
-  const r = await fetch('https://api.bilibili.com/x/web-interface/nav', { credentials: 'include' }).then((x) => x.json()).catch(() => null);
+  const r = await fetch('https://api.bilibili.com/x/web-interface/nav', { credentials: 'include' }).then(readJson).catch(() => null);
   const d = r?.data;
-  if (!d?.isLogin) return null;
+  const mid = positiveId(d?.mid);
+  if (!d?.isLogin || !mid) return null;
   const lv = d.level_info ?? {};
   return {
-    mid: d.mid, name: d.uname ?? '', face: String(d.face ?? '').replace(/^http:/, 'https:'),
+    mid, name: d.uname ?? '', face: String(d.face ?? '').replace(/^http:/, 'https:'),
     level: lv.current_level ?? 0, exp: lv.current_exp ?? 0, next: typeof lv.next_exp === 'number' ? lv.next_exp : 0,
     coins: d.money ?? 0, bcoin: d.wallet?.bcoin_balance ?? 0,
     vip: d.vipStatus === 1, vipLabel: d.vip_label?.text || (d.vipStatus === 1 ? '大会员' : ''), vipColor: d.vip?.nickname_color || '',
@@ -53,7 +55,7 @@ export const csrf = () => document.cookie.match(/(?:^|;\s*)bili_jct=([^;]+)/)?.[
 /** 退出登录：和 B 站顶栏同一个接口 */
 export async function logout(): Promise<boolean> {
   const body = new URLSearchParams({ biliCSRF: csrf(), gourl: location.href });
-  const r = await fetch('https://passport.bilibili.com/login/exit/v2', { method: 'POST', credentials: 'include', body }).then((x) => x.json()).catch(() => null);
+  const r = await fetch('https://passport.bilibili.com/login/exit/v2', { method: 'POST', credentials: 'include', body }).then(readJson).catch(() => null);
   if (r?.code === 0) await chrome.runtime.sendMessage({ margin: 'app', op: 'revoke' }).catch(() => {});
   return r?.code === 0;
 }

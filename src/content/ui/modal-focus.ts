@@ -1,4 +1,16 @@
-let active: { close(): void } | null = null;
+interface Scope {
+  layer: HTMLElement;
+  close(): void;
+  isolate(): void;
+  restoreSiblings(): void;
+}
+const scopes: Scope[] = [];
+const top = () => scopes.at(-1);
+const dock = '.vm-layer[data-state="minimized"]';
+
+export const hasModalFocus = (layer: HTMLElement): boolean => top()?.layer === layer;
+export const targetsVideoDock = (event: Event): boolean =>
+  event.composedPath().some(node => node instanceof Element && node.matches(dock));
 
 function focused(): Element | null {
   let el = document.activeElement;
@@ -7,47 +19,82 @@ function focused(): Element | null {
 }
 
 /** Isolate only siblings along the composed ancestor path; restore their prior inert state. */
-export function containModalFocus(layer: HTMLElement, panel: HTMLElement, close: () => void): () => void {
-  active?.close();
+export function containModalFocus(layer: HTMLElement, panel: HTMLElement, close: () => void, nested = false): () => void {
+  if (!nested) top()?.close();
   const previous = focused();
-  const scope = { close }; active = scope;
+  top()?.restoreSiblings();
   const saved = new Map<HTMLElement, boolean>();
-  let branch: Element = layer;
-  while (branch.parentNode) {
-    const parent = branch.parentNode;
-    for (const sibling of (parent as ParentNode).children) {
-      if (sibling !== branch && sibling instanceof HTMLElement && !sibling.matches('style, script, link')) {
-        saved.set(sibling, sibling.inert); sibling.inert = true;
+  // A sheet's context menu and a minimized player live beside the sheet in the same shadow root.
+  const sheet = layer.classList.contains('sheet-layer');
+  const companion = (selector: string) => sheet ? layer.parentElement?.querySelector(selector) : null;
+  const scope: Scope = {
+    layer, close,
+    isolate() {
+      let branch: Element = layer;
+      while (branch.parentNode) {
+        const parent = branch.parentNode;
+        for (const sibling of parent.children) {
+          if (sheet && parent === layer.parentElement && sibling.matches(`.cm, ${dock}`)) continue;
+          if (sibling !== branch && sibling instanceof HTMLElement && !sibling.matches('style, script, link')) {
+            saved.set(sibling, sibling.inert); sibling.inert = true;
+          }
+        }
+        if (parent instanceof ShadowRoot) branch = parent.host;
+        else if (parent instanceof Element) branch = parent;
+        else break;
       }
-    }
-    if (parent instanceof ShadowRoot) branch = parent.host;
-    else if (parent instanceof Element) branch = parent;
-    else break;
-  }
-  layer.inert = false;
+      layer.inert = false;
+    },
+    restoreSiblings() {
+      for (const [el, inert] of saved) el.inert = inert || el.matches('.sheet-layer[data-open="false"], .vm-layer[data-state="closed"]');
+      saved.clear();
+    },
+  };
+  scopes.push(scope);
+  scope.isolate();
   const keydown = (e: KeyboardEvent) => {
-    if (e.key !== 'Tab' || e.defaultPrevented) return;
-    const items = [...panel.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]')]
+    if (top() !== scope || e.key !== 'Tab' || e.defaultPrevented) return;
+    const menu = companion('.cm[data-state="open"]');
+    if (menu && e.composedPath().includes(menu)) return;
+    const docked = companion(dock);
+    const controls = 'a[href], button, input, select, textarea, iframe, [tabindex], [contenteditable="true"]';
+    const items = [...panel.querySelectorAll<HTMLElement>(controls), ...(docked?.querySelectorAll<HTMLElement>(controls) ?? [])]
       .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[hidden], [inert]') && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
     const index = items.indexOf(focused() as HTMLElement);
     const next = index < 0 ? (e.shiftKey ? items.length - 1 : 0) : (index + (e.shiftKey ? -1 : 1) + items.length) % items.length;
     e.preventDefault(); (items[next] ?? panel).focus({ preventScroll: true });
   };
   const escape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); }
+    if (top() === scope && e.key === 'Escape' && !document.fullscreenElement && !e.defaultPrevented) {
+      e.preventDefault(); e.stopImmediatePropagation(); close();
+    }
   };
-  const refocus = (e: FocusEvent) => { if (!e.composedPath().includes(panel)) panel.focus({ preventScroll: true }); };
+  const refocus = (e: FocusEvent) => {
+    if (top() !== scope || e.composedPath().includes(panel)) return;
+    const auxiliary = companion('.cm[data-state="open"]') ?? companion(dock);
+    if (!auxiliary || !e.composedPath().includes(auxiliary)) panel.focus({ preventScroll: true });
+  };
   document.addEventListener('keydown', keydown, true);
-  document.addEventListener('keydown', escape);
+  // Capture in the window for stacked viewers, before an underlying drawer's document handlers.
+  // Ordinary sheets bubble Escape so their search inputs and menus can consume it first.
+  if (nested) window.addEventListener('keydown', escape, true);
+  else document.addEventListener('keydown', escape);
   document.addEventListener('focusin', refocus, true);
-  const frame = requestAnimationFrame(() => { if (active === scope) panel.focus({ preventScroll: true }); });
+  const frame = requestAnimationFrame(() => { if (top() === scope) panel.focus({ preventScroll: true }); });
   return () => {
-    if (active !== scope) return;
-    active = null; cancelAnimationFrame(frame);
+    const index = scopes.indexOf(scope);
+    if (index < 0) return;
+    const wasTop = top() === scope;
+    scopes.splice(index, 1);
+    cancelAnimationFrame(frame);
     document.removeEventListener('keydown', keydown, true);
-    document.removeEventListener('keydown', escape);
+    if (nested) window.removeEventListener('keydown', escape, true);
+    else document.removeEventListener('keydown', escape);
     document.removeEventListener('focusin', refocus, true);
-    for (const [el, inert] of saved) el.inert = inert;
-    if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    scope.restoreSiblings();
+    if (wasTop) {
+      top()?.isolate();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    }
   };
 }

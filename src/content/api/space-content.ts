@@ -1,3 +1,4 @@
+import { type BiliId } from '../../shared/json';
 import { getJSON } from './http';
 
 export interface SpaceContent {
@@ -6,7 +7,7 @@ export interface SpaceContent {
 }
 const https = (url: unknown) => String(url || '').replace(/^http:/, 'https:').replace(/^\/\//, 'https://');
 
-export async function spaceArticles(mid: number, offset: string): Promise<{ list: SpaceContent[]; offset: string; more: boolean }> {
+export async function spaceArticles(mid: BiliId, offset: string): Promise<{ list: SpaceContent[]; offset: string; more: boolean }> {
   const data = await getJSON<{
     items?: { opus_id: string; content: string; jump_url?: string; cover?: { url: string }; stat?: { like?: string } }[];
     offset?: string; has_more?: boolean;
@@ -19,9 +20,9 @@ export async function spaceArticles(mid: number, offset: string): Promise<{ list
   };
 }
 
-export async function spaceAudio(mid: number, page: number): Promise<{ list: SpaceContent[]; more: boolean }> {
+export async function spaceAudio(mid: BiliId, page: number): Promise<{ list: SpaceContent[]; more: boolean }> {
   const data = await getJSON<{
-    data?: { id: number; title: string; cover?: string; author?: string; uname?: string; duration?: number; passtime?: number; statistic?: { play?: number } }[];
+    data?: { id: BiliId; title: string; cover?: string; author?: string; uname?: string; duration?: number; passtime?: number; statistic?: { play?: number } }[];
     pageCount?: number;
   } | null>('/audio/music-service/web/song/upper', { uid: mid, pn: page, ps: 30, order: 1 });
   return {

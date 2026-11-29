@@ -1,3 +1,4 @@
+import type { BiliId } from '../shared/json';
 /**
  * X 式重排（v0.48 实验，用户：x 式的推流方式）。思路照 X 开源推荐的三段：
  *   召回：B 站给的推荐（网页或 App）+ 关注的人 48 小时内的新稿（站内 / in-network）；
@@ -76,7 +77,7 @@ function loadFresh(): Promise<void> {
 }
 
 /** 「不感兴趣」/ 屏蔽 UP 主时记一笔，之后这个 UP 的视频往后排 */
-export function noteNegative(mid: number, w = 1): void {
+export function noteNegative(mid: BiliId, w = 1): void {
   if (!mid) return;
   getTaste().then(() => {
     neg ??= {};
@@ -92,7 +93,7 @@ export function resetRank(): void { freshP = null; fresh = null; }
  * 给一批推荐重新排序。recent = 网格里最后几张卡的 UP（跨批次保持「同一 UP 不连着出」），
  * shown = 已经出现过的 bvid。
  */
-export async function rerank(batch: Video[], recent: number[], shown: Set<string>): Promise<Video[]> {
+export async function rerank(batch: Video[], recent: BiliId[], shown: Set<string>): Promise<Video[]> {
   const [t] = await Promise.all([getTaste(), loadFresh()]);
   const seen = new Set(t.seen);
   const n = batch.length || 1;
@@ -113,21 +114,21 @@ export async function rerank(batch: Video[], recent: number[], shown: Set<string
   }
   // 多样性：贪心取最高分；最近 3 张里出现过的 UP 降 0.5，本批里每重复一次再乘 0.6
   const out: Video[] = [];
-  const last = recent.slice(-3);
+  const last = recent.slice(-3).map(String);
   const count: Record<string, number> = {};
   while (pool.length) {
     let best = 0, bs = -Infinity;
     for (let i = 0; i < pool.length; i++) {
       const m = pool[i].v.mid;
       let s = pool[i].s;
-      if (m && last.includes(m)) s -= 0.5;
+      if (m && last.includes(String(m))) s -= 0.5;
       s *= Math.pow(0.6, count[m] || 0);
       if (s > bs) { bs = s; best = i; }
     }
     const [c] = pool.splice(best, 1);
     out.push(c.v);
     count[c.v.mid] = (count[c.v.mid] || 0) + 1;
-    last.push(c.v.mid); if (last.length > 3) last.shift();
+    last.push(String(c.v.mid)); if (last.length > 3) last.shift();
   }
   return out;
 }

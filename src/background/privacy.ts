@@ -1,17 +1,17 @@
 import { loadSettings } from '../shared/settings';
 import { cleanHistory, SEARCH_HISTORY_KEY, type HistoryMessage } from '../shared/privacy';
 import { APP_AUTH_KEY } from '../shared/app-feed';
-
-const PAGE_HOSTS = new Set(['www.bilibili.com', 'search.bilibili.com', 'space.bilibili.com', 't.bilibili.com', 'message.bilibili.com', 'live.bilibili.com']);
+import { trustedBiliOrigin } from '../shared/url';
 
 export function trustedSender(sender: chrome.runtime.MessageSender, extensionId: string): boolean {
   if (sender.id !== extensionId || !sender.url) return false;
+  if (typeof sender.frameId === 'number' && sender.frameId > 0) return false;
   try {
     const url = new URL(sender.url);
     if (url.username || url.password) return false;
     if (url.protocol === 'chrome-extension:') return url.host === extensionId && url.pathname === '/popup.html';
     if (url.protocol === 'moz-extension:') return sender.url === chrome.runtime.getURL('popup.html');
-    return url.protocol === 'https:' && !url.port && PAGE_HOSTS.has(url.hostname);
+    return url.protocol === 'https:' && trustedBiliOrigin(url.origin);
   } catch { return false; }
 }
 

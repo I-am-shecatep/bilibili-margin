@@ -63,7 +63,7 @@ function targetOfNative(el: Element, rule: NativeRule): FilterTarget | null {
   return {
     title,
     author,
-    mid: mid ? Number(mid) : null,
+    mid: mid ?? null,
     views: parseCountText(textOf(el, rule.views)),
     duration: parseDurationText(textOf(el, rule.duration)),
     bvid,

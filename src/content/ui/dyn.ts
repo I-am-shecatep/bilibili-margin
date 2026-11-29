@@ -1,6 +1,8 @@
+import type { BiliId } from '../../shared/json';
 import { dynCommentTarget, dynLike, dynReplies, dynReply, dynReplyLike, dynRepost, dynReserve, dynSubReplies, type Dyn, type DynText, type Reply } from '../api/dyn';
 import { fmtAgo, fmtCount, h, icon, ICONS, safeUrl } from './dom';
 import { laterButton } from './later-btn';
+import { cardPlayButton } from './card-play';
 import { openLightbox } from './lightbox';
 import { appUrl, openBili } from '../navigation';
 import { decorateSendButton } from './send-button';
@@ -28,16 +30,16 @@ function richText(text: string, parts?: DynText[]): (Node | string)[] {
 export function dynCard(d: Dyn, nested = false, withAuthor = false): HTMLElement {
   const media: (Node | null)[] = [];
   if (d.video) {
-    media.push(h('a', { class: 'dy-video', href: `https://www.bilibili.com/video/${d.video.bvid}`, ...ext },
+    const link = h('a', { class: 'dy-video', href: `https://www.bilibili.com/video/${d.video.bvid}`, ...ext },
       h('span', { class: 'dy-vcover', 'data-bvid': d.video.bvid },
         img(d.video.cover, 480, 270),
         d.badge ? h('span', { class: 'tag-charge' }, d.badge) : null,
-        d.video.dur ? h('span', { class: 'dur' }, d.video.dur) : null,
-        laterButton(d.video.bvid)),
+        d.video.dur ? h('span', { class: 'dur' }, d.video.dur) : null),
       h('span', { class: 'dy-vbody' },
         h('span', { class: 'dy-vtitle' }, d.video.title),
         d.video.desc ? h('span', { class: 'dy-vdesc' }, d.video.desc) : null,
-        h('span', { class: 'dy-vmeta' }, d.video.play ? `${d.video.play} 播放` : 'VIDEO'))));
+        h('span', { class: 'dy-vmeta' }, d.video.play ? `${d.video.play} 播放` : 'VIDEO')));
+    media.push(h('div', { class: 'dy-media' }, link, cardPlayButton(d.video), laterButton(d.video.bvid)));
   }
   if (d.pics.length) {
     const n = Math.min(d.pics.length, 9);
@@ -205,7 +207,7 @@ function kindLabel(d: Dyn): string {
   return 'NOTE';
 }
 
-function replyRow(r: Reply, ownerMid: number, type: number, oid: string, onReply: () => void): HTMLElement {
+function replyRow(r: Reply, ownerMid: BiliId, type: number, oid: string, onReply: () => void): HTMLElement {
   const count = h('span', {}, fmtCount(r.like));
   const like = h('button', { class: 'dy-r-like', type: 'button', 'aria-label': '点赞评论', 'aria-pressed': String(r.liked) }, icon(ICONS.like), count);
   like.disabled = !/^\d+$/.test(r.rpid);
@@ -228,7 +230,7 @@ function replyRow(r: Reply, ownerMid: number, type: number, oid: string, onReply
     h('a', { class: 'dy-r-face', href: `https://space.bilibili.com/${r.mid}`, ...ext }, h('img', { src: r.face ? `${r.face}@64w_64h_1c.webp` : '', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })),
     h('div', { class: 'dy-r-b' },
       h('a', { class: 'dy-r-name', href: `https://space.bilibili.com/${r.mid}`, ...ext }, r.name),
-      ownerMid > 0 && r.mid === ownerMid ? h('span', { class: 'dy-r-tag dy-r-up', 'aria-label': '动态作者' }, 'UP') : null,
+      ownerMid && String(r.mid) === String(ownerMid) ? h('span', { class: 'dy-r-tag dy-r-up', 'aria-label': '动态作者' }, 'UP') : null,
       r.top ? h('span', { class: 'dy-r-tag dy-r-top' }, '置顶') : null,
       h('p', {}, ...richText(r.text, r.richText)),
       // 评论配图和正文图一样在页内打开查看器；中键 / Ctrl 点仍按链接新标签打开原图
@@ -242,7 +244,7 @@ function replyRow(r: Reply, ownerMid: number, type: number, oid: string, onReply
 }
 
 /** 21st 嵌套回复的缩进与收起交互；B 站楼中楼按根评论分页，首次展开才请求。 */
-function replyThread(r: Reply, type: number, oid: string, active: () => boolean, ownerMid: number,
+function replyThread(r: Reply, type: number, oid: string, active: () => boolean, ownerMid: BiliId,
   onReply: (target: Reply, root: string, append: (reply: Reply | null, message: string, name: string) => void) => void): HTMLElement {
   const choose = (target: Reply) => onReply(target, r.rpid, append);
   const row = replyRow(r, ownerMid, type, oid, () => choose(r));

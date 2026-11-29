@@ -25,3 +25,10 @@ console.log(document.cookie);
 
 // ruleid: margin-optional-network-gate
 fetch('https://ipwho.is/');
+const weatherHost = 'https://www.nmc.cn';
+// ruleid: margin-optional-network-gate
+fetch(weatherHost + '/forecast');
+// ruleid: margin-optional-network-gate
+fetch('https://github.com/jiuyang5354/bilibili-margin/releases');
+// ok: margin-optional-network-gate
+fetch('https://github.com.example.org/');

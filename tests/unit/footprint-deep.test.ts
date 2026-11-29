@@ -7,7 +7,7 @@ beforeEach(() => {
   vi.stubGlobal('navigator', {});
   vi.stubGlobal('fetch', vi.fn(async () => {
     const i = calls++;
-    return { ok: true, json: async () => ({ code: 0, data: { list: i < available ? [{ view_at: 1794225600 - i * 86400, duration: 60, progress: 60, history: { bvid: `BVhistory${i}`, business: 'archive' } }] : [], cursor: { max: i + 1, view_at: 1794225600 - i * 86400, business: 'archive' } } }) };
+    return { ok: true, text: async () => JSON.stringify({ code: 0, data: { list: i < available ? [{ view_at: 1794225600 - i * 86400, duration: 60, progress: 60, history: { bvid: `BVhistory${i}`, business: 'archive' } }] : [], cursor: { max: i + 1, view_at: 1794225600 - i * 86400, business: 'archive' } } }) };
   }));
   vi.stubGlobal('chrome', { runtime: { sendMessage: vi.fn(async m => { messages.push(m); return { ok: true, data: {} }; }) }, storage: { local: { get: async (key: string) => ({ [key]: data[key] }), set: async (patch: object) => { Object.assign(data, patch); } } } });
 });

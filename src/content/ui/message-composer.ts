@@ -1,10 +1,10 @@
-import { messageEmotes, sendImage, sendText, uploadMessageImage, validateMessageImage, type EmotePack, type MessageImage } from '../api/msg';
+import { messageEmotes, messageNow, sendImage, sendText, uploadMessageImage, validateMessageImage, type EmotePack, type MessageImage, type Msg } from '../api/msg';
 import { h, icon, ICONS } from './dom';
 import { uiReducedMotion as reducedMotion } from '../motion';
 import { createMessageEditor } from './message-editor';
 
 /** 21st Emoji Picker / File Attachment 的轻量原生适配；数据与发送使用 B 站接口。 */
-export function createMessageComposer(o: { me: number; to: number; name: string; csrf: () => string; say: (s: string) => void; onSent: () => Promise<void> }) {
+export function createMessageComposer(o: { me: Msg['sender']; to: Msg['sender']; name: string; csrf: () => string; say: (s: string) => void; onSent: (m: Msg) => void; refresh: () => Promise<void> }) {
   const editor = createMessageEditor(`发消息给 ${o.name}`, o.say);
   const input = editor.el;
   const send = h('button', { class: 'wh-send', type: 'button', disabled: '' }, '发送') as HTMLButtonElement;
@@ -152,12 +152,17 @@ export function createMessageComposer(o: { me: number; to: number; name: string;
         const image = images[0];
         image.uploaded ??= await uploadMessageImage(image.file, o.csrf(), controller.signal);
         if (!active) return;
-        if (!await sendImage(o.me, o.to, image.uploaded, o.csrf())) throw new Error('图片发送失败，请重试');
+        const result = await sendImage(o.me, o.to, image.uploaded, o.csrf());
+        if (!result.ok) throw new Error(result.message || '图片发送失败，请重试');
+        o.onSent({ sender: o.me, type: 2, text: '', image: image.uploaded.url, ts: messageNow(), seq: '0', key: result.key ?? '', pendingKey: !result.key });
         if (!active) return;
         removeImage(image); sent = true;
       }
       if (text && active) {
-        if (!await sendText(o.me, o.to, text, o.csrf(), editor.hasEmotes() || [...selectedEmotes].some(e => text.includes(e)))) throw new Error('文字发送失败，请重试');
+        const result = await sendText(o.me, o.to, text, o.csrf(), editor.hasEmotes() || [...selectedEmotes].some(e => text.includes(e)));
+        if (!result.ok) throw new Error(result.message || '文字发送失败，请重试');
+        o.onSent({ sender: o.me, type: 1, text, image: '', ts: messageNow(), seq: '0', key: result.key ?? '', pendingKey: !result.key });
+        if (!active) return;
         editor.clear(); selectedEmotes.clear(); start = end = 0; sent = true;
       }
     } catch (e) { if (active) o.say((e as Error).message || '发送失败，请重试'); }
@@ -165,7 +170,7 @@ export function createMessageComposer(o: { me: number; to: number; name: string;
       busy = false;
       if (active) {
         sync(); input.focus();
-        if (sent) await o.onSent().catch(() => o.say('已发送，消息列表暂时刷新失败'));
+        if (sent) await o.refresh().catch(() => o.say('已发送，消息列表暂时刷新失败'));
       }
     }
   };

@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  loadSettings, saveSettings, sanitizeSettings, normalizeHomeOrder,
+  loadSettings, saveSettings, onSettingsChange, writeSettings, sanitizeSettings, normalizeHomeOrder,
   cleanFont, cleanHost, DEFAULTS, clampPaletteSpeed, redesignEnabled,
 } from '../../src/shared/settings';
 
@@ -19,6 +19,40 @@ const setChromeMock = () => {
 };
 
 describe('settings 迁移（merge / loadSettings）', () => {
+  it('后台保存失败后队列仍处理其他页面的 patch', async () => {
+    const sendMessage = vi.fn(async request => ({ settings: await writeSettings(request) }));
+    Object.assign(chrome, { runtime: { sendMessage } });
+    vi.spyOn(chrome.storage.local, 'set').mockRejectedValueOnce(new Error('disk full'));
+    const failure = expect(saveSettings({ theme: 'dark' })).rejects.toThrow('disk full');
+    const next = saveSettings({ filters: { keywords: ['cats'] } });
+    await failure;
+    expect(await next).toMatchObject({ theme: 'auto', filters: { keywords: ['cats'] } });
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('退订时移除原始 settings 监听器', () => {
+    const callbacks = new Set<Function>();
+    Object.assign(chrome.storage.onChanged, {
+      addListener: (cb: Function) => callbacks.add(cb),
+      removeListener: (cb: Function) => callbacks.delete(cb),
+    });
+    const changed = vi.fn();
+    const off = onSettingsChange(changed);
+    const fire = () => callbacks.forEach(cb => cb({ 'margin:settings': { newValue: { theme: 'dark' } } }, 'local'));
+    fire(); off(); fire();
+    expect(changed).toHaveBeenCalledOnce();
+    expect(callbacks.size).toBe(0);
+  });
+  it('并发 patch 按提交顺序合并最新的顶层及嵌套字段', async () => {
+    await Promise.all([
+      saveSettings({ theme: 'dark', filters: { ups: ['42'] }, bg: { shader: 'gate' } }),
+      saveSettings({ privacyExternal: true, filters: { minViews: 20 }, bg: { mode: 'fixed' } }),
+      saveSettings({ filters: { minViews: 25 } }),
+    ]);
+    expect(await loadSettings()).toMatchObject({
+      theme: 'dark', privacyExternal: true, filters: { ups: ['42'], minViews: 25 }, bg: { shader: 'gate', mode: 'fixed' },
+    });
+  });
   it('按页面重设计默认保持现状，保存和导入仅接受已知页面', async () => {
     expect((await loadSettings()).pageOff).toEqual([]);
     await saveSettings({ pageOff: ['home', 'feed'] });

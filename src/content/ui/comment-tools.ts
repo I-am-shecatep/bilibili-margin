@@ -1,3 +1,4 @@
+import { type BiliId } from '../../shared/json';
 import { searchFollowing } from '../api/dyn';
 import { nav } from '../api/http';
 import { messageEmotes, type EmotePack } from '../api/msg';
@@ -7,7 +8,7 @@ import { h } from './dom';
 export function commentTools(input: HTMLTextAreaElement, say: (text: string) => void) {
   const panel = h('div', { class: 'dy-picker', hidden: true });
   const attachments = h('div', { class: 'dy-attachments' });
-  const mentions = new Map<string, number>();
+  const mentions = new Map<string, BiliId>();
   const images: { file: File; uploaded?: DynamicPicture }[] = [];
   let packs: EmotePack[] | undefined;
   let generation = 0;

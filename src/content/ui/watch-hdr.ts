@@ -44,14 +44,14 @@ struct Vertex {
 `;
 
 async function renderHdr(video: HTMLVideoElement, wrap: HTMLElement, signal: AbortSignal,
-  strength: () => Strength, ready: () => void, fail: () => void): Promise<() => void> {
+  strength: () => Strength, ready: () => void, fail: (retryable?: boolean) => void): Promise<() => void> {
   const adapter = await navigator.gpu?.requestAdapter();
   signal.throwIfAborted();
   if (!adapter) throw new Error('WebGPU adapter unavailable');
   const device = await adapter.requestDevice();
   if (signal.aborted) { device.destroy(); signal.throwIfAborted(); }
   signal.addEventListener('abort', () => device.destroy(), { once: true });
-  void device.lost.then(fail);
+  void device.lost.then(info => fail(info.reason !== 'destroyed'));
   device.addEventListener('uncapturederror', event => { event.preventDefault(); fail(); });
 
   const canvas = document.createElement('canvas');
@@ -171,10 +171,9 @@ export class WatchHdrController {
   private feedbackUntil = 0;
   private button?: HTMLButtonElement;
   private video: HTMLVideoElement | null = null;
-  private wrap: HTMLElement | null = null;
-  private session?: AbortController;
-  private refresh?: () => void;
-  private gpuActive = false;
+  private playback = new WatchHdrPlayback(() => {
+    if (performance.now() < this.feedbackUntil) this.showMode();
+  });
 
   constructor(settings: Settings, private tip: (text: string) => void) {
     this.enabled = settings.hdrEnhance;
@@ -188,7 +187,7 @@ export class WatchHdrController {
       event.stopPropagation();
       void this.toggle();
     }, true);
-    addEventListener('pagehide', () => { this.suspended = true; this.stop(); });
+    addEventListener('pagehide', () => { this.suspended = true; this.playback.stop(); });
     addEventListener('pageshow', () => { this.suspended = false; this.sync(this.video); });
   }
 
@@ -245,26 +244,64 @@ export class WatchHdrController {
     } else this.button?.remove();
 
     const wrap = container ? video?.closest<HTMLElement>('.bpx-player-video-wrap') ?? null : null;
+    this.video = video;
+    this.playback.sync(video, wrap, this.enabled && !this.suspended, this.strength);
+  }
+
+  refreshFrame(): void { this.playback.refreshFrame(); }
+
+  private showMode(): void {
+    this.tip(this.enabled
+      ? this.playback.gpuActive ? 'HDR 增强 · 开启 (WebGPU HDR)' : 'HDR 增强 · 开启 (兼容画质增强)'
+      : 'HDR 增强 · 关闭');
+  }
+}
+
+/** Read-only HDR renderer shared with the modal frame. It owns no settings writes or controls. */
+export class WatchHdrPlayback {
+  private strength: Strength = 'standard';
+  private video: HTMLVideoElement | null = null;
+  private wrap: HTMLElement | null = null;
+  private session?: AbortController;
+  private refresh?: () => void;
+  gpuActive = false;
+  private lossRetries = 0;
+  private retryTimer = 0;
+  private gpuFailed = false;
+
+  constructor(private onModeChange?: () => void) {}
+
+  sync(video: HTMLVideoElement | null, wrap: HTMLElement | null, enabled: boolean, strength: Strength): void {
+    this.strength = strength;
     if (this.video !== video || this.wrap !== wrap) { this.stop(); this.video = video; this.wrap = wrap; }
-    if (!this.enabled || this.suspended) { this.stop(); return; }
+    if (!enabled) { this.stop(); return; }
     if (!video?.isConnected || !wrap) return;
     if (!this.gpuActive) this.setFallback(true);
-    if (this.session) return;
+    // A custom bwp-video can expose playback controls without being a valid GPUExternalImageSource.
+    if (this.session || this.retryTimer || this.gpuFailed || !(video instanceof HTMLVideoElement) || !navigator.gpu) return;
     const session = this.session = new AbortController();
     const { signal } = session;
-    const fail = () => {
+    const fail = (retryable = false) => {
       if (signal.aborted) return;
       session.abort();
+      this.session = undefined;
       this.refresh = undefined;
       this.gpuActive = false;
       this.setFallback(true);
-      if (performance.now() < this.feedbackUntil) this.showMode();
+      if (retryable && this.lossRetries < 2) {
+        this.lossRetries++;
+        this.retryTimer = window.setTimeout(() => {
+          this.retryTimer = 0;
+          this.sync(this.video, this.wrap, true, this.strength);
+        }, 1000 * this.lossRetries);
+      } else this.gpuFailed = true;
+      this.onModeChange?.();
     };
     void renderHdr(video, wrap, signal, () => this.strength, () => {
       this.gpuActive = true;
       this.setFallback(false);
-      if (performance.now() < this.feedbackUntil) this.showMode();
-    }, fail).then(refresh => { if (!signal.aborted) this.refresh = refresh; }, fail);
+      this.onModeChange?.();
+    }, fail).then(refresh => { if (!signal.aborted) this.refresh = refresh; }, () => fail());
   }
 
   refreshFrame(): void { this.refresh?.(); }
@@ -280,17 +317,15 @@ export class WatchHdrController {
     }
   }
 
-  private stop(): void {
+  stop(): void {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = 0;
+    this.lossRetries = 0;
+    this.gpuFailed = false;
     this.session?.abort();
     this.session = undefined;
     this.refresh = undefined;
     this.gpuActive = false;
     this.setFallback(false);
-  }
-
-  private showMode(): void {
-    this.tip(this.enabled
-      ? this.gpuActive ? 'HDR 增强 · 开启 (WebGPU HDR)' : 'HDR 增强 · 开启 (兼容画质增强)'
-      : 'HDR 增强 · 关闭');
   }
 }

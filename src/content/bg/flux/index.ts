@@ -73,6 +73,7 @@ export class FluxField {
       });
       gpu.lost.then(() => { this.ready = false; });
       await this.sim.compile();
+      if (this.dead) return false;
       this.ready = true;
       return true;
     } catch (e) {

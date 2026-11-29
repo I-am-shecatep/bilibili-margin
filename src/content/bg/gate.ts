@@ -52,6 +52,12 @@ export class GateFlow {
     this.explosions.push({ x, y, radius: 0, life: 1 });
   }
 
+  dispose(): void {
+    this.explosions.length = 0;
+    this.focus = null;
+    this.canvas.remove();
+  }
+
   /** 画一帧。step = 本帧相当于原版多少个 60fps 帧（30fps 时为 2），k = 0 亮 / 1 暗 */
   render(step: number, k: number, advance = true): void {
     const { ctx, width, height } = this;

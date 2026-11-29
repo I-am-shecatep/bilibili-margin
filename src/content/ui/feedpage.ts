@@ -1,3 +1,4 @@
+import { type BiliId } from '../../shared/json';
 import { attachPreview } from './preview';
 import { saveSettings, type Settings } from '../../shared/settings';
 import { nav } from '../api/http';
@@ -37,7 +38,7 @@ const face = (src: string, cls: string, w = 96) => h('img', { class: cls, src: s
 export class FeedApp {
   readonly shell: PageShell;
   private type: FeedTab;
-  private host = 0;
+  private host: BiliId = 0;
   private offset = '';
   private done = false;
   private loading = false;
@@ -211,7 +212,7 @@ export class FeedApp {
     left.append(box);
 
     let pn = 0, done = false, loading = false;
-    const row = (u: { mid: number; name: string; face: string }) => h('button', {
+    const row = (u: { mid: BiliId; name: string; face: string }) => h('button', {
       type: 'button', class: 'fd-up',
       style: 'display:flex;align-items:center;gap:8px;background:none;border:0;color:inherit;cursor:pointer;padding:5px 6px;border-radius:8px;text-align:left;font:inherit;width:100%',
       title: u.name,
@@ -281,17 +282,17 @@ export class FeedApp {
 
   /** 切换只看某个 UP（0 = 全部），同步头像条选中态。固定可见的入口（侧栏布局的头像条、左侧关注列表）点完回到顶部；
    *  经典布局的头像条跟着内容滚，能点到它说明已经在顶部，不用滚。 */
-  private selectUp(mid: number, fromFixed: boolean): void {
-    this.host = this.host === mid ? 0 : mid;
+  private selectUp(mid: BiliId, fromFixed: boolean): void {
+    this.host = String(this.host) === String(mid) ? 0 : mid;
     if (fromFixed) this.shell.app.scrollTo({ top: 0, behavior: reducedMotion() ? 'instant' : 'smooth' });
-    this.strip.querySelectorAll<HTMLElement>('.fd-up').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.mid) === this.host)));
+    this.strip.querySelectorAll<HTMLElement>('.fd-up').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mid === String(this.host))));
     void this.reload();
   }
 
   private renderUps(ups: Up[]): void {
     if (!ups.length) return;
-    const mk = (mid: number, name: string, img: Node, fresh = false) => {
-      const b = h('button', { class: 'fd-up', type: 'button', title: fresh ? `${name} · 有新动态` : name, 'aria-pressed': String(mid === this.host) }, h('span', { class: 'fd-up-face' }, img), h('span', { class: 'fd-up-name' }, name));
+    const mk = (mid: BiliId, name: string, img: Node, fresh = false) => {
+      const b = h('button', { class: 'fd-up', type: 'button', title: fresh ? `${name} · 有新动态` : name, 'aria-pressed': String(String(mid) === String(this.host)) }, h('span', { class: 'fd-up-face' }, img), h('span', { class: 'fd-up-name' }, name));
       b.dataset.mid = String(mid);
       if (fresh) b.classList.add('fresh');
       b.addEventListener('click', () => {
@@ -324,7 +325,7 @@ export class FeedApp {
       updateScroll();
     };
     const input = h('input', { class: 'fd-ups-q', type: 'search', placeholder: '搜索', 'aria-label': '在关注里搜 UP 主' }) as HTMLInputElement;
-    let qt = 0, seq = 0, me = 0;
+    let qt = 0, seq = 0, me: BiliId = 0;
     input.addEventListener('input', () => {
       clearTimeout(qt);
       const q = input.value.trim();

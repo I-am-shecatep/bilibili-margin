@@ -589,9 +589,10 @@ html.margin-watch .m-hdr-btn[aria-pressed="true"] span { color: #ffd380; border-
 html.margin-watch .m-hdr-btn[aria-pressed="true"] span::before { opacity: 1; }
 :where(html.margin-watch) .bpx-player-video-wrap:where(.m-hdr-position) { position: relative; }
 html.margin-watch .m-hdr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
-html.margin-watch .m-hdr-fallback[data-hdr-strength="soft"] video { filter: contrast(1.03) saturate(1.05) brightness(1.01); }
-html.margin-watch .m-hdr-fallback[data-hdr-strength="standard"] video { filter: contrast(1.06) saturate(1.10) brightness(1.03); }
-html.margin-watch .m-hdr-fallback[data-hdr-strength="vivid"] video { filter: contrast(1.09) saturate(1.16) brightness(1.05); }
+html.margin-watch .m-hdr-fallback[data-hdr-strength="soft"] { --m-hdr-filter: contrast(1.03) saturate(1.05) brightness(1.01); }
+html.margin-watch .m-hdr-fallback[data-hdr-strength="standard"] { --m-hdr-filter: contrast(1.06) saturate(1.10) brightness(1.03); }
+html.margin-watch .m-hdr-fallback[data-hdr-strength="vivid"] { --m-hdr-filter: contrast(1.09) saturate(1.16) brightness(1.05); }
+html.margin-watch .m-hdr-fallback :is(video, bwp-video):not(bwp-video video) { filter: var(--m-hdr-filter); }
 
 /* v0.48 网页全屏可滚动时的滚轮音量提示 */
 .m-voltip { position: absolute; left: 50%; top: 50%; z-index: 120; transform: translate(-50%, -50%) scale(.96);

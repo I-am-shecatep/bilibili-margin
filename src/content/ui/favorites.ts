@@ -1,3 +1,4 @@
+import { type BiliId } from '../../shared/json';
 import { collectedFolders, createFolder, deleteFolder, folderPlayUrl, folderUrl, folderVideos, followedMedia, folders, seasonVideos, type Folder, type FollowMedia } from '../api/fav';
 import { videoCard, skeleton, cardData } from './card';
 import { h, icon, ICONS } from './dom';
@@ -35,7 +36,7 @@ export function createFavorites(onRender: (grid: HTMLElement) => void, direct: (
   let folderList: Folder[] = [];
   let group: FavGroup = 'created';
   let followStatus: 0 | 1 | 2 | 3 = 0;
-  let myMid = 0;
+  let myMid: BiliId = 0;
   let listGen = 0, folderPage = 1, foldersBusy = false;
   const isFollowGroup = (g: FavGroup = group): g is 'bangumi' | 'cinema' => g === 'bangumi' || g === 'cinema';
   const searchInput = h('input', {
@@ -301,7 +302,7 @@ export function createFavorites(onRender: (grid: HTMLElement) => void, direct: (
 
   const ARTS: ArtPreset[] = ['aurora', 'ember', 'dusk', 'glacier', 'verdant'];
   const keyOf = (f: Folder) => `${f.kind ?? 'created'}:${f.id}`;
-  const seasons = new Map<number, Promise<Video[]>>();
+  const seasons = new Map<BiliId, Promise<Video[]>>();
   const videos = async (f: Folder, page: number, keyword?: string, scope: 'folder' | 'all' = 'folder') => {
     if (f.kind !== 'season') return folderVideos(f.id, page, keyword, scope);
     let pending = seasons.get(f.id);
@@ -362,7 +363,7 @@ export function createFavorites(onRender: (grid: HTMLElement) => void, direct: (
       const visible = filter ? entry.raw.filter((v) => filter.allows(targetOfVideo(v))) : entry.raw;
       const files: GFFile[] = visible.slice(0, 4).reverse().map((v) => ({
         name: v.title, meta: v.duration ? mmss(v.duration) : undefined,
-        image: v.cover ? `${v.cover}@544w_368h_1c.webp` : undefined, art: v.cover ? undefined : ARTS[v.mid % ARTS.length],
+        image: v.cover ? `${v.cover}@544w_368h_1c.webp` : undefined, art: v.cover ? undefined : ARTS[Number(BigInt(v.mid) % BigInt(ARTS.length))],
         href: `https://www.bilibili.com/video/${v.bvid}`,
       }));
       entry.gf.setFiles(files);
@@ -381,8 +382,8 @@ export function createFavorites(onRender: (grid: HTMLElement) => void, direct: (
       label: f.title,
       meta: `${f.count} 个视频`,
       image: f.cover ? `${f.cover}@728w_592h_1c.webp` : undefined,
-      art: ARTS[f.id % ARTS.length],
-      seed: f.id % 997,
+      art: ARTS[Number(BigInt(f.id) % BigInt(ARTS.length))],
+      seed: Number(BigInt(f.id) % 997n),
       width: 236,
       appearDelay: i < 3 ? i * 40 : 0,
       onOpenChange: (o) => { if (o) open(f); },

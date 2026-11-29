@@ -1,5 +1,6 @@
 import { historyList, type Cursor, type HistItem } from '../api/history';
 import { fmtAgo, h, icon, ICONS } from './dom';
+import { targetsVideoDock } from './modal-focus';
 
 /**
  * 历史记录抽屉（空间页用）。不复用 drawer.ts 的弹簧实现——那边绑死了「稍后再看」的数据源；
@@ -52,7 +53,9 @@ export function createHistoryDrawer(): Panel {
   let previousOverflow = '';
   let previousBodyOverflow = '';
 
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && !el.inert && !document.fullscreenElement && !targetsVideoDock(e)) { e.stopPropagation(); close(); }
+  };
 
   function open(): void {
     if (isOpen) return;

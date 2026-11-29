@@ -3,8 +3,8 @@
   "name": "__MSG_extensionName__",
   "default_locale": "en",
   "short_name": "MARGIN",
-  "version": "0.70.5",
-  "version_name": "0.7.5",
+  "version": "0.70.6",
+  "version_name": "0.7.6",
   "minimum_chrome_version": "110",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' https://app.bilibili.com https://bsbsb.top https://api.github.com https://github.com https://ipwho.is https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.nmc.cn"
@@ -46,6 +46,7 @@
       "js": [
         "comment-location.js"
       ],
+      "all_frames": false,
       "run_at": "document_start",
       "world": "MAIN"
     },
@@ -61,6 +62,13 @@
       "js": [
         "content.js"
       ],
+      "all_frames": false,
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.bilibili.com/video/*"],
+      "js": ["modalFrame.js"],
+      "all_frames": true,
       "run_at": "document_start"
     },
     {
@@ -74,6 +82,7 @@
       "js": [
         "cdn.js"
       ],
+      "all_frames": false,
       "run_at": "document_start",
       "world": "MAIN"
     },

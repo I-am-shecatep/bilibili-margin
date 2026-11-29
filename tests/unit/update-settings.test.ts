@@ -20,6 +20,13 @@ describe('更新提醒的设置', () => {
   it('默认关闭', async () => {
     expect((await loadSettings()).updateInterval).toBe(0);
   });
+  it('旧 autoUpdate 开关不会开启提醒或进入导入后的设置', async () => {
+    store.set('margin:settings', { autoUpdate: true });
+    for (const settings of [await loadSettings(), sanitizeSettings({ autoUpdate: true })]) {
+      expect(settings?.updateInterval).toBe(0);
+      expect(settings).not.toHaveProperty('autoUpdate');
+    }
+  });
   it('周期只接受约定的档位，非法值回落成关闭', async () => {
     await saveSettings({ updateInterval: 24 });
     expect((await loadSettings()).updateInterval).toBe(24);

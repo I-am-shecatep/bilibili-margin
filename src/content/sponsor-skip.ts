@@ -1,4 +1,5 @@
 import { every } from './sched';
+import { decimalId, readJson } from '../shared/json';
 import { sponsorRanges, type SponsorSegment, type SponsorMessage } from '../shared/sponsor';
 
 let stop: (() => void) | null = null;
@@ -66,14 +67,15 @@ export function setSponsorSkip(enabled: boolean): void {
     // 当前分 P 的 CID 从 B 站元数据取得，禁止把另一 P 的广告套过来。
     Promise.all([
       fetch(`https://api.bilibili.com/x/web-interface/view?bvid=${current.bvid}`, { credentials: 'include', signal: request.signal }).then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json();
+        if (!r.ok) throw new Error(`HTTP ${r.status}`); return readJson(r);
       }),
       chrome.runtime.sendMessage({ margin: 'sponsor', bvid: current.bvid } satisfies SponsorMessage),
     ]).then(([meta, result]) => {
       if (g !== gen || meta.code !== 0 || !result?.ok || !Array.isArray(result.segments)) return;
       const part = meta.data?.pages?.find((p: { page: number }) => p.page === current.p);
-      if (!part?.cid) return;
-      cid = String(part.cid); segments = result.segments; tick();
+      const partId = decimalId(part?.cid);
+      if (!partId || partId === '0') return;
+      cid = partId; segments = result.segments; tick();
     }).catch(() => { /* 接口失败时保留原生播放，不重试轰炸服务 */ });
   };
   const cancel = every(1000, sync, { hidden: true });

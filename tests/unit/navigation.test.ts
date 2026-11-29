@@ -36,8 +36,15 @@ describe('应用窗口站内导航', () => {
     app = true; nav.openBili(url);
     expect(assign).toHaveBeenCalledWith(new URL(url, 'https://www.bilibili.com/').href); expect(open).not.toHaveBeenCalled();
   });
-  it.each(['https://example.com/', 'https://bilibili.com.evil.test/', 'javascript:alert(1)'])('外部地址不套用站内规则：%s', (url) => {
+  it.each(['https://example.com/', 'https://bilibili.com.evil.test/'])('外部地址不套用站内规则：%s', (url) => {
     app = true; nav.openBili(url); expect(assign).not.toHaveBeenCalled(); expect(open).toHaveBeenCalled();
+  });
+  it.each(['javascript:alert(1)', 'data:text/html,hello', 'https://user:pw@www.bilibili.com/'])('拒绝不安全的导航目标：%s', url => {
+    for (app of [true, false]) {
+      expect(nav.openBili(url)).toBeNull();
+      expect(assign).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+    }
   });
   it.each([{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 2 }])('显式新开手势不改成当前页：%j', (patch) => {
     app = true; nav.openBili('/video/BVtest', '_blank', 'noopener', event(new Anchor(''), patch));

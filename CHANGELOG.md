@@ -4,6 +4,23 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.6](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.6) · 2026-11-29 · 页内视频模态播放、设置改动筛选与重置、私信撤回与全仓 64 位 ID 修复
+
+### 新增
+
+- 支持在当前页通过 Liquid-Glass 模态窗口播放视频（#252、#264）：悬停视频卡片或使用卡片右键菜单即可弹窗观看（保留评论与分 P 选择），支持右下角最小化悬浮胶囊（暂停并按原状态恢复播放）、保留分 P 与进度在新标签页打开，以及 Esc / 点击关闭后彻底释放 iframe 与监听；为 `https://www.bilibili.com/video/*` 提供独立最小化子帧桥接脚本，避免整套内容脚本注入第三方嵌套页面。
+- 设置页新增体验升级（#239）：顶部新增「仅显示已更改」筛选开关与改动计数徽标（支持与关键词组合筛选并自动键盘可达展开抽屉），每项已改动配置显示「已修改」标识与单项「重置」按钮（依赖停用项亦可独立重置），各分组标题提供一次写入的「重置本页」按钮。
+
+### 修复
+
+- 彻底修复私信撤回与侧栏预览问题（#280）：引入全仓无损 64 位整数 JSON 解析器，完整保留超 `Number.MAX_SAFE_INTEGER` 的 `msg_key` / `msg_seqno` 与发送回执精确键值（解决 `code: 10005` `msgkey不存在`），合并服务端 `msg_status === 1` 与 `msg_type === 5` 双记录消除重复提示，放宽适度时钟偏移校验，补充撤回悬停/聚焦显示与气泡右键「撤回消息」菜单；修复本机与跨设备已撤回消息在侧栏仍残留旧文本或误加 `[自动回复]` 的问题。
+- 修复全仓多处 64 位 ID 与生命周期缺陷：`public/cdn.js` 改写 playurl 时保留原始长数字 token；多页面 API 统一安全校验十进制 ID 与跳转 URL；`saveSettings` 通过后台 FIFO 队列串行提交并对 `filters` / `bg` 按子字段合并，解决多端并发覆盖竞争；修复 Gate/Flux 背景监听泄漏、隐藏天气卡订阅、设置页弹窗关闭后扫码轮询继续、播放页顶栏小步滚动计数与 `bwp-video` / WebGPU HDR 恢复问题，并提升 `#fb7299` 徽标与动态充电角标的暗亮对比度与焦点避让。
+- 补齐设置页缺失的控件回写（连播扩展、最低播放量、最短时长、背景强度），统一设置抽屉展开的 `aria-expanded` 与 `inert` 状态，并修复 `tests/watchlater-surface.mjs` 因 `.fav-tabs-row` 包装导致的 CI 断言失败及其余测试稳定性问题。
+
+### 安全
+
+- 严格校验并收敛 `manifest.json` 注入边界与扩展内部消息来源，后台高权限消息拒绝子帧调用；图片灯箱与动态/站内跳转在使用点统一校验证书与安全 HTTPS 协议；收紧构建与商店发布工作流凭据作用域及标签参数校验。
+
 ## [v0.7.5](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.5) · 2026-11-29 · 顶栏随页面滚动、消息快捷回复与竖屏播放修复
 
 ### 新增

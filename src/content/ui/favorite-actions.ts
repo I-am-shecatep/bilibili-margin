@@ -138,7 +138,7 @@ export function favoriteActions(video: Video, folder: Folder, targets: () => Fol
     const form = h('form', { class: 'fav-video-transfer', onsubmit: async (e: Event) => {
       e.preventDefault(); e.stopPropagation();
       if (busy || submit.disabled) return;
-      const target = list.find(f => f.id === Number(trigger.dataset.value));
+      const target = list.find(f => String(f.id) === trigger.dataset.value);
       if (!target) return;
       lock(true); error.textContent = '';
       try {
@@ -170,7 +170,7 @@ export function favoriteActions(video: Video, folder: Folder, targets: () => Fol
     form.addEventListener('click', e => e.stopPropagation());
     actions.append(form);
     try {
-      list = (await targets()).filter(f => !f.kind && f.mid === folder.mid && f.id !== folder.id);
+      list = (await targets()).filter(f => !f.kind && String(f.mid) === String(folder.mid) && String(f.id) !== String(folder.id));
       if (!form.isConnected) return;
       if (list.length) select(list[0]);
       else title.textContent = error.textContent = '没有其他可用的收藏夹';

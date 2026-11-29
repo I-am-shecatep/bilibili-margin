@@ -4,6 +4,7 @@
  * 不再把整站代码塞进一个 447KB 的 content.js。
  */
 import { loadSettings, onSettingsChange, redesignEnabled, type RedesignPage, type Settings } from '../shared/settings';
+import { decimalId } from '../shared/json';
 import { startTracking } from './footprint/beat';
 import { injectFonts } from './fonts';
 import { muteNative, setGuard, guardEnabled } from './native-guard';
@@ -236,12 +237,16 @@ async function startWatch(kind: SkinKind = 'watch'): Promise<void> {
   if (settingsReload) return;
   // 屏蔽词在原生页面独立生效；即使关闭了「其他页面重设计」，只开过滤也能用
   if (settings.enabled && kind !== 'live') startNativeFilter(kind, settings);
-  if (settings.enabled && kind === 'search') {
-    load('search-exact').then(m => m.mountSearchExact()).catch(e => console.error('[MARGIN] 搜索试用加载失败', e));
-  }
   const on = redesignOn(settings);
   setSkinMirror(on ? settings.theme : '0');
   if (!on) { unskin(kind); return; }
+  if (kind === 'search') {
+    const controller = new AbortController();
+    const unsubscribe = onSettingsChange(next => {
+      if (!redesignOn(next)) { controller.abort(); unsubscribe(); }
+    });
+    load('search-exact').then(m => m.mountSearchExact(controller.signal)).catch(e => console.error('[MARGIN] 搜索试用加载失败', e));
+  }
   skinStyle(kind, settings.theme);
   const skin = await guarded('watch', () => load('watch').then((m) => settingsReload ? null : new m.WatchSkin(settings, kind)), () => unskin(kind));
   if (!skin) return;
@@ -331,11 +336,12 @@ async function start(): Promise<void> {
     return startWatch();
   }
   const sm = spaceMatch();
+  const spaceUid = decimalId(sm?.[1]);
   // 空间页的投稿接口依赖原版脚本写的指纹 cookie，不拦会 412
-  if (sm) {
+  if (sm && spaceUid && spaceUid !== '0') {
     const path = sm[2]?.replace(/^upload\//, '');
     const tab = path === 'dynamic' ? 'dynamic' : path === 'article' || path === 'opus' ? 'article' : path === 'audio' ? 'audio' : path === 'favlist' ? 'favorites' : new URLSearchParams(location.search).get('margin_tab') === 'collections' ? 'collections' : 'video';
-    return takeover(load('space'), (m, st) => new m.SpaceApp(st, Number(sm[1]), tab), false);
+    return takeover(load('space'), (m, st) => new m.SpaceApp(st, spaceUid, tab), false);
   }
   if (isMessage()) return takeover(load('message'), (m, st) => new m.MessageApp(st));
   if (isHistory()) return takeover(load('history'), (m, st) => new m.HistoryApp(st));
@@ -415,6 +421,7 @@ async function guarded<T>(name: string, mount: () => Promise<T>, restore: () => 
     return await mount();
   } catch (e) {
     console.error('[MARGIN] 页面模块挂载失败，这一页回到 B 站原版：', name, e);
+    document.dispatchEvent(new Event('margin:page-dispose'));
     for (const id of ['margin-root', 'margin-watch-top', 'margin-bg']) document.getElementById(id)?.remove();
     try { restore(); } catch { /* ignore */ }
     return null;
@@ -483,7 +490,11 @@ if (!offByUrl() && !sessionStorage.getItem('margin:off')) {
     bootSettings = Promise.resolve(n);
     if (redesignOn(n) !== redesignOn(p)) {
       setSkinMirror(redesignOn(n) ? n.theme : '0'); setGuard(redesignOn(n));
-      if (!settingsReload) { settingsReload = true; location.reload(); }
+      if (!settingsReload) {
+        settingsReload = true;
+        document.dispatchEvent(new Event('margin:page-dispose'));
+        location.reload();
+      }
       return;
     }
     applyFont(n); applyGlobalUi(n);

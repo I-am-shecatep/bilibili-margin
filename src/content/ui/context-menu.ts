@@ -16,6 +16,7 @@ export function createContextMenu(): ContextMenu {
   let active = -1;
   let ta = '', taTimer = 0;
   let closeT = 0;
+  let outsideEvents: AbortController | undefined;
 
   const focusAt = (i: number) => {
     active = i;
@@ -26,6 +27,7 @@ export function createContextMenu(): ContextMenu {
 
   function close(): void {
     if (el.hidden || el.dataset.state === 'closing') return;
+    outsideEvents?.abort();
     el.dataset.state = 'closing';
     closeT = window.setTimeout(() => { el.hidden = true; el.dataset.state = ''; }, 140);
   }
@@ -34,6 +36,14 @@ export function createContextMenu(): ContextMenu {
   function show(x: number, y: number, items: MenuEntry[], trigger?: HTMLElement): void {
     opener = trigger;
     clearTimeout(closeT);
+    outsideEvents?.abort();
+    outsideEvents = new AbortController();
+    const { signal } = outsideEvents;
+    addEventListener('pointerdown', e => { if (!e.composedPath().includes(el)) close(); }, { capture: true, signal });
+    addEventListener('scroll', close, { capture: true, signal });
+    addEventListener('resize', close, { signal });
+    addEventListener('blur', close, { signal });
+    addEventListener('pagehide', close, { signal });
     btns = [];
     el.replaceChildren(...items.map((it) => {
       if (it === 'separator') return h('div', { class: 'cm-sep', role: 'separator' });
@@ -74,9 +84,5 @@ export function createContextMenu(): ContextMenu {
       if (hit !== undefined) focusAt(hit);
     }
   });
-  addEventListener('pointerdown', (e) => { if (!el.hidden && !e.composedPath().includes(el)) close(); }, true);
-  addEventListener('scroll', () => close(), true);
-  addEventListener('resize', () => close());
-  addEventListener('blur', () => close());
   return { el, show, close };
 }

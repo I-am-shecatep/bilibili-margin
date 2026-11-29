@@ -1,6 +1,7 @@
 import type { Settings } from '../../shared/settings';
+import { httpUrl } from '../../shared/url';
 import { nav } from '../api/http';
-import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, messages, readAllMessages, readAllSessions, replies, replyNotice, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type ReplyTarget, type Session, type Unread } from '../api/msg';
+import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, maxSeq, mergeMessages, messages, readAllMessages, readAllSessions, replies, replyNotice, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type ReplyTarget, type Session, type Unread } from '../api/msg';
 import { dayBucket, fmtAgo, h, icon, ICONS } from './dom';
 import { openLightbox } from './lightbox';
 import { toast } from './controls';
@@ -29,8 +30,10 @@ function noticeNodes(text: string): Node[] {
   const out: Node[] = [];
   const re = /#\{([^}]*)\}\{"?([^}"]*)"?\}|(https?:\/\/[^\s<>"'，。）)]+)/g;
   let i = 0, m: RegExpExecArray | null;
-  const link = (label: string, href: string) => /^https?:\/\//.test(href)
-    ? h('a', { href: href.replace(/^http:/, 'https:'), target: '_blank', rel: 'noopener' }, label) : document.createTextNode(label);
+  const link = (label: string, href: string) => {
+    const url = httpUrl(href);
+    return url ? h('a', { href: url.replace(/^http:/, 'https:'), target: '_blank', rel: 'noopener' }, label) : document.createTextNode(label);
+  };
   while ((m = re.exec(text))) {
     if (m.index > i) out.push(document.createTextNode(text.slice(i, m.index)));
     out.push(m[3] ? link(m[3].length > 48 ? `${m[3].slice(0, 46)}…` : m[3], m[3]) : link(m[1], m[2]));
@@ -54,9 +57,15 @@ export class MessageApp {
   private view: View;
   private nav!: HTMLElement;
   private pane!: HTMLElement;
-  private me = 0;
+  private me: Msg['sender'] = 0;
+  private readonly lifetime = new AbortController();
   private chatDispose?: () => void;
-  private chatCache = new Map<number, Msg[]>();
+  private whisperDispose?: () => void;
+  private refreshSessions?: () => Promise<void>;
+  private refreshChat?: () => Promise<void>;
+  private visibleSessions?: Map<string, Session>;
+  private paintChat?: (id: string) => void;
+  private chatCache = new Map<string, { list: Msg[]; preview?: Pick<Session, 'last' | 'lastKey' | 'lastSender' | 'ts' | 'lastRecalled' | 'lastTarget'>; previousKeys?: Set<string> }>();
   private gen = 0;
   /** 上次刷新当前视图的时间：标签页切回来太久没刷就自动重拉（点赞/回复不刷新的反馈） */
   private shownAt = 0;
@@ -98,23 +107,33 @@ export class MessageApp {
     }
     this.shell.filter.onChange(() => this.applyFilters());
     this.render();
-    onMsgRead(() => { if (this.me) void this.refreshUnread(); });
+    const signal = this.lifetime.signal;
+    const stopRead = onMsgRead(() => { if (this.me) void this.refreshUnread(); });
     // 进入页面（广义）就强制取数：① 标签页切走超过 10 秒后切回；② bfcache 前进/后退恢复（DOM 是旧的）；
     // ③ 页面开着时每 15 秒检查一次；④ 窗口获得焦点（部分标签页恢复路径不发 visibilitychange，focus 兜底）。
-    // 私信视图不自动刷（会冲掉正在输入的草稿）；重拉后滚动位置原样还回去。
+    // 私信只更新会话摘要和记录，保留当前编辑器和草稿。
     let hiddenAt = 0;
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { hiddenAt = Date.now(); return; }
       if (hiddenAt && Date.now() - hiddenAt > 10_000) { hiddenAt = 0; void this.hardRefresh('return'); }
-    });
-    addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted) void this.hardRefresh('manual'); });
-    addEventListener('focus', () => { void this.hardRefresh('poll'); });
-    setInterval(() => { if (!document.hidden) void this.hardRefresh('poll'); }, 15_000);
+    }, { signal });
+    addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted) void this.hardRefresh('manual'); }, { signal });
+    addEventListener('focus', () => { void this.hardRefresh(this.view === 'whisper' ? 'return' : 'poll'); }, { signal });
+    const timer = setInterval(() => { if (!document.hidden) void this.hardRefresh('poll'); }, 15_000);
+    addEventListener('pagehide', e => {
+      if ((e as PageTransitionEvent).persisted) return;
+      this.lifetime.abort(); clearInterval(timer); stopRead(); this.leaveView();
+    }, { signal });
   }
 
-  /** 重拉当前视图：私信豁免（护草稿）；被动轮询 / 焦点回归在已翻页或已往下滚时只更新未读角标，不清空列表打断阅读。 */
+  /** 私信增量更新；通知被动刷新时保留已翻页或已滚动的列表。 */
   private async hardRefresh(mode: 'poll' | 'return' | 'manual'): Promise<void> {
-    if (this.view === 'whisper') return;
+    if (this.view === 'whisper') {
+      if (mode === 'poll' && Date.now() - this.shownAt < 10_000) return;
+      this.shownAt = Date.now();
+      await Promise.allSettled([this.refreshUnread(), this.refreshSessions?.(), this.refreshChat?.()]);
+      return;
+    }
     if (mode !== 'manual' && (Date.now() - this.shownAt < 10_000 || this.pane.querySelector('.ms-reply-box'))) return;
     if (mode === 'manual') {
       void this.refreshUnread();
@@ -180,21 +199,22 @@ export class MessageApp {
       const v = HASH[m?.[1] ?? ''];
       if (v && v !== this.view) { this.view = v; this.show(); }
       else if (!v && this.shownAt) void this.hardRefresh('manual');
-    });
+    }, { signal: this.lifetime.signal });
     nav().then((n) => {
+      if (this.lifetime.signal.aborted) return;
       if (!n?.isLogin) { this.pane.replaceChildren(this.empty('登录后查看消息', h('a', { class: 'sp-follow', href: 'https://passport.bilibili.com/login', target: '_blank', rel: 'noopener' }, '去登录'))); return; }
       this.me = n.mid ?? 0;
       markAll.disabled = false;
       this.refreshUnread();
       this.show();
-    }).catch(() => this.show());
+    }).catch(() => { if (!this.lifetime.signal.aborted) this.show(); });
   }
 
   /**
    * 私信面板铺满到视口底部（评论区 K-aloy：小屏上面板太矮、整页还能滚）。
    * 只在窗口尺寸变化时量一次位置，不在滚动里读布局。
    */
-  private fitWhisper(wh: HTMLElement): void {
+  private fitWhisper(wh: HTMLElement): () => void {
     const fit = () => {
       if (!wh.isConnected) { removeEventListener('resize', onResize); return; }
       const top = wh.getBoundingClientRect().top + scrollY;
@@ -202,8 +222,9 @@ export class MessageApp {
     };
     let q = 0;
     const onResize = () => { if (!q) q = requestAnimationFrame(() => { q = 0; fit(); }); };
-    requestAnimationFrame(fit);
+    onResize();
     addEventListener('resize', onResize, { passive: true });
+    return () => { removeEventListener('resize', onResize); cancelAnimationFrame(q); };
   }
 
   private async refreshUnread(): Promise<Unread | null> {
@@ -231,7 +252,7 @@ export class MessageApp {
   private go(v: View): void {
     if (v === this.view) {
       // 重选当前分类 = 手动要求刷新（原先直接忽略，用户只能切走再切回来）
-      if (!location.hash.includes('/mid')) void this.hardRefresh('manual');
+      void this.hardRefresh('manual');
       return;
     }
     this.view = v;
@@ -240,9 +261,16 @@ export class MessageApp {
     this.show();
   }
 
-  private show(restoreTop = 0): void {
+  private leaveView(): void {
     this.chatDispose?.(); this.chatDispose = undefined;
+    this.whisperDispose?.(); this.whisperDispose = undefined;
+    this.refreshSessions = this.refreshChat = this.paintChat = undefined;
+    this.visibleSessions = undefined;
     this.gen++;
+  }
+
+  private show(restoreTop = 0): void {
+    this.leaveView();
     this.shownAt = Date.now();
     this.feedPage = 1;
     this.nav.querySelectorAll<HTMLElement>('.ms-item').forEach((b) => b.toggleAttribute('data-selected', b.dataset.view === this.view));
@@ -250,7 +278,7 @@ export class MessageApp {
     // 刷新按钮：列表更新偶尔慢半拍，手动一下立刻重拉
     this.pane.replaceChildren(h('header', { class: 'ms-head' },
       h('div', { class: 'eyebrow' }, h('span', { class: 'en' }, eb)), h('h2', {}, label),
-      this.view !== 'whisper' ? h('button', { class: 'ghost small ms-refresh', type: 'button', title: '重新拉取最新消息', onclick: () => this.show() }, '刷新') : null));
+      h('button', { class: 'ghost small ms-refresh', type: 'button', title: '重新拉取最新消息', onclick: () => void this.hardRefresh('manual') }, '刷新')));
     if (this.view === 'whisper') this.whisper();
     else this.feed(restoreTop);
   }
@@ -269,13 +297,13 @@ export class MessageApp {
     let bucket = '';
     const fetcher = (c: Page['cursor']) => this.view === 'reply' ? replies(c) : this.view === 'at' ? ats(c) : this.view === 'like' ? likes(c) : system(csrf(), c);
     const load = async () => {
-      if (cursor) this.feedPage++;
       more.disabled = true;
       list.append(...Array.from({ length: cursor ? 2 : 5 }, () => h('div', { class: 'ms-row sk' }, h('div', { class: 'ms-face' }), h('div', {}, h('div', { class: 'line' }), h('div', { class: 'line short' })))));
       try {
         const p = await fetcher(cursor);
         if (gen !== this.gen) return;
         const first = !cursor;
+        if (!first) this.feedPage++;
         list.querySelectorAll('.sk').forEach((n) => n.remove());
         p.list.forEach((n) => {
           const b = dayBucket(n.time, true);
@@ -409,10 +437,11 @@ export class MessageApp {
     const chat = h('div', { class: 'wh-chat' }, this.empty('选一个会话开始聊天'));
     const wh = h('div', { class: 'wh' }, list, chat);
     this.pane.append(wh);
-    this.fitWhisper(wh);
-    const want = Number(location.hash.match(/mid(\d+)/)?.[1] || 0);
+    const stopFit = this.fitWhisper(wh);
+    const want = location.hash.match(/mid([1-9]\d*)$/)?.[1];
     // v0.49：会话分页（每页 20 个，滚到底自动加载下一页）+ 一键全部已读
-    let endTs = 0, more = true, busy = false, bucket = '', first = true;
+    const models = this.visibleSessions = new Map<string, Session>();
+    let endTs = 0, more = true, busy = false, first = true;
     const sentinel = h('button', { class: 'wh-more', type: 'button' }, '加载更多会话');
     sentinel.addEventListener('click', () => page());
     const readAll = h('button', { class: 'ghost small wh-readall', type: 'button', title: '把所有私信会话标为已读' }, '私信已读');
@@ -429,44 +458,91 @@ export class MessageApp {
       readAll.textContent = '私信已读';
       readAll.removeAttribute('disabled');
     });
-    list.append(h('div', { class: 'wh-bar' }, h('span', {}, '会话'), readAll));
-    const page = async () => {
-      if (busy || !more || gen !== this.gen) return;
+    const bar = h('div', { class: 'wh-bar' }, h('span', {}, '会话'), readAll);
+    list.append(bar);
+    const page = async (refresh = false) => {
+      if (busy || (!more && !refresh) || gen !== this.gen) return;
       busy = true;
       sentinel.textContent = '加载中…';
       try {
-        const p = await sessions(endTs);
+        const p = await sessions(refresh ? 0 : endTs, this.me);
         if (gen !== this.gen) return;
-        const ss = p.list;
-        more = p.more; endTs = p.endTs;
+        if (!refresh || first || !endTs) { more = p.more; endTs = p.endTs; }
+        const ss = p.list.map(remote => {
+          const id = String(remote.talker), cache = this.chatCache.get(id);
+          const local = cache?.preview;
+          const serverRecalled = remote.lastRecalled, serverText = remote.last;
+          const target = remote.lastTarget || remote.lastKey;
+          const cached = target && cache?.list.find(m => (m.recallTarget || m.key) === target);
+          if (cached && cache) {
+            if (cached.type === 5 && !remote.lastRecalled) {
+              remote.last = String(cached.sender) === String(this.me) ? '你撤回了一条消息' : '撤回了一条消息';
+              remote.lastRecalled = true;
+            } else if (remote.lastRecalled && cached.type !== 5) {
+              cache.list = mergeMessages(cache.list, [{ ...cached, type: 5, text: remote.last, image: '', card: undefined }]);
+              this.paintChat?.(id);
+            }
+          }
+          if (local && cache) {
+            // 会话接口落库可能晚于 send_msg、撤回和聊天记录。
+            const confirmed = target === local.lastKey && (serverText === local.last || serverRecalled);
+            const newer = target && target !== local.lastKey && !cache.previousKeys?.has(target) && remote.ts >= local.ts;
+            if (confirmed || newer) { delete cache.preview; delete cache.previousKeys; }
+            else Object.assign(remote, local);
+          }
+          const existing = models.get(id);
+          if (!existing) { models.set(id, remote); return remote; }
+          return Object.assign(existing, remote, { person: remote.person ?? existing.person });
+        });
         let target: Session | undefined;
         if (first) {
           first = false;
-          if (!ss.length && !want) { sentinel.remove(); list.append(this.empty('还没有私信')); return; }
-          target = ss.find((s) => s.talker === want);
+          target = ss.find((s) => String(s.talker) === want);
           if (want && !target) {
             // 要打开的会话不在第一页：单独补昵称，不再显示成 UID（B 站评论反馈）
             target = { talker: want, unread: 0, last: '', ts: 0 };
+            models.set(want, target);
             ss.unshift(target);
           }
         }
-        ss.forEach((s) => {
-          if (list.querySelector(`[data-talker="${s.talker}"]`)) return;
+        const top = list.scrollTop, focused = list.querySelector<HTMLElement>(':focus');
+        const rows = [...models.values()].sort((a, b) => b.ts - a.ts);
+        const nodes: HTMLElement[] = [bar];
+        let bucket = '';
+        for (const s of rows) {
           const b = s.ts ? dayBucket(s.ts) : '';
-          if (b && b !== bucket) { bucket = b; sentinel.before(h('div', { class: 'wh-day' }, b)); }
-          sentinel.before(this.sessionRow(s, chat, list));
-        });
+          if (b && b !== bucket) { bucket = b; nodes.push(h('div', { class: 'wh-day' }, b)); }
+          const row = list.querySelector<HTMLElement>(`[data-talker="${s.talker}"]`) ?? this.sessionRow(s, chat, list);
+          row.querySelector('.wh-sl')!.textContent = s.last;
+          row.querySelector('time')!.textContent = s.ts ? fmtAgo(s.ts) : '';
+          const dot = row.querySelector('.wh-dot');
+          if (!s.unread) dot?.remove();
+          else if (dot) dot.textContent = String(s.unread);
+          else row.append(h('i', { class: 'wh-dot' }, String(s.unread)));
+          nodes.push(row);
+        }
+        if (!rows.length) nodes.push(this.empty('还没有私信'));
+        if (more) nodes.push(sentinel);
+        list.replaceChildren(...nodes);
+        list.scrollTop = top;
+        focused?.focus({ preventScroll: true });
         if (target) (list.querySelector(`[data-talker="${target.talker}"]`) as HTMLElement)?.click();
         this.hydrateSessions(ss, list, chat, gen);
-        if (!more) sentinel.remove();
+        sentinel.textContent = '加载更多会话';
       } catch (e) {
-        if (gen === this.gen) { more = false; sentinel.replaceWith(this.empty(`加载失败：${(e as Error).message}`)); }
-      } finally { busy = false; sentinel.textContent = '加载更多会话'; }
+        if (gen === this.gen) {
+          if (refresh && !first) toast(this.shell.app, '会话列表刷新失败，请重试');
+          else { io.unobserve(sentinel); sentinel.textContent = `加载失败，点击重试：${(e as Error).message}`; }
+        }
+        return;
+      } finally { busy = false; }
       // 重新观察一次：哨兵一直在可视区里时 IO 不会再回调（之前滚到底不加载就是这个原因）
       if (more && gen === this.gen && sentinel.isConnected) { io.unobserve(sentinel); io.observe(sentinel); }
     };
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) page(); }, { root: list, rootMargin: '0px 0px 300px 0px' });
     list.append(sentinel);
+    this.refreshSessions = () => page(true);
+    this.whisperDispose = () => { io.disconnect(); stopFit(); };
     io.observe(sentinel);
     page();
   }
@@ -516,21 +592,44 @@ export class MessageApp {
 
   private async openChat(s: Session, name: string, chat: HTMLElement): Promise<void> {
     this.chatDispose?.();
-    const log = h('div', { class: 'wh-log' });
+    const log = h('div', { class: 'wh-log', tabindex: '-1' });
+    const id = String(s.talker);
+    const cache = this.chatCache.get(id) ?? { list: [] };
+    this.chatCache.delete(id); this.chatCache.set(id, cache);
+    if (this.chatCache.size > 20) this.chatCache.delete(this.chatCache.keys().next().value!);
     let revision = 0;
+    let closeMenu: (() => void) | undefined;
+    const recalling = new Set<string>();
+    const preview = (m: Msg, last: string) => {
+      const current = this.visibleSessions?.get(id) ?? s;
+      cache.previousKeys ??= new Set();
+      if (current.lastKey) cache.previousKeys.add(current.lastKey);
+      if (current.lastTarget) cache.previousKeys.add(current.lastTarget);
+      if (cache.previousKeys.size > 120) cache.previousKeys.delete(cache.previousKeys.values().next().value!);
+      cache.preview = { last, lastKey: m.key || undefined, lastSender: m.sender, ts: Math.max(current.ts, m.ts), lastRecalled: m.type === 5, lastTarget: undefined };
+      Object.assign(current, cache.preview);
+      const row = this.pane.querySelector(`.wh-s[data-talker="${id}"] .wh-sl`);
+      if (row) row.textContent = last;
+    };
     const composer = createMessageComposer({ me: this.me, to: s.talker, name, csrf,
-      say: text => toast(this.shell.app, text), onSent: async () => { const request = ++revision; const list = await messages(s.talker); if (request === revision && composer.el.isConnected) paint(list); } });
-    this.chatDispose = composer.dispose;
+      say: text => toast(this.shell.app, text), onSent: m => {
+        revision++;
+        cache.list = mergeMessages(cache.list, [m]);
+        preview(m, m.text || '[图片]');
+        if (composer.el.isConnected) paint(cache.list, true); else this.paintChat?.(id);
+      }, refresh: () => load() });
+    this.chatDispose = () => { closeMenu?.(); composer.dispose(); };
     chat.replaceChildren(
       h('header', { class: 'wh-head' }, h('a', { href: `https://space.bilibili.com/${s.talker}`, target: '_blank', rel: 'noopener' }, name), h('span', { class: 'eyebrow' }, `UID ${s.talker}`)),
       log, composer.el);
-    const paint = (list: Awaited<ReturnType<typeof messages>>) => {
-      this.chatCache.delete(s.talker); this.chatCache.set(s.talker, list);
-      if (this.chatCache.size > 20) this.chatCache.delete(this.chatCache.keys().next().value!);
+    const paint = (list: Msg[], bottom = false) => {
+      closeMenu?.();
+      const top = log.scrollTop, atBottom = log.scrollHeight - top - log.clientHeight < 40;
+      const focused = log.querySelector<HTMLElement>(':focus'), focusKey = focused?.closest<HTMLElement>('[data-key]')?.dataset.key;
       const face = s.person?.face ? `${s.person.face}@80w_80h_1c.webp` : '';
       log.replaceChildren(...list.map((m, i) => {
-        if (m.type === 18 || m.type === 5) return h('div', { class: 'wh-tip' }, m.type === 5 && m.sender === this.me ? '你撤回了一条消息' : m.text);
-        const me = m.sender === this.me;
+        const me = String(m.sender) === String(this.me);
+        if (m.type === 18 || m.type === 5) return h('div', { class: 'wh-tip', 'data-key': m.recallTarget ?? m.key, tabindex: '-1' }, m.type === 5 && me ? '你撤回了一条消息' : m.text);
         const c = m.card;
         const card = c ? h(c.url ? 'a' : 'div', { class: 'wh-card', ...(c.url ? { href: c.url, target: '_blank', rel: 'noopener' } : {}) },
           c.cover ? h('img', { class: 'wh-card-cover', src: c.cover.includes('hdslb.com') ? `${c.cover}@480w.webp` : c.cover, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' }) : null,
@@ -544,19 +643,33 @@ export class MessageApp {
           card.toggleAttribute('data-margin-filtered', !this.shell.filter.allows(targetOfMsgCard(c)));
         }
         // 对方的连续消息只在第一条前放头像（#2）
-        const showFace = !me && (i === 0 || list[i - 1].sender !== m.sender || list[i - 1].type === 18);
+        const showFace = !me && (i === 0 || String(list[i - 1].sender) !== String(m.sender) || list[i - 1].type === 18 || list[i - 1].type === 5);
         const recall = canRecallMessage(m, this.me) ? h('button', { type: 'button', class: 'wh-recall', 'aria-label': '撤回消息' }, '撤回') as HTMLButtonElement : null;
-        recall?.addEventListener('click', async () => {
-          if (!composer.el.isConnected) return;
+        const runRecall = async () => {
+          if (!recall || !composer.el.isConnected || recalling.has(m.key)) return;
+          closeMenu?.();
+          recalling.add(m.key);
           recall.disabled = true;
           try {
             await recallMessage(this.me, s.talker, m, csrf());
-            m.type = 5; m.text = '你撤回了一条消息'; m.image = ''; delete m.card;
-            if (composer.el.isConnected) { const top = log.scrollTop; paint(list); log.scrollTop = top; }
+            revision++;
+            const notice: Msg = { ...m, type: 5, text: '你撤回了一条消息', image: '', card: undefined };
+            const latest = cache.list.at(-1);
+            const current = this.visibleSessions?.get(id) ?? s;
+            const sidebarKey = current.lastTarget || current.lastKey;
+            const knownEarlier = cache.list.some(x => (x.recallTarget || x.key) === sidebarKey);
+            if (latest?.key === m.key && (!sidebarKey || knownEarlier || current.ts < m.ts)) preview(notice, notice.text);
+            cache.list = mergeMessages(cache.list, [notice]);
+            this.paintChat?.(id);
           } catch (error) { if (composer.el.isConnected) toast(this.shell.app, (error as Error).message); }
-          finally { recall.disabled = false; }
-        });
-        return h('div', { class: `wh-m${me ? ' me' : ''}${!me ? ' them' : ''}` },
+          finally {
+            recalling.delete(m.key);
+            const button = log.querySelector<HTMLButtonElement>(`[data-key="${m.key}"] .wh-recall`);
+            if (button) button.disabled = false;
+          }
+        };
+        recall?.addEventListener('click', runRecall);
+        const row = h('div', { class: `wh-m${me ? ' me' : ' them'}`, 'data-key': m.key },
           !me ? h('a', { class: `wh-mface${showFace ? '' : ' ghost'}`, href: `https://space.bilibili.com/${s.talker}`, target: '_blank', rel: 'noopener', 'aria-label': `${name} 的个人空间`, tabindex: showFace ? '0' : '-1' },
             showFace && face ? h('img', { src: face, alt: '', referrerpolicy: 'no-referrer' }) : null) : null,
           h('div', { class: 'wh-mb' },
@@ -569,30 +682,68 @@ export class MessageApp {
             m.text ? h('p', {}, ...messageText(m.text, m.emotes)) : null,
             card,
             m.autoReply ? h('span', { class: 'wh-auto-reply' }, '此条消息为自动回复') : null,
-            h('time', {}, fmtAgo(m.ts)), recall));
+            h('time', {}, m.pendingKey ? '已发送，等待同步' : fmtAgo(m.ts)), recall));
+        if (recall) {
+          recall.disabled = recalling.has(m.key);
+          const menu = (x: number, y: number) => {
+            if (recalling.has(m.key) || !canRecallMessage(m, this.me)) return;
+            closeMenu?.();
+            const action = h('button', { type: 'button', role: 'menuitem', onclick: runRecall }, '撤回消息');
+            const popup = h('div', { class: 'wh-recall-menu', role: 'menu', 'aria-label': '消息操作' }, action);
+            this.shell.app.append(popup);
+            popup.style.left = `${Math.max(0, Math.min(x, innerWidth - popup.offsetWidth))}px`;
+            popup.style.top = `${Math.max(0, Math.min(y, innerHeight - popup.offsetHeight))}px`;
+            const controller = new AbortController();
+            const options = { capture: true, signal: controller.signal };
+            const close = () => {
+              controller.abort(); popup.remove(); closeMenu = undefined;
+              if (recall.isConnected) recall.focus({ preventScroll: true });
+            };
+            closeMenu = close;
+            document.addEventListener('pointerdown', e => { if (!e.composedPath().includes(popup)) close(); }, options);
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'Tab') close(); }, options);
+            this.shell.app.addEventListener('scroll', close, options);
+            window.addEventListener('scroll', close, options);
+            action.focus({ preventScroll: true });
+          };
+          row.addEventListener('contextmenu', e => { if (canRecallMessage(m, this.me)) { e.preventDefault(); menu(e.clientX, e.clientY); } });
+          row.addEventListener('keydown', e => {
+            if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+            e.preventDefault(); const r = recall.getBoundingClientRect(); menu(r.left, r.bottom);
+          });
+        }
+        return row;
       }));
-      log.scrollTop = log.scrollHeight;
-    };
-    const cached = this.chatCache.get(s.talker);
-    if (cached) paint(cached); else log.append(this.empty('正在加载聊天记录…'));
-    composer.focus();
-    try {
-      const list = await messages(s.talker);
-      if (!revision && composer.el.isConnected) {
-        const top = log.scrollTop, atBottom = log.scrollHeight - top - log.clientHeight < 40;
-        paint(list); if (cached && !atBottom) log.scrollTop = top;
+      log.scrollTop = bottom || atBottom ? log.scrollHeight : top;
+      if (focused && focusKey) {
+        const row = log.querySelector<HTMLElement>(`[data-key="${focusKey}"]`);
+        const selector = focused.classList.contains('wh-recall') ? '.wh-recall' : 'a';
+        (row?.querySelector<HTMLElement>(selector) ?? row ?? log).focus({ preventScroll: true });
       }
-      const seq = list.reduce((m, x) => Math.max(m, x.seq), 0);
-      if (seq) void ackSession(s.talker, seq, csrf()).then(() => {
+    };
+    const load = async () => {
+      const request = ++revision;
+      const list = await messages(s.talker);
+      if (request !== revision || !composer.el.isConnected) return;
+      cache.list = mergeMessages(cache.list, list).slice(-120);
+      paint(cache.list);
+      const seq = list.reduce((highest, x) => maxSeq(highest, x.seq), '0');
+      if (seq !== '0') void ackSession(s.talker, seq, csrf()).then(() => {
         if (s.unread) {
           const n = s.unread; s.unread = 0;
           this.pane.querySelector(`[data-talker="${s.talker}"] .wh-dot`)?.remove();
           this.setCount('whisper', (c) => c - n);
         }
       }).catch(() => {});
-    } catch (e) {
-      if (!revision && composer.el.isConnected) {
-        if (cached) toast(this.shell.app, '聊天记录刷新失败，暂时显示上次内容');
+    };
+    this.refreshChat = load;
+    this.paintChat = talker => { if (talker === id && composer.el.isConnected) paint(cache.list); };
+    if (cache.list.length) paint(cache.list, true); else log.append(this.empty('正在加载聊天记录…'));
+    composer.focus();
+    try { await load(); }
+    catch (e) {
+      if (revision === 1 && composer.el.isConnected) {
+        if (cache.list.length) toast(this.shell.app, '聊天记录刷新失败，暂时显示上次内容');
         else log.replaceChildren(this.empty(`加载失败：${(e as Error).message}`));
       }
     }

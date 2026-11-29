@@ -4,6 +4,23 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
+## [v0.7.6](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.6) · 2026-11-29 · In-Page Video Modal, Settings Diff/Reset, Message Recall & 64-Bit ID Fixes
+
+### Added
+
+- Added in-page Liquid-Glass modal video playback (#252, #264): trigger playback directly from video card hover buttons or the card context menu while preserving comments and multi-part controls, complete with minimize-to-dock pause/restore, canonical open-in-new-tab preserving `p`/`t`, full iframe/listener teardown on close, and a strictly isolated minimal subframe bridge limited to `https://www.bilibili.com/video/*`.
+- Added Settings page productivity upgrades (#239): a "Modified Only" filter toggle with modified count badge (composable with keyword search and keyboard-accessible drawer auto-expansion), per-row "Modified" badge with single-item Reset (clickable even on dependency-disabled child rows), and per-section "Reset Page" action.
+
+### Fixed
+
+- Fixed private message recall and sidebar previews end-to-end (#280): introduced lossless raw-text JSON decoding for 64-bit integer IDs (`msg_key`, `msg_seqno`, `sendMessage` receipts) to prevent `code: 10005`, deduplicated paired `msg_status === 1` and `msg_type === 5` recall records, tolerated bounded client-server clock skew, added hover/focus-within reveal and bubble right-click recall, and ensured recalled messages (including cross-device recalls) immediately display recalled previews without `[Auto-Reply]` prefixes in the sidebar.
+- Resolved repository-wide precision, lifecycle, race, and accessibility bugs: preserved exact raw numeric tokens in `public/cdn.js`, serialized `saveSettings` writes with subfield merging for `filters`/`bg`, fixed Gate/Flux/message/weather/QR-poll listener and timer leaks, added cumulative scroll and `:focus-within` for watch header auto-hide, unified `bwp-video`/HDR recovery, and improved contrast on `#fb7299` pills (`#17181a` text).
+- Completed missing Settings UI sync bindings (`autoplayExt`, `minViews`, `minDuration`, `bg.intensity`), unified `.sd` drawer `aria-expanded`/`inert` state, and fixed `tests/watchlater-surface.mjs` (`.fav-tabs-row` selector) plus `tests/settings-dependencies.mjs` write synchronization.
+
+### Security
+
+- Kept `content.js` top-frame only across all hosts, blocked subframe callers (`frameId > 0`) on privileged background endpoints, validated `postMessage` origin/source/nonce strictly, sanitized image and navigation URLs at use sites, and scoped release workflow credentials strictly to tag-only publishing steps.
+
 ## [v0.7.5](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.5) · 2026-11-29 · Page-top header, inline replies, and portrait player fixes
 
 ### Added

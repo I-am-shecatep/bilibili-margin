@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { messageEmotes, messages, sendImage, sendText, uploadMessageImage, validateMessageImage } from '../../src/content/api/msg';
+import { jumpUrl, messageEmotes, messages, msgText, sendImage, sendText, uploadMessageImage, validateMessageImage } from '../../src/content/api/msg';
 
 let calls: { url: string; init?: RequestInit }[];
 let result: unknown;
@@ -12,6 +12,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('原版私信图片与表情协议', () => {
+  it.each(['https://user:pass@i0.hdslb.com/f.jpg', 'javascript:alert(1)', 'data:text/plain,invalid'])('消息图片和跳转拒绝无效地址 %s', url => {
+    expect(msgText(2, JSON.stringify({ url })).image).toBe('');
+    expect(msgText(7, JSON.stringify({ title: '分享', jump_url: url, cover: url })).card).toMatchObject({ url: '', cover: '' });
+    expect(jumpUrl('reply', { uri: url })).toBe('');
+  });
   it('兼容只有 url 的私信表情及大表情尺寸', async () => {
     result = { code: 0, data: { messages: [{ sender_uid: 2, msg_type: 1, content: JSON.stringify({ content: '[支持]' }), timestamp: 1, msg_key: 'url-only', msg_seqno: 1 }], e_infos: [{ text: '[支持]', url: '//i0.hdslb.com/support.png', size: 2 }] } };
     expect((await messages(2))[0].emotes).toEqual([{ text: '[支持]', url: 'https://i0.hdslb.com/support.png', size: 2 }]);
@@ -33,7 +38,7 @@ describe('原版私信图片与表情协议', () => {
     expect(body.get('file_up')).toBeInstanceOf(File); expect(body.get('biz')).toBe('im'); expect(body.get('csrf')).toBe('csrf');
     expect(image).toEqual({ url: 'https://message.biliimg.com/bfs/im_new/test.png', width: 600, height: 400, size: 12.5, imageType: 'png', original: 1 });
     result = { code: 0 };
-    expect(await sendImage(10, 20, image, 'csrf')).toBe(true);
+    expect(await sendImage(10, 20, image, 'csrf')).toEqual({ ok: true, key: undefined });
     const sent = calls[1].init?.body as URLSearchParams;
     expect(sent.get('msg[msg_type]')).toBe('2'); expect(sent.get('msg[receiver_id]')).toBe('20');
     expect(JSON.parse(sent.get('msg[content]')!)).toEqual(image);
@@ -57,7 +62,7 @@ describe('原版私信图片与表情协议', () => {
     await expect(uploadMessageImage(file, 'csrf')).rejects.toThrow('不完整');
     expect(() => sendImage(1, 2, { url: 'javascript:alert(1)', width: 1, height: 1, original: 1, size: 1, imageType: 'png' }, 'csrf')).toThrow();
     result = { code: -6 };
-    expect(await sendText(1, 2, 'hello', 'csrf')).toBe(false);
+    expect(await sendText(1, 2, 'hello', 'csrf')).toEqual({ ok: false, code: -6, message: undefined });
   });
   it('保留原生面板返回的表情，拒绝无效图片并使用原图', async () => {
     result = { code: 0, data: { packages: [{ id: 1, text: '小电视', emote: [

@@ -3,6 +3,7 @@
  * 各标签页在活跃时发心跳（一段时间区间），这里串行地读-改-写 chrome.storage.local，
  * 多标签页同时打开也不会互相覆盖或重复累计（v0.30 及更早是各页面自己读改写，会丢数据）。
  */
+import { decimalId, positiveId, readJson } from '../shared/json';
 import { APP, FEED_BASE, appSign, toAppItem, type AppAuth, type AppItem, type AppMessage } from '../shared/app-feed';
 import { appAuthState, readAppAuth, rememberAppAuth, revokeAppAuth, saveAppAuth } from './app-auth';
 import type { FpMessage } from '../shared/activity';
@@ -16,6 +17,7 @@ import { claimReminder, initReminder, runCheck, syncSchedule, UPDATE_ALARM } fro
 import { isReleaseUrl } from '../shared/update-reminder';
 import { handleWeatherLocation } from './weather-location';
 import type { WeatherLocationMessage } from '../shared/weather-location';
+import { writeSettings, type SettingsWrite } from '../shared/settings';
 
 let queue: Promise<unknown> = Promise.resolve();
 const serial = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
@@ -54,7 +56,8 @@ async function auth(): Promise<AppAuth | null> {
 async function getJ(url: string): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
+  // App video cards may carry the archive ID only in param.
+  return readJson(r, ['param']);
 }
 
 async function handleApp(m: AppMessage): Promise<unknown> {
@@ -68,26 +71,27 @@ async function handleApp(m: AppMessage): Promise<unknown> {
   }
   if (m.op === 'save') {
     const key = m.key;
-    if (typeof key !== 'string' || !/^[0-9a-zA-Z_-]{16,128}$/.test(key) || !Number.isSafeInteger(m.mid) || m.mid <= 0 || !Number.isFinite(m.expiresIn) || m.expiresIn <= 0 || m.expiresIn > 366 * 86400) return { ok: false, error: '授权数据无效' };
+    if (typeof key !== 'string' || !/^[0-9a-zA-Z_-]{16,128}$/.test(key) || !positiveId(m.mid) || !Number.isFinite(m.expiresIn) || m.expiresIn <= 0 || m.expiresIn > 366 * 86400) return { ok: false, error: '授权数据无效' };
     const a: AppAuth = { key, mid: m.mid, exp: Math.floor(Date.now() / 1000) + Math.floor(m.expiresIn) };
     await saveAppAuth(a);
     return { ok: true };
   }
   if (m.op === 'feed') {
-    if (!Number.isSafeInteger(m.idx) || m.idx < 0) return { ok: false, error: '推荐参数无效' };
+    const idx = decimalId(m.idx);
+    if (idx === undefined) return { ok: false, error: '推荐参数无效' };
     const a = await auth();
-    const q: Record<string, string | number> = { ...FEED_BASE, idx: Math.max(0, Math.floor(Number(m.idx) || 0)), pull: m.idx ? 0 : 1, flush: 0, column: 4, fnval: 272 };
+    const q: Record<string, string | number> = { ...FEED_BASE, idx, pull: idx === '0' ? 1 : 0, flush: 0, column: 4, fnval: 272 };
     if (a) q.access_key = a.key;
     const d = await getJ(`${APP.feed}?${appSign(q)}`);
     if (d.code === -101 || d.code === 62011) { if (a) await revokeAppAuth(a.key); return { ok: false, error: '授权已失效，请在设置里重新扫码', expired: true }; }
     if (d.code !== 0) return { ok: false, error: d.message || `code ${d.code}` };
     const raw = (d.data?.items ?? []) as unknown[];
     const items = raw.map(toAppItem).filter((x): x is AppItem => !!x);
-    const last = raw.length ? Number((raw[raw.length - 1] as { idx?: number }).idx) || 0 : 0;
+    const last = raw.length ? positiveId((raw[raw.length - 1] as { idx?: unknown })?.idx) ?? 0 : 0;
     return { ok: true, items, next: last, personal: !!a };
   }
   if (m.op === 'dislike') {
-    if (!Number.isSafeInteger(m.aid) || m.aid <= 0 || !Number.isSafeInteger(m.mid) || m.mid < 0 || ![1, 4].includes(m.reason) || (m.cancel !== undefined && typeof m.cancel !== 'boolean')) return { ok: false, error: '反馈参数无效' };
+    if (!positiveId(m.aid) || decimalId(m.mid) === undefined || ![1, 4].includes(m.reason) || (m.cancel !== undefined && typeof m.cancel !== 'boolean')) return { ok: false, error: '反馈参数无效' };
     const a = await auth();
     if (!a) return { ok: false, error: '未授权' };
     const d = await getJ(`${m.cancel ? APP.undislike : APP.dislike}?${appSign({ ...FEED_BASE, access_key: a.key, goto: 'av', id: m.aid, mid: m.mid, reason_id: m.reason })}`);
@@ -99,9 +103,13 @@ async function handleApp(m: AppMessage): Promise<unknown> {
 
 type OpenVideoTabMessage = { margin: 'open-video-tab'; bvid: string };
 
-chrome.runtime.onMessage.addListener((m: FpMessage | AppMessage | SponsorMessage | HistoryMessage | WeatherLocationMessage | OpenVideoTabMessage | { margin: 'claim-update-reminder' } | { margin: 'open-release-check' } | { margin: 'open-release-page'; url?: unknown }, sender, reply) => {
-  if (!m || !['app', 'fp', 'sponsor', 'privacy', 'weather-location', 'claim-update-reminder', 'open-video-tab', 'open-release-check', 'open-release-page'].includes(m.margin)) return;
+chrome.runtime.onMessage.addListener((m: FpMessage | AppMessage | SponsorMessage | HistoryMessage | WeatherLocationMessage | OpenVideoTabMessage | SettingsWrite | { margin: 'claim-update-reminder' } | { margin: 'open-release-check' } | { margin: 'open-release-page'; url?: unknown }, sender, reply) => {
+  if (!m || !['app', 'fp', 'sponsor', 'privacy', 'weather-location', 'settings', 'claim-update-reminder', 'open-video-tab', 'open-release-check', 'open-release-page'].includes(m.margin)) return;
   if (!trustedSender(sender, chrome.runtime.id)) { reply({ ok: false, error: '消息来源无效' }); return; }
+  if (m.margin === 'settings') {
+    writeSettings(m).then(settings => reply({ settings }), () => reply({ ok: false }));
+    return true;
+  }
   if (m.margin === 'claim-update-reminder') { serial(claimReminder).then(reply, () => reply(null)); return true; }
   if (m.margin === 'open-release-page') {
     // 只放行官方仓库的发布页

@@ -75,6 +75,12 @@ describe('最近搜索最小化', () => {
 });
 
 describe('消息来源与授权隔离', () => {
+  it('拒绝来自指定站点子框架的后台请求', () => {
+    const sender = { id: 'fixture', url: 'https://www.bilibili.com/video/BV1abc123456/?margin_modal=1' };
+    expect(trustedSender({ ...sender, frameId: 1 }, 'fixture')).toBe(false);
+    expect(trustedSender({ ...sender, frameId: 0 }, 'fixture')).toBe(true);
+    expect(trustedSender(sender, 'fixture')).toBe(true);
+  });
   it('仅接受本扩展的指定页面或内容脚本', () => {
     expect(trustedSender({ id: 'fixture', url: 'https://www.bilibili.com/video/BV1abc123456' }, 'fixture')).toBe(true);
     expect(trustedSender({ id: 'fixture', url: 'chrome-extension://fixture/popup.html' }, 'fixture')).toBe(true);

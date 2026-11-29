@@ -1,3 +1,4 @@
+import { type BiliId } from '../../shared/json';
 import { loadSettings, onSettingsChange, type Settings } from '../../shared/settings';
 import { account, accountStat, dynamicUpdates, logout, resetDynamicBaseline, unreadTotal, type Account } from '../api/account';
 import { fmtCount, h, icon, ICONS, setMarkup } from './dom';
@@ -44,7 +45,7 @@ function qr(text: string, small = false): HTMLElement {
   return el;
 }
 
-function barcode(mid: number): HTMLElement {
+function barcode(mid: BiliId): HTMLElement {
   const el = h('div', { class: 'idcl-barcode', 'aria-hidden': 'true' });
   const s = String(mid).padStart(10, '0');
   for (let i = 0; i < 30; i++) {

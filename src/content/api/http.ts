@@ -1,3 +1,4 @@
+import { readJson, type BiliId } from '../../shared/json';
 import { md5 } from './md5';
 import { setGuard } from '../native-guard';
 
@@ -5,11 +6,11 @@ const API = 'https://api.bilibili.com';
 
 interface Resp<T> { code: number; message?: string; data: T }
 
-async function readResponse<T>(response: Response): Promise<Resp<T>> {
+async function readResponse<T>(response: Response, extraIdKeys?: readonly string[]): Promise<Resp<T>> {
   if (response.status === 412) setGuard(false);
   if (!response.ok) throw new Error(`B 站接口请求失败（HTTP ${response.status}），请稍后重试`);
   let body: Resp<T>;
-  try { body = await response.json(); }
+  try { body = await readJson(response, extraIdKeys); }
   catch (error) {
     if (error instanceof SyntaxError) throw new Error('B 站接口返回了非 JSON 页面，请稍后重试');
     throw error;
@@ -19,11 +20,11 @@ async function readResponse<T>(response: Response): Promise<Resp<T>> {
   return body;
 }
 
-export async function getJSON<T>(path: string, params: Record<string, string | number> = {}, signal?: AbortSignal): Promise<T> {
+export async function getJSON<T>(path: string, params: Record<string, string | number> = {}, signal?: AbortSignal, extraIdKeys?: readonly string[]): Promise<T> {
   const q = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
   const url = `${API}${path}${q.size ? `?${q}` : ''}`;
   const res = await fetch(url, { credentials: 'include', signal });
-  const body = await readResponse<T>(res);
+  const body = await readResponse<T>(res, extraIdKeys);
   if (body.code !== 0) throw new Error(body.message || `code ${body.code}`);
   return body.data;
 }
@@ -36,7 +37,7 @@ export interface NavInfo {
   isLogin: boolean;
   uname?: string;
   face?: string;
-  mid?: number;
+  mid?: BiliId;
   wbi_img: { img_url: string; sub_url: string };
 }
 
@@ -82,7 +83,7 @@ const csrfToken = () => document.cookie.match(/(?:^|;\s*)bili_jct=([^;]+)/)?.[1]
 export async function postForm<T>(path: string, form: Record<string, string | number>): Promise<T> {
   const body = new URLSearchParams(Object.entries({ ...form, csrf: csrfToken() }).map(([k, v]) => [k, String(v)]));
   const r = await fetch(`${API}${path}`, { method: 'POST', credentials: 'include', body });
-  const j = await r.json();
+  const j = await readJson(r);
   if (j.code !== 0) throw new Error(j.message || `code ${j.code}`);
   return j.data as T;
 }
@@ -91,7 +92,7 @@ export async function postForm<T>(path: string, form: Record<string, string | nu
 export async function postJSON<T>(path: string, body: unknown, query: Record<string, string> = {}): Promise<T> {
   const q = new URLSearchParams({ ...query, csrf: csrfToken() });
   const r = await fetch(`${API}${path}?${q}`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const j = await r.json();
+  const j = await readJson(r);
   if (j.code !== 0) throw new Error(j.message || `code ${j.code}`);
   return j.data as T;
 }

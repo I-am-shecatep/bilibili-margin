@@ -73,8 +73,16 @@ try {
   await tab('内容过滤').click(); await live(sponsor, 'sponsor skip'); assert.equal(await sponsor.getAttribute('aria-checked'), 'false');
   results.push('enabling external services re-enables sponsor skip and update reminders and preserves the weather setting');
 
-  // 关掉后再次变灰；从 storage 侧改回（弹窗开关、导入备份的路径）也要同步
+  // 关掉后再次变灰；等待设置写入落盘，再从 storage 侧模拟外部修改（弹窗开关、导入备份）以免测试与异步写竞态
   await tab('隐私与数据').click(); await external.click(); await off(interval, 'update reminder');
+  await worker.evaluate(async () => {
+    for (let i = 0; i < 40; i++) {
+      const s = (await chrome.storage.local.get('margin:settings'))['margin:settings'];
+      if (s && s.privacyExternal === false) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error('privacyExternal=false did not flush to storage');
+  });
   await worker.evaluate(() => chrome.storage.local.get('margin:settings').then((s) => chrome.storage.local.set({ 'margin:settings': { ...s['margin:settings'], privacyExternal: true } })));
   await page.waitForFunction(() => {
     const el = document.querySelector('#margin-root')?.shadowRoot?.querySelector('[aria-label="允许外部辅助服务"]');

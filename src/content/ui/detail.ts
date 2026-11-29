@@ -9,6 +9,7 @@
  *  2) 在右边挂一个 Shadow DOM 侧栏：作者卡（关注）、目录 + 阅读进度、UP 主最近投稿、点赞 / 投币 / 收藏 / 转发 / 评论。
  *     操作按钮转发点击给被藏起来的原生侧边工具条，计数和点亮状态从它那儿同步，行为和原版完全一致。
  */
+import { positiveId, type BiliId } from '../../shared/json';
 import { h, icon, ICONS, fmtCount, guardTyping } from './dom';
 import { getJSON } from '../api/http';
 import { spaceVideos, follow } from '../api/space';
@@ -33,7 +34,7 @@ export function detailKind(loc: Location = location): DetailKind | null {
   return null;
 }
 
-interface Author { mid: number; name: string; face: string; sign: string; fans: number; following: boolean; official: string }
+interface Author { mid: BiliId; name: string; face: string; sign: string; fans: number; following: boolean; official: string }
 
 const ACTIONS = [
   { key: 'like', label: '点赞', path: ICONS.like },
@@ -137,24 +138,24 @@ const BODY: Record<Exclude<DetailKind, 'bangumi'>, string> = {
 };
 
 /** 动态 / 图文 id → 作者 mid：先读页面里 SSR 的 __INITIAL_STATE__，没有再问动态详情接口 */
-async function authorMid(kind: DetailKind): Promise<number> {
+async function authorMid(kind: DetailKind): Promise<BiliId> {
   for (const s of document.scripts) {
     const t = s.textContent ?? '';
     if (!t.includes('__INITIAL_STATE__')) continue;
     const m = t.match(/"module_author":\{[^]*?"mid":(\d+)/) ?? t.match(/"author":\{[^}]*?"mid":(\d+)/);
-    if (m) return Number(m[1]);
+    if (m) return m[1];
   }
   const id = location.pathname.match(/(\d{6,})/)?.[1];
   if (id && kind !== 'read') {
     const d = await getJSON<any>('/x/polymer/web-dynamic/v1/detail', { id, features: 'itemOpusStyle' }).catch(() => null);
     const mid = d?.item?.modules?.module_author?.mid;
-    if (mid) return Number(mid);
+    if (positiveId(mid)) return mid;
   }
   const a = document.querySelector<HTMLAnchorElement>('.bili-dyn-item__avatar a[href*="space.bilibili.com"], .up-name[href*="space.bilibili.com"], a.up-face[href*="space.bilibili.com"]');
-  return Number(a?.href.match(/space\.bilibili\.com\/(?:[a-z-]+\/)?(\d+)/i)?.[1] ?? 0);
+  return a?.href.match(/space\.bilibili\.com\/(?:[a-z-]+\/)?(\d+)/i)?.[1] ?? 0;
 }
 
-async function authorCard(mid: number): Promise<Author | null> {
+async function authorCard(mid: BiliId): Promise<Author | null> {
   const d = await getJSON<any>('/x/web-interface/card', { mid, photo: 'false' }).catch(() => null);
   if (!d?.card) return null;
   const c = d.card;
@@ -297,7 +298,7 @@ export class DetailAside {
   private relEl = h('div', { class: 'sec' });
   private relVideos: Video[] = [];
   private relatedSection(): HTMLElement { this.relEl.hidden = true; return this.relEl; }
-  private async loadRelated(mid: number): Promise<void> {
+  private async loadRelated(mid: BiliId): Promise<void> {
     const r = await spaceVideos(mid, 1, 'pubdate').catch(() => null);
     this.relVideos = r?.list.slice(0, 3) ?? [];
     if (!this.relVideos.length) { this.relEl.remove(); return; }

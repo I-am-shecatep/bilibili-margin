@@ -1,6 +1,7 @@
 import { dislike, popular, RecommendationFeed, type RecommendScene, type Video } from '../api/feed';
 import { openBili } from '../navigation';
 import { appDislike, appRecommended } from '../api/appfeed';
+import type { BiliId } from '../../shared/json';
 import { noteNegative, rerank, resetRank } from '../rank';
 import { followClassics, resetClassics } from '../api/space';
 import { followedVideos } from '../api/dyn';
@@ -27,6 +28,7 @@ import { attachGlass, filtersIn } from './liquid-glass';
 import { createCommandPalette } from './command-palette';
 import { createContextMenu } from './context-menu';
 import { bindCardMenu } from './card-menu';
+import { mountCardPlayback } from './card-play';
 import { createLaterDrawer } from './drawer';
 import { uiReducedMotion as reducedMotion } from '../motion';
 import { ThemeWriter } from './theme-writer';
@@ -36,7 +38,7 @@ import { mountUpdateReminder } from './update-reminder';
 import { attachNavigationGlass } from './navigation-glass';
 
 type Tab = Settings['homeDefaultTab'];
-type Snap = { tab: Tab; items: Video[]; page: number; appIdx: number; followOffset: string; done: boolean; batchStart: number };
+type Snap = { tab: Tab; items: Video[]; page: number; appIdx: BiliId; followOffset: string; done: boolean; batchStart: number };
 
 export class MarginApp {
   readonly host: HTMLElement;
@@ -55,14 +57,14 @@ export class MarginApp {
   private cardCache = new Map<Video, HTMLElement>();
   private stopPreview: () => void = () => {};
   private dash!: HTMLElement;
-  private wx: HTMLElement | null = null;
+  private wx: ReturnType<typeof createWeather> | null = null;
   private tab: Tab;
   private classicSources!: HTMLElement;
   private recommendations = new RecommendationFeed();
   private recommendationRequest = new AbortController();
   private recommendationScene: RecommendScene = 'scroll';
   /** App 推荐流的翻页游标（上一批最后一张卡的 idx） */
-  private appIdx = 0;
+  private appIdx: BiliId = 0;
   private followOffset = '';
   private appHinted = false;
   private page = 1;
@@ -156,7 +158,9 @@ export class MarginApp {
     this.app.classList.toggle('margin-ui-still', !this.settings.uiEffects);
     this.app.classList.toggle('header-static', this.settings.headerStatic);
     this.sunMoon.set(t, !reducedMotion());
-    this.bg.apply(this.settings.bg, t, this.settings.palette).then(() => this.panel?.sync(this.settings));
+    this.bg.apply(this.settings.bg, t, this.settings.palette)
+      .catch(() => console.warn('[MARGIN] 背景暂时不可用'))
+      .then(() => this.panel?.sync(this.settings));
   }
 
   /** 首页顶部的足迹 / 天气：按设置显示；天气卡第一次打开时才创建（关着就不请求天气） */
@@ -176,8 +180,11 @@ export class MarginApp {
           control?.scrollIntoView({ block: 'center' }); control?.focus({ preventScroll: true });
         });
       });
-      if (!this.wx.isConnected) this.dash.append(this.wx);
-    } else this.wx?.remove();
+      if (!this.wx.el.isConnected) this.dash.append(this.wx.el);
+    } else {
+      this.wx?.dispose();
+      this.wx = null;
+    }
     this.dash.hidden = !s.footprint && !s.weather;
   }
 
@@ -383,11 +390,7 @@ export class MarginApp {
         else this.maybePreload();
       } else this.fillIfShort();
     };
-    this.app.addEventListener('margin:sheet', () => {
-      const on = !!this.app.querySelector('.sheet-layer[data-open="true"]');
-      this.app.classList.toggle('sheeted', on);
-      if (!on) resumeFeed();
-    });
+    mountCardPlayback(this.root, this.app, this.bg, resumeFeed);
     document.addEventListener('visibilitychange', resumeFeed);
     this.root.append(this.app);
     this.applyOrder(this.settings.homeOrder);
@@ -580,7 +583,7 @@ export class MarginApp {
   }
 
   /** 换一批：旧列表撑到新一批就绪，整块替换后回到视频区顶部；本来就在页面顶部时原地刷新，不往下跳 */
-  private async swapFeed(gen: number, prev: { snap: Snap | null; page: number; appIdx: number; followOffset: string; done: boolean }): Promise<void> {
+  private async swapFeed(gen: number, prev: { snap: Snap | null; page: number; appIdx: BiliId; followOffset: string; done: boolean }): Promise<void> {
     const fresh = { items: [] as Video[], seen: new Set<string>() };
     const frag = document.createDocumentFragment();
     const previousVideos = this.tab === 'rcmd' || this.tab === 'popular' ? this.seen : null;
@@ -698,12 +701,12 @@ export class MarginApp {
   private async blockUp(v: Video): Promise<void> {
     const before = this.settings.filters.ups;
     if (before.includes(v.author) || before.includes(String(v.mid))) return;
-    await saveSettings({ filters: { ...this.settings.filters, ups: [...before, v.author] } });
+    await saveSettings({ filters: { ups: [...before, v.author] } });
     // 顺便告诉 B 站推荐「不想看此 UP 主」（失败不影响本地屏蔽）
     noteNegative(v.mid, 2);
     if (v.goto === 'app') appDislike(v, 4).catch(() => {});
     else if (v.trackId) dislike(v, 4).catch(() => {});
-    toast(this.app, `已屏蔽「${v.author}」`, { label: '撤销', run: () => saveSettings({ filters: { ...this.settings.filters, ups: this.settings.filters.ups.filter((u) => u !== v.author) } }) });
+    toast(this.app, `已屏蔽「${v.author}」`, { label: '撤销', run: () => saveSettings({ filters: { ups: this.settings.filters.ups.filter((u) => u !== v.author) } }) });
   }
 
   private feedActive(): boolean { return !document.hidden && !this.app.classList.contains('sheeted'); }

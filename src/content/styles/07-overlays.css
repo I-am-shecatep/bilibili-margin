@@ -261,3 +261,44 @@
 .sr:hover .sr-pct { opacity: 1; }
 .sr:not([data-on="true"]) .sr-track i { transition-delay: 0s; }
 
+.vm-layer { position: fixed; inset: 0; z-index: 85; pointer-events: none; }
+.vm-layer[hidden], .vm-layer [hidden] { display: none; }
+.vm-layer[data-state="open"] { pointer-events: auto; }
+.app:not(.wt):has(> .vm-layer[data-state="open"]) { overflow: hidden; }
+.vm-scrim { position: absolute; inset: 0; background: rgb(13 14 16 / .52); backdrop-filter: blur(10px); }
+.vm-panel {
+  position: absolute; inset: 0; margin: auto; width: min(1320px, calc(100% - 32px)); height: min(860px, calc(100% - 32px));
+  display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
+  border-radius: 22px; background: var(--canvas); color: var(--ink); box-shadow: var(--lg-rim), var(--sh-lg);
+  outline: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); outline-offset: -1px;
+}
+.vm-top { position: absolute; top: 10px; right: 12px; left: 16px; z-index: 2; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+.vm-title-text {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 13px/1.4 var(--sans);
+  padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--ink);
+}
+.vm-layer[data-state="open"] .vm-title-text { display: none; }
+.vm-controls {
+  flex: none; display: inline-flex; gap: 3px; padding: 4px; margin-left: auto; border-radius: 999px; pointer-events: auto;
+  background: color-mix(in srgb, var(--surface) 78%, transparent); box-shadow: var(--lg-rim), var(--sh-sm);
+}
+.vm-ctrl { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.vm-ctrl:hover, .vm-ctrl:focus-visible { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.vm-ctrl-close:hover { background: color-mix(in srgb, #e5484d 18%, transparent); }
+.vm-ctrl svg { width: 16px; height: 16px; }
+.vm-frame-wrap { position: relative; flex: 1; min-height: 0; }
+.vm-frame { display: block; border: 0; width: 100%; height: 100%; }
+.vm-loading { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; background: var(--canvas); color: var(--ink); }
+.vm-layer[data-state="minimized"] .vm-scrim, .vm-layer[data-state="minimized"] .vm-frame-wrap { visibility: hidden; pointer-events: none; }
+.vm-layer[data-state="minimized"] .vm-panel {
+  inset: auto 16px 16px auto; width: min(344px, calc(100% - 32px)); height: 52px; border-radius: 26px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(16px) saturate(140%);
+}
+.vm-layer[data-state="minimized"] .vm-top { inset: 6px; }
+.vm-layer[data-state="minimized"] .vm-title-text { background: transparent; }
+.app[data-glass="flat"] :is(.vm-controls, .vm-panel) { background: var(--surface); backdrop-filter: none; }
+.app[data-glass="flat"] .vm-scrim { backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) {
+  .vm-controls, .vm-layer[data-state="minimized"] .vm-panel { background: var(--surface); backdrop-filter: none; }
+  .vm-scrim { backdrop-filter: none; }
+}

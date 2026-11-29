@@ -34,7 +34,7 @@ beforeEach(async () => {
   vi.resetModules(); vi.clearAllMocks(); enabled = true; optIn = true;
   vi.stubGlobal('chrome', { storage: { local: { get: async () => ({ 'margin:settings': { enabled, sponsorSkip: optIn, privacyExternal: true } }) }, onChanged: { addListener: vi.fn() } }, runtime: { getManifest: () => ({ version: '0.52.0' }) } });
   vi.stubGlobal('fetch', fetchMock);
-  fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => payload([segment()]) });
+  fetchMock.mockImplementation(async () => new Response(JSON.stringify(payload([segment()]))));
   ({ getSponsorSegments } = await import('../../src/background/sponsor'));
 });
 afterEach(() => vi.unstubAllGlobals());

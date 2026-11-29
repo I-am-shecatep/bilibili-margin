@@ -1,13 +1,14 @@
+import { positiveId, type BiliId } from '../../shared/json';
 import { getJSON, getWbi, postForm } from './http';
 
 export interface Video {
   bvid: string;
-  cid: number;
+  cid: BiliId;
   title: string;
   cover: string;
   duration: number;
   author: string;
-  mid: number;
+  mid: BiliId;
   face: string;
   views: number;
   danmaku: number;
@@ -16,7 +17,7 @@ export interface Video {
   publishText?: string;
   reason?: string;
   /** 推荐接口才有（v0.46「不感兴趣」用） */
-  aid?: number;
+  aid?: BiliId;
   trackId?: string;
   goto?: string;
   /** 接口明确标记的广告/推广（v0.47），不靠标题猜测 */
@@ -33,18 +34,18 @@ const isAd = (v: any): boolean =>
 
 const toVideo = (v: any): Video => ({
   bvid: v.bvid,
-  cid: Number(v.cid) || 0,
+  cid: positiveId(v.cid) ?? 0,
   title: v.title,
   cover: String(v.pic || '').replace(/^http:/, 'https:'),
   duration: Number(v.duration) || 0,
   author: v.owner?.name ?? '',
-  mid: v.owner?.mid ?? 0,
+  mid: positiveId(v.owner?.mid) ?? 0,
   face: v.owner?.face ?? '',
   views: v.stat?.view ?? 0,
   danmaku: v.stat?.danmaku ?? 0,
   pubdate: v.pubdate ?? 0,
   reason: v.rcmd_reason?.content || undefined,
-  aid: Number(v.id ?? v.aid) || undefined,
+  aid: positiveId(v.id ?? v.aid),
   trackId: v.track_id || undefined,
   goto: v.goto || undefined,
   ad: isAd(v) || undefined,
@@ -56,7 +57,7 @@ const toVideo = (v: any): Video => ({
  * 与 B 站首页自己的按钮用同一个接口和参数：reason 1 = 内容不感兴趣，4 = 不想看此 UP 主。
  */
 export async function dislike(v: Video, reason: 1 | 4, cancel = false): Promise<void> {
-  if (!v.aid) throw new Error('这条视频不支持');
+  if (!v.aid || !positiveId(v.aid)) throw new Error('这条视频不支持');
   await postForm(cancel ? '/x/web-interface/feedback/dislike/cancel' : '/x/web-interface/feedback/dislike', {
     app_id: 100, platform: 5, from_spmid: '', spmid: '333.1007.0.0',
     goto: v.goto || 'av', id: v.aid, mid: v.mid, track_id: v.trackId || '', feedback_page: 1, reason_id: reason,

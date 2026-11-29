@@ -15,7 +15,8 @@ const realDate = Date;
 const plain = x => JSON.parse(JSON.stringify(x));
 const epoch = s => +new Date(`${s}T12:00:00Z`) / 1000;
 const item = (date, progress = 180, id = date) => ({ view_at: epoch(date), duration: 600, progress, history: { business: 'archive', bvid: id } });
-const response = (list, cursor = { max: 0, view_at: 0, business: '' }) => ({ ok: true, json: async () => ({ code: 0, data: { list, cursor } }) });
+const jsonResponse = (value, ok = true) => ({ ok, text: async () => JSON.stringify(value) });
+const response = (list, cursor = { max: 0, view_at: 0, business: '' }) => jsonResponse({ code: 0, data: { list, cursor } });
 const since = () => new Date('2025-11-01T00:00:00Z');
 
 function harness(options = {}) {
@@ -155,33 +156,41 @@ test('max=0 with a nonzero view_at cursor continues pagination', async () => {
   const h = harness({ responses: [response([item('2026-11-08')], { max: 0, view_at: epoch('2026-11-08') }), response([item('2026-11-07')])] });
   const r = await h.store.backfill(since()); assert.equal(r.status, 'ok'); assert.equal(r.days, 2); assert.equal(h.calls.fetch.length, 2);
 });
+test('history backfill submits the exact bare 64-bit cursor from the previous response', async () => {
+  const body = JSON.stringify({ code: 0, data: { list: [item('2026-11-08')], cursor: { max: 1 } } })
+    .replace('"max":1', '"max":9223372036854775807');
+  const h = harness({ responses: [{ ok: true, text: async () => body }, response([])] });
+  const result = await h.store.backfill(since());
+  assert.equal(result.status, 'ok');
+  assert.equal(new URL(h.calls.fetch[1].url).searchParams.get('max'), '9223372036854775807');
+});
 test('a second-page network error yields partial and does not write the incomplete oldest day', async () => {
   const h = harness({ responses: [response([item('2026-11-08'), item('2026-11-07')], { max: 1, view_at: epoch('2026-11-07') }), new Error('offline')] });
   const r = await h.store.backfill(since()); assert.equal(r.status, 'partial'); assert.equal(r.reason, 'network'); assert.equal(r.days, 1);
   assert.ok(h.state[KEY]['2026-11-08']); assert.equal(h.state[KEY]['2026-11-07'], undefined);
 });
 test('first-page login failure is distinguished from a network failure', async () => {
-  const h = harness({ responses: [{ ok: true, json: async () => ({ code: -101 }) }] });
+  const h = harness({ responses: [jsonResponse({ code: -101 })] });
   assert.equal((await h.store.backfill(since())).status, 'nologin');
 });
 test('mid-pagination login expiry is partial, not complete', async () => {
-  const h = harness({ responses: [response([item('2026-11-08'), item('2026-11-07')], { max: 1 }), { ok: true, json: async () => ({ code: -101 }) }] });
+  const h = harness({ responses: [response([item('2026-11-08'), item('2026-11-07')], { max: 1 }), jsonResponse({ code: -101 })] });
   const r = await h.store.backfill(since()); assert.equal(r.status, 'partial'); assert.equal(r.reason, 'nologin');
 });
 test('HTTP errors are not treated as JSON success', async () => {
-  const h = harness({ responses: [{ ok: false, json: async () => ({ code: 0, data: { list: [] } }) }] });
+  const h = harness({ responses: [jsonResponse({ code: 0, data: { list: [] } }, false)] });
   assert.equal((await h.store.backfill(since())).reason, 'http');
 });
 test('missing list, invalid code and non-JSON responses are explicit errors', async () => {
   const bad = [{ code: 0 }, { code: 0, data: { list: {} } }, {}, null];
   for (const value of bad) {
-    const r = await harness({ responses: [{ ok: true, json: async () => value }] }).store.backfill(since());
+    const r = await harness({ responses: [jsonResponse(value)] }).store.backfill(since());
     assert.equal(r.status, 'fail'); assert.equal(r.reason, 'malformed');
   }
-  assert.equal((await harness({ responses: [{ ok: true, json: async () => { throw new Error('bad JSON'); } }] }).store.backfill(since())).reason, 'malformed');
+  assert.equal((await harness({ responses: [{ ok: true, text: async () => '{bad JSON' }] }).store.backfill(since())).reason, 'malformed');
 });
 test('non-login API errors remain failures', async () => {
-  assert.equal((await harness({ responses: [{ ok: true, json: async () => ({ code: -412 }) }] }).store.backfill(since())).reason, 'api');
+  assert.equal((await harness({ responses: [jsonResponse({ code: -412 })] }).store.backfill(since())).reason, 'api');
 });
 test('repeated cursor stops and duplicate identified entries are not counted twice', async () => {
   const page = response([item('2026-11-08'), item('2026-11-07')], { max: 1, view_at: 1 });
@@ -190,7 +199,7 @@ test('repeated cursor stops and duplicate identified entries are not counted twi
   assert.equal(h.state[KEY]['2026-11-08'].h, 180); assert.equal(h.calls.fetch.length, 2);
 });
 test('missing cursor on a nonempty page is partial instead of a false terminal success', async () => {
-  const h = harness({ responses: [{ ok: true, json: async () => ({ code: 0, data: { list: [item('2026-11-08')] } }) }] });
+  const h = harness({ responses: [jsonResponse({ code: 0, data: { list: [item('2026-11-08')] } })] });
   assert.equal((await h.store.backfill(since())).reason, 'cursor');
 });
 test('the 60-page limit is reported as partial; not a six-hour success', async () => {

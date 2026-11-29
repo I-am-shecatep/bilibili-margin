@@ -18,8 +18,8 @@ export type ShaderId = 'aurora' | 'silk' | 'mesh' | 'grain' | 'ice' | 'veil' | '
 export type BgMode = 'random' | 'fixed' | 'image' | 'off';
 
 /** 首页可以隐藏的部件（v0.43）：首页顶部的搜索框、日期栏、换一批按钮，以及卡片上的各项信息 */
-export type HomeBit = 'search' | 'date' | 'refresh' | 'author' | 'views' | 'danmaku' | 'ago' | 'dur' | 'reason';
-export const HOME_BITS: HomeBit[] = ['search', 'date', 'refresh', 'author', 'views', 'danmaku', 'ago', 'dur', 'reason'];
+export type HomeBit = 'search' | 'date' | 'refresh' | 'author' | 'views' | 'danmaku' | 'ago' | 'dur' | 'reason' | 'modalPlay';
+export const HOME_BITS: HomeBit[] = ['search', 'date', 'refresh', 'author', 'views', 'danmaku', 'ago', 'dur', 'reason', 'modalPlay'];
 
 /** 首页可排序的板块（v0.47）：搜索区、足迹+天气、分类栏、视频流、页脚 */
 export type HomeSection = 'hero' | 'dash' | 'toolbar' | 'feed' | 'footer';
@@ -300,8 +300,8 @@ function strList(v: unknown): string[] {
 const KEY = 'margin:settings';
 export const BG_IMAGE_KEY = 'margin:bg-image';
 
-function merge(raw: Partial<Settings> | undefined): Settings {
-  const r = raw ?? {};
+function merge(raw: (Partial<Settings> & { autoUpdate?: unknown }) | undefined): Settings {
+  const { autoUpdate: _legacy, ...r } = raw ?? {};
   return {
     ...DEFAULTS,
     ...r,
@@ -377,17 +377,39 @@ export function redesignEnabled(s: Settings, page?: RedesignPage): boolean {
   return s.enabled && (page === 'home' || s.watch) && (!page || !s.pageOff.includes(page));
 }
 
-export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
-  const next = merge({ ...(await loadSettings()), ...patch });
-  await chrome.storage.local.set({ [KEY]: next });
-  return next;
+type SettingsPatch = Omit<Partial<Settings>, 'filters' | 'bg'> & { filters?: Partial<Filters>; bg?: Partial<Background> };
+export type SettingsWrite = { margin: 'settings'; patch: SettingsPatch; replace?: boolean };
+
+let writes: Promise<void> = Promise.resolve();
+export function writeSettings({ patch, replace }: SettingsWrite): Promise<Settings> {
+  const write = writes.then(async () => {
+    const current = replace ? DEFAULTS : await loadSettings();
+    const next = merge({ ...current, ...patch, filters: { ...current.filters, ...patch.filters }, bg: { ...current.bg, ...patch.bg } });
+    await chrome.storage.local.set({ [KEY]: next });
+    return next;
+  });
+  writes = write.then(() => {}, () => {});
+  return write;
 }
 
-export function onSettingsChange(cb: (s: Settings, prev: Settings) => void): void {
-  chrome.storage.onChanged.addListener((changes, area) => {
+async function submitSettings(message: SettingsWrite): Promise<Settings> {
+  // All live tabs and the popup share the worker's FIFO. Storage-only callers share the local FIFO.
+  if (!chrome.runtime?.sendMessage) return writeSettings(message);
+  const reply = await chrome.runtime.sendMessage(message);
+  if (!reply?.settings) throw new Error('设置保存失败');
+  return reply.settings;
+}
+export function saveSettings(patch: SettingsPatch): Promise<Settings> {
+  return submitSettings({ margin: 'settings', patch });
+}
+
+export function onSettingsChange(cb: (s: Settings, prev: Settings) => void): () => void {
+  const listener: Parameters<typeof chrome.storage.onChanged.addListener>[0] = (changes, area) => {
     if (area !== 'local' || !changes[KEY]) return;
     cb(merge(changes[KEY].newValue as Partial<Settings>), merge(changes[KEY].oldValue as Partial<Settings>));
-  });
+  };
+  chrome.storage.onChanged.addListener(listener);
+  return () => chrome.storage.onChanged.removeListener(listener);
 }
 
 /**
@@ -468,5 +490,5 @@ export function sanitizeSettings(raw: unknown): Settings | null {
 
 /** 整份替换设置（导入用） */
 export async function replaceSettings(next: Settings): Promise<void> {
-  await chrome.storage.local.set({ [KEY]: merge(next) });
+  await submitSettings({ margin: 'settings', patch: next, replace: true });
 }

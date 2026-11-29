@@ -79,7 +79,9 @@ try {
     assert(!await page.getByRole('button', { name: '撤回消息', exact: true }).isDisabled());
   });
   await check('151 successful recall preserves raw long key and replaces message only after success', async () => {
-    recallFail = false; await page.getByRole('button', { name: '撤回消息', exact: true }).click(); await page.getByText('你撤回了一条消息', { exact: true }).waitFor();
+    recallFail = false; await page.getByRole('button', { name: '撤回消息', exact: true }).click();
+    await page.locator('.wh-log').getByText('你撤回了一条消息', { exact: true }).waitFor();
+    await page.locator('.wh-s[data-talker="2"] .wh-sl').filter({ hasText: /^你撤回了一条消息$/ }).waitFor();
     assert.equal(recalls.at(-1)['msg[msg_type]'], '5'); assert.equal(recalls.at(-1)['msg[content]'], key);
     assert.equal(await page.getByText('刚发送的消息', { exact: true }).count(), 0);
     assert(await page.getByText('对方消息', { exact: true }).isVisible());

@@ -32,6 +32,17 @@ export class BackgroundLayer {
 
   constructor() {
     this.el.append(this.canvas, this.img, h('div', { class: 'bg-scrim' }));
+    this.canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault();
+      this.disposeShader();
+      this.gl = this.lens = null;
+      if (this.cfg?.mode === 'fixed' || this.cfg?.mode === 'random') this.el.dataset.mode = 'off';
+    });
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      if (this.cfg?.mode === 'fixed' || this.cfg?.mode === 'random') {
+        void this.apply(this.cfg, this.theme, this.palette).catch(() => console.warn('[MARGIN] 背景暂时不可用'));
+      }
+    });
     // #31：设置没变时 chrome.storage.onChanged 不会触发，换图后得靠这个事件立刻重读到新图
     addEventListener('margin:bg-image', () => this.reloadImage());
     chrome.storage.onChanged.addListener((changes, area) => {
@@ -46,6 +57,7 @@ export class BackgroundLayer {
       if (this.lensEl) this.redraw();
     });
     document.addEventListener('visibilitychange', () => (document.hidden ? this.stop() : this.loop()));
+    addEventListener('pagehide', (event) => { if (!event.persisted) this.disposeShader(); });
     new ResizeObserver(([e]) => { this.size = { w: e.contentRect.width, h: e.contentRect.height }; this.resize(); }).observe(this.el);
     onMotionChange(() => {
       this.stop();
@@ -68,8 +80,17 @@ export class BackgroundLayer {
     return this.kFrom + (this.kTo - this.kFrom) * e;
   }
 
-  async apply(cfg: Background, theme: 'light' | 'dark', palette: Palette = 'classic'): Promise<void> {
+  apply(cfg: Background, theme: 'light' | 'dark', palette: Palette = 'classic'): Promise<void> {
     const imageRead = ++this.imageRead;
+    return this.applyConfig(cfg, theme, palette, imageRead).catch(error => {
+      if (imageRead !== this.imageRead) return;
+      this.disposeShader();
+      this.el.dataset.mode = 'off';
+      throw error;
+    });
+  }
+
+  private async applyConfig(cfg: Background, theme: 'light' | 'dark', palette: Palette, imageRead: number): Promise<void> {
     this.palette = palette;
     const first = !this.cfg;
     const prevMode = this.cfg?.mode;
@@ -80,9 +101,9 @@ export class BackgroundLayer {
     this.theme = theme;
     this.el.dataset.mode = cfg.mode;
     this.el.style.setProperty('--bg-o', String(cfg.intensity));
-    if (cfg.mode === 'off') { this.stop(); this.syncLens(); return; }
-    if (cfg.mode === 'image') {
-      this.stop(); this.syncLens();
+    if (cfg.mode === 'off' || cfg.mode === 'image') {
+      this.disposeShader();
+      if (cfg.mode === 'off') return;
       const r = await chrome.storage.local.get(BG_IMAGE_KEY);
       if (imageRead !== this.imageRead || this.cfg.mode !== 'image') return;
       const url = r[BG_IMAGE_KEY] as string | undefined;
@@ -117,7 +138,7 @@ export class BackgroundLayer {
       const url = r[BG_IMAGE_KEY] as string | undefined;
       this.img.style.backgroundImage = url ? `url(${JSON.stringify(url)})` : '';
       this.el.dataset.mode = url ? 'image' : 'off';
-    });
+    }).catch(() => { if (imageRead === this.imageRead) this.el.dataset.mode = 'off'; });
   }
 
   /** 让某个元素成为「液态玻璃」：背景着色器在它的位置做透镜折射（bubbbly GitHub Glass Card 的做法） */
@@ -148,12 +169,12 @@ export class BackgroundLayer {
       if (!this.gl) { this.el.dataset.mode = 'off'; return; }
       setupQuad(this.gl);
       this.soft = isSoftwareGl(this.gl);
-      if (this.soft) this.el.dataset.soft = '';
+      this.el.toggleAttribute('data-soft', this.soft);
     }
     if (id === this.current && this.prog) return;
     if (this.prog) this.gl.deleteProgram(this.prog.prog);
     if (id === 'gate') this.mountGate(); else this.unmountGate();
-    if (this.flux && id !== 'flux') { this.flux.dispose(); this.flux = null; this.gl.deleteTexture(this.fluxTex); this.fluxTex = null; }
+    if (this.current === 'flux') this.disposeFlux();
     this.prog = new ShaderProgram(this.gl, id);
     this.prog.bind();
     this.current = id;
@@ -179,7 +200,7 @@ export class BackgroundLayer {
   private gate: GateFlow | null = null;
   private gateT = 0;
   private focusEl: HTMLElement | null = null;
-  private onGateClick = (e: PointerEvent): void => { if (e.isPrimary && !reducedMotion()) this.gate?.explode(e.clientX, e.clientY); };
+  private onGateClick = (e: PointerEvent): void => { if (e.isPrimary && this.raf && !reducedMotion()) this.gate?.explode(e.clientX, e.clientY); };
   /** 汇流款的汇聚点：元素中心（首页是搜索栏）；不设时是屏幕中心 */
   setFocus(el: HTMLElement | null): void { this.focusEl = el; }
   private mountGate(): void {
@@ -201,7 +222,7 @@ export class BackgroundLayer {
   }
   private unmountGate(): void {
     if (!this.gate) return;
-    this.gate.canvas.remove();
+    this.gate.dispose();
     this.gate = null;
     window.removeEventListener('pointerdown', this.onGateClick);
   }
@@ -250,27 +271,52 @@ export class BackgroundLayer {
   }
 
   private flux: FluxField | null = null;
-  private fluxLoading = false;
+  private fluxLoad: AbortController | null = null;
   private fluxFailed = false;
   private fluxTex: WebGLTexture | null = null;
+  private disposeFlux(): void {
+    this.fluxLoad?.abort();
+    this.fluxLoad = null;
+    this.flux?.dispose();
+    this.flux = null;
+    if (this.fluxTex) this.gl?.deleteTexture(this.fluxTex);
+    this.fluxTex = null;
+  }
+
+  private disposeShader(): void {
+    this.stop();
+    cancelAnimationFrame(this.pending);
+    this.pending = 0;
+    this.unmountGate();
+    this.disposeFlux();
+    if (this.prog) this.gl?.deleteProgram(this.prog.prog);
+    this.prog = null;
+    this.current = null;
+    delete this.el.dataset.shader;
+    this.el.removeAttribute('data-composite');
+    this.syncLens();
+  }
+
   private stepFlux(w: number, hh: number, t: number, k: number): void {
     const gl = this.gl!, prog = this.prog!;
     if (reducedMotion()) return;
     if (!this.flux) {
-      if (this.soft || this.fluxLoading || this.fluxFailed || !('gpu' in navigator)) return;
-      this.fluxLoading = true;
+      if (this.soft || this.fluxLoad || this.fluxFailed || !('gpu' in navigator)) return;
+      const load = this.fluxLoad = new AbortController();
       // 单独打包的 flux.js，只在选中流光时才下载/解析
       import(/* @vite-ignore */ chrome.runtime.getURL('flux.js'))
         .then(async (mod: { FluxField: new () => FluxField }) => {
+          if (load.signal.aborted) return;
           const f = new mod.FluxField();
+          load.signal.addEventListener('abort', () => f.dispose(), { once: true });
           const ok = await f.start();
-          if (!ok) this.fluxFailed = true;  // 这台机器没有 WebGPU：本页不再重试，一直用 WebGL 版
-          if (!ok || this.current !== 'flux') { f.dispose(); return; }
+          if (load.signal.aborted) return;
+          if (!ok) { this.fluxFailed = true; f.dispose(); return; }
           this.flux = f;
           this.draw(performance.now());
         })
-        .catch((e) => { this.fluxFailed = true; console.info('[MARGIN] 流光加载失败，使用 WebGL 版', e); })
-        .finally(() => { this.fluxLoading = false; });
+        .catch(() => { if (!load.signal.aborted) this.fluxFailed = true; })
+        .finally(() => { if (this.fluxLoad === load) this.fluxLoad = null; });
       return;
     }
     const L = PALETTES.light.flux!, D = PALETTES.dark.flux!;
@@ -328,8 +374,11 @@ export class BackgroundLayer {
   }
   /** 帧率上限（v0.43）：首屏之外背景大多被卡片盖住，降到 30fps */
   private capMs = 0;
-  cap(fps: number): void {
-    const ms = Number.isFinite(fps) && fps > 0 ? 1000 / fps : 0;
+  private caps = new Map<string, number>();
+  cap(fps: number, reason = 'page'): void {
+    if (Number.isFinite(fps) && fps > 0) this.caps.set(reason, 1000 / fps);
+    else this.caps.delete(reason);
+    const ms = Math.max(0, ...this.caps.values());
     if (ms === this.capMs) return;
     this.capMs = ms;
     // 取消主动上限后下一帧就恢复，不等旧的 30fps deadline，也不把旧间隔当掉帧。
@@ -337,7 +386,7 @@ export class BackgroundLayer {
   }
 
   private loop = (): void => {
-    if (this.soft || this.holds.size) return;
+    if (this.soft || this.holds.size || this.el.dataset.mode === 'off') return;
     if (this.raf || !this.cfg || (this.cfg.mode !== 'random' && this.cfg.mode !== 'fixed') || document.hidden) return;
     if (reducedMotion() && !this.kT0) return;
     const tick = (now: number) => {

@@ -3,6 +3,7 @@ import { toast } from './controls';
 import { fmtAgo, fmtDuration, h, icon, ICONS } from './dom';
 import { uiReducedMotion as reducedMotion } from '../motion';
 import type { FilterRuntime } from '../filter-runtime';
+import { targetsVideoDock } from './modal-focus';
 import { targetOfLater } from '../filter-targets';
 
 /**
@@ -83,7 +84,7 @@ export function createLaterDrawer(toastRoot: () => HTMLElement, filter?: FilterR
     const shown = filter ? list.filter((it) => filter.allows(targetOfLater(it))) : list;
     const groups = new Map<string, { name: string; items: LaterItem[] }>();
     for (const item of shown) {
-      const key = item.mid > 0 ? String(item.mid) : `name:${item.author}`;
+      const key = item.mid && item.mid !== '0' ? String(item.mid) : `name:${item.author}`;
       let group = groups.get(key);
       if (!group) {
         group = { name: item.author || '未知 UP 主', items: [] };
@@ -211,7 +212,7 @@ export function createLaterDrawer(toastRoot: () => HTMLElement, filter?: FilterR
     }
   });
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !isOpen) return;
+    if (e.key !== 'Escape' || !isOpen || el.inert || document.fullscreenElement || targetsVideoDock(e)) return;
     const cp = (el.getRootNode() as ShadowRoot).querySelector('.cp[data-open="true"]');
     if (!cp) close();
   }, true);
