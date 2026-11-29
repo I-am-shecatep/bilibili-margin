@@ -2,6 +2,7 @@ import { build } from 'vite';
 import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite';
 import { cp, rm, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { transformRadii } from './radius.mjs';
+import { validateRelease } from './release-check.mjs';
 
 // 圆角强度（v0.50，设置 → 布局与细节 → 圆角）：把 CSS 里所有 px / em 圆角改成乘 --margin-rk（html 上设置，默认 1）。
 // 普通圆角使用浏览器原生 squircle；圆形和胶囊保留 round。不支持新属性的浏览器沿用 border-radius。
@@ -16,15 +17,11 @@ const radiusPlugin = {
 };
 
 const manifest = JSON.parse(await readFile('public/manifest.json', 'utf8'));
+const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 const changelog = await readFile('CHANGELOG.md', 'utf8');
-const sections = changelog.split(/^## /m);
-const currentNotes = sections.find(s => s.startsWith(`[v${manifest.version_name}]`)) ?? sections.find(s => s.startsWith('未发布'));
-const groups = (currentNotes ?? '').split(/^### /m).slice(1).map(section => {
-  const [heading, ...lines] = section.split(/\r?\n/);
-  return { title: heading.trim(), items: lines.filter(line => line.startsWith('- ')).map(line => line.slice(2).trim()) };
-}).filter(group => group.items.length);
-if (!groups.length) throw new Error('Missing categorized release notes for ' + manifest.version_name);
-const define = { __MARGIN_RELEASE_NOTES__: JSON.stringify(groups) };
+const changelogEn = await readFile('CHANGELOG.en.md', 'utf8');
+const { zhGroups } = validateRelease({ manifest, pkg, changelogZh: changelog, changelogEn });
+const define = { __MARGIN_RELEASE_NOTES__: JSON.stringify(zhGroups) };
 
 // 经典脚本（IIFE）：内容脚本入口、弹窗、后台 service worker
 const entries = [

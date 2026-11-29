@@ -56,7 +56,7 @@ try {
     assert.match(await page.locator('.sp-collection .dur').first().textContent(), /私密/);
   });
   await check('追番／追剧入口打开原站，明确限制到该次导航', async () => {
-    const link = page.getByRole('link', { name: '追番／追剧（B 站原版）' });
+    const link = page.getByRole('link', { name: '追番／追剧', exact: true });
     await link.waitFor(); const u = new URL(await link.getAttribute('href'));
     assert.equal(u.pathname, '/1/bangumi'); assert.equal(u.searchParams.get('margin'), 'off'); assert.equal(await link.getAttribute('target'), '_blank');
     assert.equal(await page.evaluate(() => sessionStorage.getItem('margin:off')), null);
