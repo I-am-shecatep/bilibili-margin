@@ -4,7 +4,7 @@ import { uiReducedMotion as reducedMotion } from '../motion';
 import { createMessageEditor } from './message-editor';
 
 /** 21st Emoji Picker / File Attachment 的轻量原生适配；数据与发送使用 B 站接口。 */
-export function createMessageComposer(o: { me: Msg['sender']; to: Msg['sender']; name: string; csrf: () => string; say: (s: string) => void; onSent: (m: Msg) => void; refresh: () => Promise<void> }) {
+export function createMessageComposer(o: { me: Msg['sender']; to: Msg['sender']; name: string; csrf: () => string; say: (s: string) => void; onSent: (m: Msg) => void; refresh?: () => Promise<void> }) {
   const editor = createMessageEditor(`发消息给 ${o.name}`, o.say);
   const input = editor.el;
   const send = h('button', { class: 'wh-send', type: 'button', disabled: '' }, '发送') as HTMLButtonElement;
@@ -170,7 +170,7 @@ export function createMessageComposer(o: { me: Msg['sender']; to: Msg['sender'];
       busy = false;
       if (active) {
         sync(); input.focus();
-        if (sent) await o.refresh().catch(() => o.say('已发送，消息列表暂时刷新失败'));
+        if (sent && o.refresh) await o.refresh().catch(() => o.say('已发送，消息列表暂时刷新失败'));
       }
     }
   };

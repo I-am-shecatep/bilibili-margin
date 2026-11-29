@@ -15,7 +15,7 @@ writeFileSync(entry, `import { createMessageComposer } from ${JSON.stringify(res
     const root = host.attachShadow({mode:'open'}), app = document.createElement('div'); app.className='app';
     const style=document.createElement('style');style.textContent=window.composerCSS;root.append(style,app);
     window.composerNotices=[];
-    const composer=createMessageComposer({me:1,to:2,name:'测试联系人',csrf:()=> 'test-csrf',say:text=>window.composerNotices.push(text),onSent:async()=>{}});
+    const composer=createMessageComposer({me:1,to:2,name:'测试联系人',csrf:()=> 'test-csrf',say:text=>window.composerNotices.push(text),onSent:async()=>{},refresh:async()=>{}});
     app.append(composer.el);
   };`);
 await build({ configFile: false, publicDir: false, logLevel: 'error', plugins: process.env.MESSAGE_EDITOR_BASELINE ? [{
