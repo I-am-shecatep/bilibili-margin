@@ -1,5 +1,5 @@
 import { addWatchLater, removeWatchLater } from '../api/search';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 
 /** 封面右上角「稍后再看」（#2：首页、空间、动态的视频封面都有），悬停出现；已加入后变成对勾 */
 export function laterButton(bvid: string, aid?: number): HTMLElement {

@@ -1,4 +1,4 @@
-import { h } from './dom';
+import { h } from '../dom';
 import type { MessageEmote } from '../api/msg';
 
 /** 发送协议仍使用 [表情] 文本；编辑区只把本地选中的标记显示为图片。 */

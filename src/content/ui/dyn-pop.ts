@@ -5,7 +5,7 @@ import { watchLater, removeWatchLater } from '../api/search';
 import { toast } from './controls';
 import { unread } from '../api/msg';
 import { bvidFromHref } from '../tags';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { getJSON } from '../api/http';
 import { dynCard } from './dyn';
 import type { FilterRuntime } from '../filter-runtime';

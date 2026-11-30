@@ -1,18 +1,13 @@
 import { every } from './sched';
+import { currentVideo } from './routes';
 import { sponsorRanges, type SponsorSegment, type SponsorMessage } from '../shared/sponsor';
 
 let stop: (() => void) | null = null;
-const pageVideo = () => {
-  if (location.hostname !== 'www.bilibili.com') return null;
-  const bvid = location.pathname.match(/\/video\/(BV[0-9A-Za-z]{10})(?:\/|$)/)?.[1];
-  const p = new URLSearchParams(location.search).get('p') ?? '1';
-  return bvid && /^[1-9]\d*$/.test(p) ? { bvid, p: Number(p), key: `${bvid}:${p}` } : null;
-};
 
 /** 使用原生 video 的 timeupdate 事件，无逐帧扫描、额外播放器或统计上报。 */
 export function setSponsorSkip(enabled: boolean): void {
   if (!enabled) { stop?.(); stop = null; return; }
-  if (stop || !pageVideo()) return;
+  if (stop || !currentVideo()) return;
   let key = '', gen = 0, cid = '';
   let video: HTMLVideoElement | null = null;
   let segments: SponsorSegment[] = [];
@@ -22,7 +17,7 @@ export function setSponsorSkip(enabled: boolean): void {
   const clearNotice = () => { clearTimeout(timer); notice?.remove(); notice = null; };
   const tick = () => {
     const v = video;
-    if (!v || v.paused || v.ended || v.seeking || pageVideo()?.key !== key) return;
+    if (!v || v.paused || v.ended || v.seeking || currentVideo()?.key !== key) return;
     const range = sponsorRanges(segments, cid, v.duration).find((s) => v.currentTime >= s.start && v.currentTime < s.end && !ignored.has(`${s.start}:${s.end}`));
     if (!range) return;
     const resume = v.currentTime, source = v, generation = gen;
@@ -39,7 +34,7 @@ export function setSponsorSkip(enabled: boolean): void {
     const text = document.createElement('span'); text.textContent = '已跳过广告 · 小电视空降助手';
     const undo = document.createElement('button'); undo.type = 'button'; undo.textContent = '撤销跳过';
     undo.addEventListener('click', () => {
-      if (video === source && gen === generation && pageVideo()?.key === key) {
+      if (video === source && gen === generation && currentVideo()?.key === key) {
         ignored.add(`${range.start}:${range.end}`);
         source.currentTime = resume;
       }
@@ -51,7 +46,7 @@ export function setSponsorSkip(enabled: boolean): void {
     if (player) { player.append(host); notice = host; timer = window.setTimeout(clearNotice, 10_000); }
   };
   const sync = () => {
-    const current = pageVideo();
+    const current = currentVideo();
     const next = current ? document.querySelector<HTMLVideoElement>('.bpx-player-video-wrap video, .bpx-player-container video') : null;
     if (next !== video) {
       clearNotice();
@@ -71,7 +66,7 @@ export function setSponsorSkip(enabled: boolean): void {
       chrome.runtime.sendMessage({ margin: 'sponsor', bvid: current.bvid } satisfies SponsorMessage),
     ]).then(([meta, result]) => {
       if (g !== gen || meta.code !== 0 || !result?.ok || !Array.isArray(result.segments)) return;
-      const part = meta.data?.pages?.find((p: { page: number }) => p.page === current.p);
+      const part = meta.data?.pages?.find((p: { page: number }) => p.page === current.part);
       if (!part?.cid) return;
       cid = String(part.cid); segments = result.segments; tick();
     }).catch(() => { /* 接口失败时保留原生播放，不重试轰炸服务 */ });

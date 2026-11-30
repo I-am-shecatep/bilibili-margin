@@ -153,11 +153,6 @@ describe('settings 迁移（merge / loadSettings）', () => {
     expect(s.filters.minViews).toBe(0);
   });
 
-  it('旧版 palette=mist 一律回落 classic', async () => {
-    store.set('margin:settings', { palette: 'mist' });
-    expect((await loadSettings()).palette).toBe('classic');
-  });
-
   it('枚举外字段回落默认：zoom / radius / commentSize / titleFont / theme', async () => {
     store.set('margin:settings', { zoom: 999, radius: 37, commentSize: 42, titleFont: 'wrong', theme: 'blue' });
     const s = await loadSettings();

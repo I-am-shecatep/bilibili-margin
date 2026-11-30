@@ -4,8 +4,6 @@ export type Theme = 'auto' | 'light' | 'dark';
 export const REDESIGN_PAGES = ['home', 'feed', 'live', 'watch'] as const;
 export type RedesignPage = typeof REDESIGN_PAGES[number];
 export const REDESIGN_LABELS: Record<RedesignPage, string> = { home: '首页', feed: '动态', live: '直播', watch: '播放页' };
-/** 只保留经典配色（雾蓝 / 夜蓝已按用户要求移除） */
-export type Palette = 'classic';
 export type ShaderId = 'aurora' | 'silk' | 'mesh' | 'grain' | 'ice' | 'veil' | 'smoke' | 'neuro' | 'flow' | 'rays' | 'blend' | 'flux' | 'gate';
 export type BgMode = 'random' | 'fixed' | 'image' | 'off';
 
@@ -53,7 +51,6 @@ export interface Background {
 export interface Settings {
   enabled: boolean;
   theme: Theme;
-  palette: Palette;
   accent: 'classic' | 'blue' | 'pink';
   glass: 'soft' | 'liquid' | 'flat';
   hoverPreview: boolean;
@@ -179,7 +176,6 @@ export function normalizeHomeOrder(value: unknown): HomeSection[] {
 export const DEFAULTS: Settings = {
   enabled: true,
   theme: 'auto',
-  palette: 'classic',
   accent: 'classic',
   glass: 'soft',
   hoverPreview: true,
@@ -261,7 +257,8 @@ function strList(v: unknown): string[] {
   return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length <= 16))].slice(0, 20) : [];
 }
 
-const KEY = 'margin:settings';
+/** 设置在 chrome.storage.local 里的键；其他模块一律 import，不要手写字面量 */
+export const SETTINGS_KEY = 'margin:settings';
 export const BG_IMAGE_KEY = 'margin:bg-image';
 
 function merge(raw: Partial<Settings> | undefined): Settings {
@@ -318,13 +315,12 @@ function merge(raw: Partial<Settings> | undefined): Settings {
     radius: r.radius === 0 || r.radius === 50 || r.radius === 150 ? r.radius : 100,
     commentSize: r.commentSize === 15 || r.commentSize === 16 || r.commentSize === 17 ? r.commentSize : 14,
     headHover: r.headHover !== false,
-    palette: 'classic', // 旧版存过 mist，统一回到经典
   };
 }
 
 export async function loadSettings(): Promise<Settings> {
-  const r = await chrome.storage.local.get(KEY);
-  return merge(r[KEY] as Partial<Settings> | undefined);
+  const r = await chrome.storage.local.get(SETTINGS_KEY);
+  return merge(r[SETTINGS_KEY] as Partial<Settings> | undefined);
 }
 
 export function redesignEnabled(s: Settings, page?: RedesignPage): boolean {
@@ -333,14 +329,14 @@ export function redesignEnabled(s: Settings, page?: RedesignPage): boolean {
 
 export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
   const next = merge({ ...(await loadSettings()), ...patch });
-  await chrome.storage.local.set({ [KEY]: next });
+  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
   return next;
 }
 
 export function onSettingsChange(cb: (s: Settings, prev: Settings) => void): void {
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes[KEY]) return;
-    cb(merge(changes[KEY].newValue as Partial<Settings>), merge(changes[KEY].oldValue as Partial<Settings>));
+    if (area !== 'local' || !changes[SETTINGS_KEY]) return;
+    cb(merge(changes[SETTINGS_KEY].newValue as Partial<Settings>), merge(changes[SETTINGS_KEY].oldValue as Partial<Settings>));
   });
 }
 
@@ -413,5 +409,5 @@ export function sanitizeSettings(raw: unknown): Settings | null {
 
 /** 整份替换设置（导入用） */
 export async function replaceSettings(next: Settings): Promise<void> {
-  await chrome.storage.local.set({ [KEY]: merge(next) });
+  await chrome.storage.local.set({ [SETTINGS_KEY]: merge(next) });
 }

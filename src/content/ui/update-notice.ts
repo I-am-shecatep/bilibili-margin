@@ -1,7 +1,7 @@
 import { UPDATE_PENDING, UPDATE_SEEN } from '../../shared/updates';
-import { h } from './dom';
+import { h } from '../dom';
 import { createSheet, type Sheet } from './sheet';
-import { introActive, onIntroEnd } from './intro/gate';
+import { introActive, onIntroEnd } from '../intro-gate';
 import { toast } from './controls';
 
 declare const __MARGIN_RELEASE_NOTES__: { title: string; items: string[] }[];

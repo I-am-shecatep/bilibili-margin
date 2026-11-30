@@ -1,4 +1,4 @@
-import { h, icon } from './dom';
+import { h, icon } from '../dom';
 
 /**
  * 右键菜单：21st「Context Menu」（ddoemonn）的原生移植。

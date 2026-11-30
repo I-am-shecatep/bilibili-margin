@@ -3,7 +3,7 @@ import type { Video } from '../api/feed';
 import { cardData } from './card';
 import type { ContextMenu, MenuEntry } from './context-menu';
 import { toast } from './controls';
-import { ICONS } from './dom';
+import { ICONS } from '../dom';
 import { openBili } from '../navigation';
 
 /** 视频卡片右键菜单：新标签打开、稍后再看、复制链接 / BV 号、UP 主空间、屏蔽 UP */

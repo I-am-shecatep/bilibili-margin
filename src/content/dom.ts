@@ -1,5 +1,8 @@
+/**
+ * DOM 工具（kernel）：元素/图标工厂、静态标记解析、格式化、输入守卫。不依赖 DOMPurify，
+ * 所以内容脚本入口、背景层、页面模块都能用；网络来的 HTML 清洗见 ui/highlight.ts。
+ */
 import { ICON_PATHS } from './icon-library';
-import DOMPurify from 'dompurify';
 
 type Attrs = Record<string, string | number | boolean | EventListener | undefined>;
 
@@ -29,7 +32,7 @@ export function safeUrl(value: string, image = false): boolean {
 /**
  * 把扩展自带的静态标记（图标 SVG、固定结构）解析成节点。用 DOMParser 而不是 innerHTML：
  * 解析出的文档是惰性的（脚本不执行、资源不加载），再导入当前文档。不要把网络来的 HTML 传进来，
- * B 站接口返回的高亮片段走 highlight()。
+ * B 站接口返回的搜索高亮片段走 ui/highlight.ts。
  */
 const parser = new DOMParser();
 function nodes(markup: string, inSvg: boolean): Node[] {
@@ -45,15 +48,6 @@ export function setMarkup(el: Element, markup: string): void {
 export function appendMarkup(el: Element, markup: string): void {
   el.append(...nodes(markup, el instanceof SVGElement));
 }
-/**
- * 网络搜索高亮经 DOMPurify 过滤：只允许 em / mark 和文字，不接受属性或其他元素。
- */
-export function highlight(el: Element, html: string): void {
-  const fragment = DOMPurify.sanitize(html, { ALLOWED_TAGS: ['em', 'mark'], ALLOWED_ATTR: [], RETURN_DOM_FRAGMENT: true });
-  fragment.querySelectorAll('em').forEach(em => { const mark = document.createElement('mark'); mark.replaceChildren(...em.childNodes); em.replaceWith(mark); });
-  el.replaceChildren(fragment);
-}
-
 export function svg(markup: string): Node {
   return nodes(markup.trim(), false)[0];
 }

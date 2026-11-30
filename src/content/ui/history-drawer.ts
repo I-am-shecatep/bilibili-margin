@@ -1,5 +1,5 @@
 import { historyList, type Cursor, type HistItem } from '../api/history';
-import { fmtAgo, h, icon, ICONS } from './dom';
+import { fmtAgo, h, icon, ICONS } from '../dom';
 
 /**
  * 历史记录抽屉（空间页用）。不复用 drawer.ts 的弹簧实现——那边绑死了「稍后再看」的数据源；

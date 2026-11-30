@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createHash } from 'node:crypto';
-import { md5 } from '../../src/content/api/md5';
+import { md5 } from '../../src/shared/md5';
 
 /** md5 只用于 WBI 请求签名，错了就是全站接口 403，先拿 RFC 1321 的锚点向量兜底 */
 const ANCHORS: [string, string][] = [

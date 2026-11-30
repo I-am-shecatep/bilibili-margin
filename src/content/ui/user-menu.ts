@@ -1,6 +1,6 @@
 import { loadSettings, onSettingsChange, type Settings } from '../../shared/settings';
 import { account, accountStat, dynamicUpdates, logout, resetDynamicBaseline, unreadTotal, type Account } from '../api/account';
-import { fmtCount, h, icon, ICONS, setMarkup } from './dom';
+import { fmtCount, h, icon, ICONS, setMarkup } from '../dom';
 import { onUiMotionChange, uiReducedMotion as reducedMotion } from '../motion';
 import { LANYARD_STEP_MS, LanyardClock, lanyardCardBounds, lanyardEase, type LanyardBounds } from './user-menu-motion';
 

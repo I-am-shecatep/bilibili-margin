@@ -5,7 +5,7 @@ import { deleteSpaceDynamic, spaceDynamics } from '../api/dyn';
 import { videoCard, skeleton } from './card';
 import { dynCard, dynData } from './dyn';
 import { segmented, toast } from './controls';
-import { fmtAgo, fmtCount, fmtDuration, h, icon, ICONS } from './dom';
+import { fmtAgo, fmtCount, fmtDuration, h, icon, ICONS } from '../dom';
 import type { Video } from '../api/feed';
 import { cardData } from './card';
 import { attachPreview } from './preview';

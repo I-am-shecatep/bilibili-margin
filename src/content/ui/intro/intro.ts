@@ -1,9 +1,8 @@
-import { setIntroActive, SESSION_KEY } from './gate';
+import { setIntroActive, SESSION_KEY } from '../../intro-gate';
 import { BILI, BILI_TIGHT } from './logo';
 export { BILI, BILI_TIGHT };
-export { shouldPlayIntro } from './gate';
 import { createRenderer, endOf, frameAt, loadLogo, LOOKS, type Settings } from './engine';
-import { setMarkup } from '../dom';
+import { setMarkup } from '../../dom';
 
 /** B 站小电视（Simple Icons，CC0）——只取形状，颜色由主题给 */
 

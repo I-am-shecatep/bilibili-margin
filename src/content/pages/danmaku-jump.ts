@@ -1,13 +1,9 @@
 import { every } from '../sched';
-import { fmtDuration, h } from '../ui/dom';
+import { fmtDuration, h } from '../dom';
 import { danmakuJumpCandidates, type JumpCandidate, type JumpComment } from '../../shared/danmaku-jump';
+import { currentVideo } from '../routes';
 
 let stop: (() => void) | null = null;
-const currentVideo = () => {
-  const bvid = location.pathname.match(/\/video\/(BV[0-9A-Za-z]{10})(?:\/|$)/)?.[1];
-  const part = new URLSearchParams(location.search).get('p') ?? '1';
-  return location.hostname === 'www.bilibili.com' && bvid && /^[1-9]\d*$/.test(part) ? { bvid, part: Number(part), key: `${bvid}:${part}` } : null;
-};
 
 async function commentsFor(cid: string, signal: AbortSignal): Promise<JumpComment[]> {
   const response = await fetch(`https://api.bilibili.com/x/v1/dm/list.so?oid=${cid}`, { credentials: 'omit', signal });

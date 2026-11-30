@@ -2,7 +2,7 @@ import { searchFollowing } from '../api/dyn';
 import { nav } from '../api/http';
 import { messageEmotes, type EmotePack } from '../api/msg';
 import { uploadDynamicImage, validateDynamicImage, type DynamicPicture } from '../api/dynamic-publish';
-import { h } from './dom';
+import { h } from '../dom';
 
 export function commentTools(input: HTMLTextAreaElement, say: (text: string) => void) {
   const panel = h('div', { class: 'dy-picker', hidden: true });

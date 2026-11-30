@@ -1,6 +1,6 @@
 /* eslint-disable */
 // 点阵天空：移植自 21st「Weather Widget」（vijayksingh）的 weatherScene / WeatherGlyph，去掉 React 和 Tailwind，逻辑保持原样。
-import type { WeatherKind } from '../api/weather';
+import type { WeatherKind } from '../api/weather-model';
 export type { WeatherKind };
 
 /** A cloud in the sky: its centre (0–1 across and down to the horizon), its half-width in dots, and whether it is dark. */

@@ -3,7 +3,7 @@ import { openBili } from '../navigation';
 import { nav } from '../api/http';
 import { clearHistory, deleteHistory, historyList, historyPaused, historySearch, setHistoryPaused, type Cursor, type HistItem, type HistKind } from '../api/history';
 import { bvidFromHref } from '../tags';
-import { dayBucket, fmtDuration, h, icon, ICONS } from './dom';
+import { dayBucket, fmtDuration, h, icon, ICONS } from '../dom';
 import { segmented, toast } from './controls';
 import { PageShell } from './shell';
 import { targetOfHistory } from '../filter-targets';

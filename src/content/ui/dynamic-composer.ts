@@ -1,5 +1,5 @@
 import { publishDynamic, requireDynamicLogin, uploadDynamicImage, validateDynamicImage, type DynamicPicture } from '../api/dynamic-publish';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { createSheet, type Sheet } from './sheet';
 import { decorateSendButton } from './send-button';
 import { toast } from './controls';

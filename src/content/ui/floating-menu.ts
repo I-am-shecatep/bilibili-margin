@@ -1,4 +1,4 @@
-import { h } from './dom';
+import { h } from '../dom';
 
 /**
  * 漂浮快捷菜单：21st「Floating Menu」的原生移植（framer-motion → CSS 过渡）。

@@ -1,18 +1,17 @@
 import {
-  ACTIVITY_KEY, SLOTS_KEY, applyBeat, dayKey, hhmm, mergeActivity,
+  ACTIVITY_KEY, LEGACY_ACTIVITY_KEY, SLOTS_KEY, applyBeat, dayKey, hhmm, mergeActivity,
   sanitizeActivity, type Activity, type FpMessage,
 } from '../shared/activity';
 
-const LEGACY_KEY = 'margin-activity-v1';
 const MIGRATED_KEY = 'margin:activity-migrated-v2';
 
 /** Must run inside sw.ts's serial queue, including reads and legacy migration. */
 export async function handleFootprint(m: FpMessage): Promise<unknown> {
-  const v = await chrome.storage.local.get([ACTIVITY_KEY, SLOTS_KEY, LEGACY_KEY, MIGRATED_KEY]);
+  const v = await chrome.storage.local.get([ACTIVITY_KEY, SLOTS_KEY, LEGACY_ACTIVITY_KEY, MIGRATED_KEY]);
   const current = sanitizeActivity(v[ACTIVITY_KEY]);
   if (v[ACTIVITY_KEY] !== undefined && !current) throw new Error('本机足迹数据格式异常，请先导出备份');
   const data: Activity = current ?? {};
-  const legacy = sanitizeActivity(v[LEGACY_KEY]);
+  const legacy = sanitizeActivity(v[LEGACY_ACTIVITY_KEY]);
   if (legacy && v[MIGRATED_KEY] !== true) {
     // A heartbeat may already have created today's record. Merge, never replace it.
     mergeActivity(data, legacy);

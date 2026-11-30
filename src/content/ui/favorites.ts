@@ -1,6 +1,6 @@
 import { collectedFolders, createFolder, deleteFolder, folderPlayUrl, folderUrl, folderVideos, folders, seasonVideos, type Folder } from '../api/fav';
 import { videoCard, skeleton, cardData } from './card';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { glassFolder, type GFFile, type GlassFolderApi } from './glass-folder';
 import type { ArtPreset } from './folder-art';
 import type { Video } from '../api/feed';

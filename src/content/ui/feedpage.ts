@@ -8,7 +8,7 @@ import { hotSearch } from '../api/search';
 import { dynCard } from './dyn';
 import { compileDynFilter } from '../filter';
 import { cachedTags } from '../tags';
-import { fmtCount, h, icon, ICONS } from './dom';
+import { fmtCount, h, icon, ICONS } from '../dom';
 import { HEADER_ICONS } from './header-icons';
 import { PageShell } from './shell';
 import { targetOfDyn } from '../filter-targets';

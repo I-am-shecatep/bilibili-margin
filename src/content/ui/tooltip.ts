@@ -1,4 +1,4 @@
-import { h } from './dom';
+import { h } from '../dom';
 
 /**
  * 21st「Tooltip」(wensity, id 31328, Base UI) 的原生移植：

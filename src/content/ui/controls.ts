@@ -1,4 +1,4 @@
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 
 // 多个分段控件同时出现时，先统一读几何，再写滑块，避免每个控件各触发一次布局。
 const segmentMeasures = new WeakMap<Element, () => (() => void) | undefined>();

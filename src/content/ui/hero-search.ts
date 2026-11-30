@@ -1,7 +1,8 @@
 import { every } from '../sched';
 import { openBili } from '../navigation';
 import { forgetSearch, hotSearch, rememberSearch, searchHistory, searchUrl, suggest, type Hot } from '../api/search';
-import { h, highlight, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
+import { highlight } from './highlight';
 import { onUiMotionChange as onMotionChange, uiReducedMotion as reducedMotion } from '../motion';
 import { acceptTextDrop } from './text-drop';
 

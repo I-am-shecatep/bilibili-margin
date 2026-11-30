@@ -9,7 +9,7 @@
  * - 首次进入视口时组装；指针移动带视差；尊重 prefers-reduced-motion
  */
 import { fanSlot, hashString, paint, recipeOf, rng, type ArtPreset } from './folder-art';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { ensureFolderPocket, FOLDER_BACK, folderPocketLayers } from './folder-pocket';
 import { uiReducedMotion as reducedMotion } from '../motion';
 

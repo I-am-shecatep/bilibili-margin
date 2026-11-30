@@ -1,6 +1,6 @@
 import { removeFolderVideo, transferFolderVideo, type Folder } from '../api/fav';
 import type { Video } from '../api/feed';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 
 /** 收藏抽屉与个人空间共用原站收藏操作，只在请求成功后通知列表更新。 */
 export function favoriteActions(video: Video, folder: Folder, targets: () => Folder[] | Promise<Folder[]>, changed: (action: 'remove' | 'move' | 'copy', target?: Folder) => void): HTMLElement {

@@ -2,7 +2,7 @@ import { every } from '../sched';
 import { loadSettings, onSettingsChange, type Settings } from '../../shared/settings';
 import { account, dynamicUpdates, resetDynamicBaseline, unreadTotal } from '../api/account';
 import { onMsgRead } from '../api/msg';
-import { h, icon, ICONS, setMarkup } from './dom';
+import { h, icon, ICONS, setMarkup } from '../dom';
 import { HEADER_ICONS } from './header-icons';
 import { createExpandableTabs, type TabItem, type TabSpec } from './expandable-tabs';
 import { createUserMenu } from './user-menu';

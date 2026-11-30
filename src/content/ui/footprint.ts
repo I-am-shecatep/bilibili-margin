@@ -1,7 +1,7 @@
 import { activeOf, dayKey, firstOf, levelOf, levelThresholds, loadActivity, secondsOf, sourceOf, type Activity, type DayRecord, type BackfillResult } from '../footprint/store';
 import { parseSyncState, syncHistory, syncNote, SYNC_KEY } from '../footprint/sync';
-import { ACTIVITY_KEY } from '../../shared/activity';
-import { h, icon, ICONS } from './dom';
+import { ACTIVITY_KEY, LEGACY_ACTIVITY_KEY } from '../../shared/activity';
+import { h, icon, ICONS } from '../dom';
 import { every } from '../sched';
 
 /** 时长来源：本机后台计时 / B 站观看历史估算 */
@@ -369,7 +369,7 @@ export function createFootprintCard(): HTMLElement {
       syncResult = parseSyncState(changes[SYNC_KEY].newValue)?.result ?? null;
       if (el.isConnected && !document.hidden) status();
     }
-    if (changes[ACTIVITY_KEY] || changes['margin-activity-v1']) scheduleRefresh();
+    if (changes[ACTIVITY_KEY] || changes[LEGACY_ACTIVITY_KEY]) scheduleRefresh();
   };
   chrome.storage.onChanged.addListener(changed);
   const wake = () => {

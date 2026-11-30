@@ -1,10 +1,10 @@
-import { introActive, onIntroEnd } from '../ui/intro/gate';
-import type { Background, Palette, ShaderId } from '../../shared/settings';
+import { introActive, onIntroEnd } from '../intro-gate';
+import type { Background, ShaderId } from '../../shared/settings';
 import { BG_IMAGE_KEY } from '../../shared/settings';
 import { PALETTES, SHADER_IDS } from './shaders';
 import type { FluxField } from './flux';
 import { setupQuad, ShaderProgram } from './program';
-import { h } from '../ui/dom';
+import { h } from '../dom';
 import { GlassLens } from './lens';
 import { GateFlow } from './gate';
 import { onMotionChange, reducedMotion } from '../motion';
@@ -23,7 +23,6 @@ export class BackgroundLayer {
   private start = performance.now();
   private current: ShaderId | null = null;
   private theme: 'light' | 'dark' = 'dark';
-  private palette: Palette = 'classic';
   private cfg!: Background;
   private lens: GlassLens | null = null;
   private lensEl: HTMLElement | null = null;
@@ -68,9 +67,8 @@ export class BackgroundLayer {
     return this.kFrom + (this.kTo - this.kFrom) * e;
   }
 
-  async apply(cfg: Background, theme: 'light' | 'dark', palette: Palette = 'classic'): Promise<void> {
+  async apply(cfg: Background, theme: 'light' | 'dark'): Promise<void> {
     const imageRead = ++this.imageRead;
-    this.palette = palette;
     const first = !this.cfg;
     const prevMode = this.cfg?.mode;
     this.cfg = cfg;

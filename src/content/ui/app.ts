@@ -12,10 +12,10 @@ import { FilterRuntime } from '../filter-runtime';
 import { targetOfVideo } from '../filter-targets';
 import { videoCard, skeleton, refreshCardFollow } from './card';
 import { toast } from './controls';
-import { h, icon, ICONS, guardTyping } from './dom';
+import { h, icon, ICONS, guardTyping } from '../dom';
 import { createFavorites } from './favorites';
 import { createHeader, SITE_LINKS, type Header } from './header';
-import { shouldPlayIntro, setIntroActive } from './intro/gate';
+import { shouldPlayIntro, setIntroActive } from '../intro-gate';
 import { createHeroSearch } from './hero-search';
 import { createFootprintCard } from './footprint';
 import { createWeather } from './weather';
@@ -123,7 +123,7 @@ export class MarginApp {
     if (prev.homeHide.join() !== s.homeHide.join()) { this.cardCache.clear(); this.syncHide(); this.repaint(); }
     const order = normalizeHomeOrder(s.homeOrder);
     if (order.join('|') !== this.orderKey) this.applyOrder(order);
-    if (prev.reduceMotion !== s.reduceMotion || prev.theme !== s.theme || prev.palette !== s.palette || JSON.stringify(prev.bg) !== JSON.stringify(s.bg)) this.applyTheme();
+    if (prev.reduceMotion !== s.reduceMotion || prev.theme !== s.theme || JSON.stringify(prev.bg) !== JSON.stringify(s.bg)) this.applyTheme();
     this.head.setMsgRemind(s.msgRemind);
     this.applyBatchSettings(prev);
     this.panel.sync(s);
@@ -137,14 +137,13 @@ export class MarginApp {
   private applyTheme(): void {
     const t = this.resolvedTheme();
     this.app.dataset.theme = t;
-    this.app.dataset.palette = this.settings.palette;
     this.app.dataset.bg = this.settings.bg.mode;
     this.app.dataset.cols = String(this.settings.cols || 'auto');
     this.app.dataset.homeWidth = this.settings.homeWidth;
     this.app.classList.toggle('margin-reduce', this.settings.reduceMotion);
     this.app.classList.toggle('margin-ui-still', !this.settings.uiEffects);
     this.sunMoon.set(t, !reducedMotion());
-    this.bg.apply(this.settings.bg, t, this.settings.palette).then(() => this.panel?.sync(this.settings));
+    this.bg.apply(this.settings.bg, t).then(() => this.panel?.sync(this.settings));
   }
 
   /** 首页顶部的足迹 / 天气：按设置显示；天气卡第一次打开时才创建（关着就不请求天气） */

@@ -3,11 +3,10 @@
  * 先藏原版 / 拦原版脚本。各页面的界面代码按路由从 dist/pages/*.js 动态 import（和 flux.js 同一套做法），
  * 不再把整站代码塞进一个 447KB 的 content.js。
  */
-import { loadSettings, onSettingsChange, redesignEnabled, type RedesignPage, type Settings } from '../shared/settings';
+import { loadSettings, onSettingsChange, redesignEnabled, type Settings } from '../shared/settings';
 import { startTracking } from './footprint/beat';
 import { injectFonts } from './fonts';
 import { muteNative, setGuard, guardEnabled } from './native-guard';
-import type { SkinKind } from './ui/watch';
 import watchCss from './watch.css?inline';
 import pagesCss from './pages.css?inline';
 import detailCss from './detail.css?inline';
@@ -19,6 +18,7 @@ import { installAppNavigation } from './navigation';
 import { setSponsorSkip } from './sponsor-skip';
 import { applyAppearance } from './appearance';
 import { guardWatchSearchKeys } from './watch-search-keys';
+import { detailKind, isFeed, isHistory, isHome, isLive, isLiveHome, isMessage, isPage, isSearch, isSpaceAppPath, isWatch, offByUrl, redesignPage, spaceMatch, type SkinKind } from './routes';
 
 // Firefox：内容脚本自带的 fetch 以扩展身份发请求，B 站接口收不到登录 cookie（一直显示未登录）。
 // Firefox 另给了页面身份的 content.fetch，B 站自家域名的请求改走它；其他域名（天气等）照旧。Chrome 没有 content，不受影响。
@@ -106,44 +106,7 @@ function hideOriginal(): HTMLStyleElement {
   return hide;
 }
 
-// /tv/ is the drama channel, even though "tv" has the shape of a locale prefix.
-const isHome = () => location.hostname === 'www.bilibili.com' && /^\/(?!tv(?:\/|$))(?:[a-z]{2}(?:-[A-Za-z]{2,4})?\/?)?(?:index\.html)?$/.test(location.pathname);
-
-const isWatch = () => location.hostname === 'www.bilibili.com' && /^\/(?:[a-z]{2}(?:-[A-Za-z]{2,4})?\/)?(?:video\/(?:BV|av)|list\/(?:ml\d|watchlater|\d))/i.test(location.pathname);
-const isSearch = () => location.hostname === 'search.bilibili.com';
-/** 直播间（v0.47.2）：live.bilibili.com/房间号，只在顶层页面；活动页里嵌的 blanc 房间不管 */
-const isLive = () => location.hostname === 'live.bilibili.com' && /^\/\d+\/?$/.test(location.pathname) && window.top === window;
-const isLiveHome = () => location.hostname === 'live.bilibili.com' && location.pathname === '/' && window.top === window;
-/** 其他接管的页面：除首页、播放页外的 B 站页面（空间、番剧、动态、历史、专栏、稍后再看…） */
-const SKIP = /^\/(?:[a-z]{2}(?:-[A-Za-z]{2,4})?\/)?(?:blackboard|correspond|v\/topic|festival|bnj|ssr)/;
-const isPage = () => /^(www|space|t)\.bilibili\.com$/.test(location.hostname) && !SKIP.test(location.pathname) && window.top === window;
-const LOC = '(?:[a-z]{2}(?:-[A-Za-z]{2,4})?/)?';
-const spaceMatch = () => {
-  if (location.hostname !== 'space.bilibili.com') return null;
-  const match = location.pathname.match(new RegExp(`^/${LOC}(\\d+)(?:/(video|upload/(?:video|opus|article|audio)|dynamic|article|opus|audio|favlist|upload))?/?$`));
-  if (match?.[2] === 'favlist' && new URLSearchParams(location.search).get('ftype') === 'collect') return null;
-  return match;
-};
-const isMessage = () => location.hostname === 'message.bilibili.com' && window.top === window;
-const isHistory = () => location.hostname === 'www.bilibili.com' && /^\/(?:account\/)?history\/?$/.test(location.pathname) && window.top === window;
-const isFeed = () => location.hostname === 't.bilibili.com' && /^\/?$/.test(location.pathname) && window.top === window;
-/** 详情页：单条动态 / 图文 opus / 专栏 / 番剧播放（和 ui/detail.ts detailKind 保持一致） */
-type DetailKind = 'opus' | 'dyn' | 'read' | 'bangumi';
-function detailKind(): DetailKind | null {
-  const h = location.hostname, p = location.pathname;
-  if (h === 't.bilibili.com' && /^\/\d+\/?$/.test(p)) return 'dyn';
-  if (h !== 'www.bilibili.com') return null;
-  const m = p.match(new RegExp(`^/${LOC}(opus/\\d|read/cv\\d|bangumi/play/(?:ep|ss)\\d)`));
-  return m ? (m[1].startsWith('opus') ? 'opus' : m[1].startsWith('read') ? 'read' : 'bangumi') : null;
-}
-const offByUrl = () => new URLSearchParams(location.search).get('margin') === 'off';
-
-function redesignPage(): RedesignPage | undefined {
-  if (isHome()) return 'home';
-  if (isWatch() || detailKind() === 'bangumi') return 'watch';
-  if (isLive() || isLiveHome()) return 'live';
-  if (isFeed() || detailKind() === 'dyn' || detailKind() === 'opus') return 'feed';
-}
+// 页面识别谓词（isHome / isWatch / detailKind / redesignPage …）统一在 routes.ts
 const redesignOn = (s: Settings) => redesignEnabled(s, redesignPage());
 
 /**
@@ -247,8 +210,7 @@ function spaceNative(): void {
     if (href === last) return;
     last = href;
     const u = new URL(href, location.href);
-    if (u.hostname !== 'space.bilibili.com') return;
-    if (new RegExp(`^/${LOC}(\\d+)(?:/(video|upload/video|dynamic|upload))?/?$`).test(u.pathname)) location.assign(u.href);
+    if (isSpaceAppPath(u)) location.assign(u.href);
   };
   const nav = (window as unknown as { navigation?: EventTarget }).navigation;
   if (nav) nav.addEventListener('navigatesuccess', () => check(location.href));
@@ -482,7 +444,7 @@ function checkConflicts(): void {
 if (!offByUrl()) checkConflicts();
 
 // The original editor is opened by the detail page's own menu, not a standalone URL.
-if (window.top === window && location.hostname === 't.bilibili.com' && /^\/\d+\/?$/.test(location.pathname) && offByUrl() && location.hash === '#margin-edit') {
+if (window.top === window && detailKind() === 'dyn' && offByUrl() && location.hash === '#margin-edit') {
   history.replaceState(history.state, '', location.pathname + location.search);
   const selector = '#app > .content > .card > .bili-dyn-item > .bili-dyn-item__main > .bili-dyn-item__header .bili-dyn-more';
   let opened: Element | null = null;

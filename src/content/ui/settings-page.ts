@@ -1,4 +1,4 @@
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import type { Sheet } from './sheet';
 import { uiReducedMotion } from '../motion';
 import { containModalFocus } from './modal-focus';

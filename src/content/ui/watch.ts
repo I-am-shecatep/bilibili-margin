@@ -1,7 +1,7 @@
 import { every } from '../sched';
 import type { Settings } from '../../shared/settings';
 import { loadSettings } from '../../shared/settings';
-import { h, icon, ICONS, guardTyping } from './dom';
+import { h, icon, ICONS, guardTyping } from '../dom';
 import { toast } from './controls';
 import { addWatchLater } from '../api/search';
 import { resumeWatchLater } from '../api/watchlater-resume';
@@ -29,11 +29,10 @@ import { uiReducedMotion as reducedMotion } from '../motion';
 import { FilterRuntime } from '../filter-runtime';
 import { openBili } from '../navigation';
 import { ThemeWriter } from './theme-writer';
+import type { SkinKind } from '../routes';
 
 // IconMCP headphones, normalized from its 16-unit grid to the shared 24-unit wrapper.
 const LISTEN_ICON = '<g data-iconmcp="headphones" transform="scale(1.5)" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 10 L2.25 8 A5.75 5.75 0 0 1 13.75 8 L13.75 10"/><rect x="2.25" y="9" width="3.25" height="4.75" rx="1"/><rect x="10.5" y="9" width="3.25" height="4.75" rx="1"/></g>';
-
-export type SkinKind = 'watch' | 'search' | 'page' | 'live';
 
 /**
  * 播放页：不替换 B 站原生播放器、弹幕、评论，只做两件事——
@@ -193,7 +192,7 @@ export class WatchSkin {
     this.head.sunMoon.set(t, animate && !reducedMotion());
     const mode = this.settings.bg.mode;
     document.documentElement.classList.toggle('margin-has-bg', mode !== 'off');
-    this.bg.apply(this.settings.bg, t, this.settings.palette).then(() => {
+    this.bg.apply(this.settings.bg, t).then(() => {
       document.documentElement.classList.toggle('margin-has-bg', this.bg.el.dataset.mode !== 'off');
       this.panel.sync(this.settings);
     });

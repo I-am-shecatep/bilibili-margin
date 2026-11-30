@@ -1,5 +1,5 @@
 import { dynCommentTarget, dynLike, dynReplies, dynReply, dynReplyLike, dynRepost, dynReserve, dynSubReplies, type Dyn, type DynText, type Reply } from '../api/dyn';
-import { fmtAgo, fmtCount, h, icon, ICONS, safeUrl } from './dom';
+import { fmtAgo, fmtCount, h, icon, ICONS, safeUrl } from '../dom';
 import { laterButton } from './later-btn';
 import { openLightbox } from './lightbox';
 import { appUrl, openBili } from '../navigation';

@@ -7,7 +7,7 @@ import { SHADER_IDS, SHADER_NAMES } from '../bg/shaders';
 import { cachedThumb, shaderThumb } from '../bg/program';
 import { block, chipInput, pillToggles, rangeSlider, row, segmented, stepSlider, toast, toggle } from './controls';
 import { clampBatchSize } from '../../shared/batch';
-import { fmtCount, h, icon, ICONS } from './dom';
+import { fmtCount, h, icon, ICONS } from '../dom';
 import { createSettingsPage, type SettingsPage } from './settings-page';
 import { SITE_LINKS } from './header';
 import { appPoll, appQr, appRemember, appRevoke, appState } from '../api/appfeed';

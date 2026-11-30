@@ -1,4 +1,4 @@
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 
 /**
  * 图组查看器（v0.47.2，GitHub #8：动态页点小图直接开新标签，不能连续看图组）。

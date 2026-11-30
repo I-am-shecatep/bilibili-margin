@@ -1,6 +1,6 @@
 import barMap from '../assets/glass-bar.webp?inline';
 import thumbMap from '../assets/glass-thumb.webp?inline';
-import { setMarkup } from './dom';
+import { setMarkup } from '../dom';
 import { materialCanvas } from './material-maps';
 import { addDynamicGlassFilter } from './dynamic-glass';
 

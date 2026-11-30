@@ -1,7 +1,7 @@
 import type { Settings } from '../../shared/settings';
 import { nav } from '../api/http';
 import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, messages, readAllMessages, readAllSessions, replies, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type Session, type Unread } from '../api/msg';
-import { dayBucket, fmtAgo, h, icon, ICONS } from './dom';
+import { dayBucket, fmtAgo, h, icon, ICONS } from '../dom';
 import { openLightbox } from './lightbox';
 import { toast } from './controls';
 import { csrf, PageShell } from './shell';

@@ -1,4 +1,4 @@
-import { md5 } from './md5';
+import { md5 } from '../../shared/md5';
 import { setGuard } from '../native-guard';
 
 const API = 'https://api.bilibili.com';

@@ -1,5 +1,5 @@
 import { messageEmotes, sendImage, sendText, uploadMessageImage, validateMessageImage, type EmotePack, type MessageImage } from '../api/msg';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { uiReducedMotion as reducedMotion } from '../motion';
 import { createMessageEditor } from './message-editor';
 

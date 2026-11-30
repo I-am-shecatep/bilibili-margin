@@ -9,7 +9,7 @@
  *  2) 在右边挂一个 Shadow DOM 侧栏：作者卡（关注）、目录 + 阅读进度、UP 主最近投稿、点赞 / 投币 / 收藏 / 转发 / 评论。
  *     操作按钮转发点击给被藏起来的原生侧边工具条，计数和点亮状态从它那儿同步，行为和原版完全一致。
  */
-import { h, icon, ICONS, fmtCount, guardTyping } from './dom';
+import { h, icon, ICONS, fmtCount, guardTyping } from '../dom';
 import { getJSON } from '../api/http';
 import { spaceVideos, follow } from '../api/space';
 import { csrf, https } from './shell';
@@ -18,20 +18,7 @@ import { onUiMotionChange, uiReducedMotion } from '../motion';
 import type { Video } from '../api/feed';
 import type { FilterRuntime } from '../filter-runtime';
 import { targetOfVideo } from '../filter-targets';
-
-export type DetailKind = 'opus' | 'dyn' | 'read' | 'bangumi';
-
-/** 路由判断：返回详情页类型，不是详情页返回 null */
-export function detailKind(loc: Location = location): DetailKind | null {
-  const { hostname: host, pathname: p } = loc;
-  const L = '(?:[a-z]{2}(?:-[A-Za-z]{2,4})?/)?';
-  if (host === 't.bilibili.com' && /^\/\d+\/?$/.test(p)) return 'dyn';
-  if (host !== 'www.bilibili.com') return null;
-  if (new RegExp(`^/${L}opus/\\d+`).test(p)) return 'opus';
-  if (new RegExp(`^/${L}read/cv\\d+`).test(p)) return 'read';
-  if (new RegExp(`^/${L}bangumi/play/(?:ep|ss)\\d+`).test(p)) return 'bangumi';
-  return null;
-}
+import type { DetailKind } from '../routes';
 
 interface Author { mid: number; name: string; face: string; sign: string; fans: number; following: boolean; official: string }
 
