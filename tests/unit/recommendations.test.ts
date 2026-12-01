@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RecommendationFeed } from '../../src/content/api/feed';
 
 const mocks = vi.hoisted(() => ({ getWbi: vi.fn() }));
-vi.mock('../../src/content/api/http', () => mocks);
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), ...mocks }));
 const item = (id: number) => ({ id, goto: 'av', bvid: `BVtest${id}`, title: 'Video', owner: {}, stat: {} });
 const params = (index: number) => mocks.getWbi.mock.calls[index][1];
 let feed: RecommendationFeed;

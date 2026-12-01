@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { normQuery, createSpaceSearch } from '../../src/content/api/space';
 import { getJSON, getWbi } from '../../src/content/api/http';
 
-vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), getWbi: vi.fn() }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), getJSON: vi.fn(), getWbi: vi.fn()  }));
 
 /** getJSON / getWbi 是泛型函数，测试里统一按「返回 unknown」注入假响应 */
 const json = (fn: (path: string) => Promise<unknown>) => vi.mocked(getJSON).mockImplementation(fn as never);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), postForm: vi.fn(), postJSON: vi.fn() }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), getJSON: vi.fn(), postForm: vi.fn(), postJSON: vi.fn()  }));
 import { getJSON, postJSON } from '../../src/content/api/http';
 import { castVote, dynCommentTarget, dynReplies, dynReserve, dynSubReplies, normalizeVote, toDyn, voteInfo, type DynReserve } from '../../src/content/api/dyn';
 

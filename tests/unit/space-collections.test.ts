@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { spaceCollections, spaceCollectionVideos, type SpaceCollection } from '../../src/content/api/space';
 import { getJSON } from '../../src/content/api/http';
 
-vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), getWbi: vi.fn() }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), getJSON: vi.fn(), getWbi: vi.fn()  }));
 beforeEach(() => { vi.mocked(getJSON).mockReset(); });
 const collection: SpaceCollection = { id: 9, kind: 'season', name: '测试', cover: '', total: 30 };
 

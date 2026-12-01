@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { historyList, historySearch } from '../../src/content/api/history';
 import { getJSON } from '../../src/content/api/http';
 
-vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), postForm: vi.fn() }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), getJSON: vi.fn(), postForm: vi.fn()  }));
 beforeEach(() => vi.mocked(getJSON).mockReset());
 
 describe('历史记录的视频定位', () => {

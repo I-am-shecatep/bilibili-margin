@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), nav: vi.fn() }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), getJSON: vi.fn(), nav: vi.fn()  }));
 import { getJSON, nav } from '../../src/content/api/http';
 import { folderPlayUrl, folderVideos, removeFolderVideo, transferFolderVideo, type Folder } from '../../src/content/api/fav';
 beforeEach(() => { vi.resetAllMocks(); vi.stubGlobal('document', { cookie: 'bili_jct=test-csrf' }); });

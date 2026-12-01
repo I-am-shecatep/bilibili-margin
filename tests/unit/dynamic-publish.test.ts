@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { publishDynamic, uploadDynamicImage, requireDynamicLogin } from '../../src/content/api/dynamic-publish';
 import { nav } from '../../src/content/api/http';
-vi.mock('../../src/content/api/http', () => ({ nav: vi.fn(async () => ({ isLogin: true })) }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), nav: vi.fn(async () => ({ isLogin: true })) }));
 const request = vi.fn();
 beforeEach(() => { vi.stubGlobal('document', { cookie: 'bili_jct=fixture-csrf' }); vi.stubGlobal('fetch', request); request.mockReset(); vi.mocked(nav).mockResolvedValue({ isLogin: true } as any); });
 afterEach(() => vi.unstubAllGlobals());

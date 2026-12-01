@@ -4,7 +4,7 @@ import { getJSON, getWbi } from '../../src/content/api/http';
 import { followClassics, resetClassics } from '../../src/content/api/space';
 
 vi.mock('../../src/content/api/account', () => ({ account: vi.fn() }));
-vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), getWbi: vi.fn() }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), getJSON: vi.fn(), getWbi: vi.fn() }));
 
 const response = (data: unknown, code = 0) => new Response(JSON.stringify({ code, data }));
 const signal = () => new AbortController().signal;

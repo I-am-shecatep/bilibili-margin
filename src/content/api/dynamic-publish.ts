@@ -1,8 +1,7 @@
 import { decimalId, readJson } from '../../shared/json';
-import { nav } from './http';
+import { csrf, nav, https } from './http';
 
 export interface DynamicPicture { img_src: string; img_width: number; img_height: number; img_size: number }
-const csrf = () => document.cookie.match(/(?:^|;\s*)bili_jct=([^;]+)/)?.[1] ?? '';
 export function validateDynamicImage(file: Pick<File, 'type' | 'size'>): void {
   if (!['image/jpeg', 'image/png', 'image/gif'].includes(file.type)) throw new Error('请选择 JPG、PNG 或 GIF 图片');
   if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('单张图片不能超过 10 MB');
@@ -19,7 +18,7 @@ export async function uploadDynamicImage(file: File, biz: 'draw' | 'new_dyn' = '
   const reply = await readJson(response);
   if (reply.code !== 0) throw new Error(reply.message || '图片上传失败');
   const data = reply.data;
-  let url: URL; try { url = new URL(String(data?.image_url).replace(/^http:/, 'https:')); } catch { throw new Error('图片上传结果无效'); }
+  let url: URL; try { url = new URL(https(data?.image_url)); } catch { throw new Error('图片上传结果无效'); }
   if (url.protocol !== 'https:' || !/(^|\.)(hdslb\.com|biliimg\.com)$/.test(url.hostname) || !(data.image_width > 0 && data.image_height > 0)) throw new Error('图片上传结果无效');
   return { img_src: url.href, img_width: data.image_width, img_height: data.image_height, img_size: Number.isFinite(data.img_size) ? data.img_size : file.size / 1024 };
 }

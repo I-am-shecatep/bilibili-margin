@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), postForm: vi.fn(), postJSON: vi.fn() }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), getJSON: vi.fn(), postForm: vi.fn(), postJSON: vi.fn()  }));
 import { getJSON } from '../../src/content/api/http';
 import { dynReplies } from '../../src/content/api/dyn';
 describe('评论接口公开属地', () => {
