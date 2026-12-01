@@ -465,7 +465,8 @@ html.margin-wcard.margin-watch .bpx-player-container:not([data-screen]) .bpx-pla
 html.margin-wcard.margin-watch .bpx-player-container[data-screen="normal"] .bpx-player-video-area { border-radius: var(--m-wcard-player-radius) var(--m-wcard-player-radius) 0 0; }
 html.margin-wcard.margin-watch .bpx-player-sending-area,
 html.margin-wcard.margin-watch .bpx-player-sending-area .bpx-player-sending-bar { border-radius: 0 !important; background: transparent !important; }
-html.margin-wcard.margin-watch .bpx-player-sending-area { border-bottom: 1px solid var(--m-line, rgb(127 127 127 / .14)); }
+/* 全屏时发送栏收为零高，卡片分隔线会在进度条下方额外占用 1px。 */
+html.margin-wcard.margin-watch:not(.margin-webscreen) .bpx-player-sending-area { border-bottom: 1px solid var(--m-line, rgb(127 127 127 / .14)); }
 html.margin-watch :is(.left-container, .playlist-container--left) > .video-toolbar-container,
 html.margin-watch :is(.left-container, .playlist-container--left) > .video-desc-container,
 html.margin-watch :is(.left-container, .playlist-container--left) > .video-tag-container,
