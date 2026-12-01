@@ -1,9 +1,12 @@
 /** 减少动画的统一判断：用户设置（html.margin-reduce）或系统偏好任一为真 */
-const MQ = matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+const motionPreference = matchMedia(reducedMotionQuery);
+// 动画帧会同步读取 matches。为 change 保留独立查询，避免 Chromium 内容脚本漏掉通知。
+const motionChanges = matchMedia(reducedMotionQuery);
 const EVENT = 'margin:motion';
 const UI_EVENT = 'margin:ui-motion';
 
-export const prefersReducedMotion = (): boolean => MQ.matches;
+export const prefersReducedMotion = (): boolean => motionPreference.matches;
 
 export const userReducedMotion = (): boolean =>
   document.documentElement.classList.contains('margin-reduce');
@@ -35,6 +38,6 @@ export function setUserReducedMotion(on: boolean): void {
 /** 订阅用户开关或系统偏好变化；可移除的组件通过返回函数解除订阅。 */
 export function onMotionChange(fn: () => void): () => void {
   document.addEventListener(EVENT, fn);
-  MQ.addEventListener('change', fn);
-  return () => { document.removeEventListener(EVENT, fn); MQ.removeEventListener('change', fn); };
+  motionChanges.addEventListener('change', fn);
+  return () => { document.removeEventListener(EVENT, fn); motionChanges.removeEventListener('change', fn); };
 }
