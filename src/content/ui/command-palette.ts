@@ -296,6 +296,8 @@ export function createCommandPalette(commands: Command[]): Palette {
     }
     concealOrigin();
     el.dataset.open = 'true';
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(q.length, q.length);
     openFrame = requestAnimationFrame(() => {
       if (to) {
         setBox(to, toRadius, toShape);
@@ -305,7 +307,6 @@ export function createCommandPalette(commands: Command[]): Palette {
         }, 360 * animK + 40);
       }
       render();
-      input.focus(); input.setSelectionRange(q.length, q.length);
     });
     if (q) input.dispatchEvent(new Event('input'));
     fetchHot();
