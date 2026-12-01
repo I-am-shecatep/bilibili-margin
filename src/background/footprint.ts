@@ -10,9 +10,16 @@ export async function handleFootprint(m: FpMessage): Promise<unknown> {
   const v = await chrome.storage.local.get([ACTIVITY_KEY, SLOTS_KEY, LEGACY_ACTIVITY_KEY, MIGRATED_KEY]);
   const current = sanitizeActivity(v[ACTIVITY_KEY]);
   const raw: unknown = v[ACTIVITY_KEY];
+  const legacy = sanitizeActivity(v[LEGACY_ACTIVITY_KEY]);
+  if (m.op === 'export') {
+    // Backups keep the raw recovery data. Include any legacy days still waiting for migration.
+    const snapshot = v[MIGRATED_KEY] !== true && legacy && (raw == null || current)
+      ? { ...(raw as Activity | undefined), ...mergeActivity(current ?? {}, legacy) }
+      : raw ?? {};
+    return { ok: true, data: snapshot };
+  }
   if (raw !== null && raw !== undefined && !current) throw new Error('本机足迹数据格式异常，请先导出备份');
   const data: Activity = current ?? {};
-  const legacy = sanitizeActivity(v[LEGACY_ACTIVITY_KEY]);
   if (legacy && v[MIGRATED_KEY] !== true) {
     // A heartbeat may already have created today's record. Merge, never replace it.
     mergeActivity(data, legacy);

@@ -32,6 +32,7 @@ jobs:
         run: |
           SMOKE_OUT=smoke-artifacts/search-exact node tests/search-exact.mjs
           SMOKE_OUT=smoke-artifacts/search-return node tests/search-return.mjs
+          SMOKE_OUT=smoke-artifacts/search-controls node tests/search-controls.mjs
           SMOKE_OUT=smoke-artifacts/hover-list-feedback node tests/hover-list-feedback.mjs
           SMOKE_OUT=smoke-artifacts/page-redesign node tests/page-redesign.mjs
           SMOKE_OUT=smoke-artifacts/feed-follow-avatars node tests/feed-follow-avatars.mjs
@@ -165,6 +166,10 @@ jobs:
         run: node tests/sun-moon.mjs
         env:
           SMOKE_OUT: smoke-artifacts/sun-moon
+      - name: Control materials and backup reliability
+        run: |
+          SMOKE_OUT=smoke-artifacts/materials node tests/materials.mjs
+          SMOKE_OUT=smoke-artifacts/reliability node tests/reliability.mjs
       - name: Private message images and emojis
         run: npm run test:message-media
         env:

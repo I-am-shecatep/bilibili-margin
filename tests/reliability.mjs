@@ -25,8 +25,10 @@ async function pageFor(kind) {
   await page.evaluate(() => {
     window.store = {}; window.failSettings = false; window.fpMode = 'ok'; window.imports = [];
     window.chrome = { runtime: {
+      id: 'offline-extension',
       getManifest: () => ({ version: '0.60.25', version_name: '0.6.25' }),
       sendMessage: async m => {
+        if (m.margin === 'settings') return { settings: await review.writeSettings(m) };
         if (m.margin === 'fp' && m.op === 'import') {
           window.imports.push(m);
           if (window.fpMode === 'reject') return { ok: false, error: '模拟磁盘写入失败' };
@@ -57,6 +59,17 @@ async function check(name, run) {
   catch (e) { results.push({ name, passed: false, error: e.message }); }
 }
 try {
+  await check('relative time switches at 30 days in lists and 7 days in hover previews', async () => {
+    const page = await pageFor('settings');
+    await page.clock.setFixedTime(new Date('2026-11-30T12:00:00Z'));
+    const labels = await page.evaluate(() => {
+      const now = Date.now() / 1000, day = 86400;
+      return [review.fmtAgo(now-30*day+1), review.fmtAgo(now-30*day),
+        review.ago(now-7*day+1), review.ago(now-7*day), review.ago(now-7*day, '站点日期')];
+    });
+    assert.deepEqual(labels, ['29 天前', '10-31', '6 天前', '11 月 23 日', '站点日期']);
+    await page.close();
+  });
   for (const kind of ['settings', 'favorites']) await check(`${kind}: focus stays inside dialog and restores`, async () => {
     const page = await pageFor(kind), dialog = page.getByRole('dialog');
     const first = kind === 'settings' ? dialog.getByRole('searchbox', { name: '搜索设置' }) : dialog.getByRole('button', { name: '关闭', exact: true });
@@ -101,7 +114,11 @@ try {
     await page.getByRole('searchbox', { name: '搜索设置' }).fill('导入');
     await page.evaluate(()=>{window.fpMode='timeout';}); page.on('dialog',d=>d.accept());
     await page.getByLabel('选择要导入的备份文件').setInputFiles({name:'timeout.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'margin',settings:{theme:'light'},activity:{'2026-11-01':{s:120}}}))});
-    await page.waitForFunction(()=>window.imports.length===1); await page.clock.fastForward(8100);
+    await page.waitForFunction(()=>window.imports.length===1);
+    for (let attempt=0; attempt<3; attempt++) {
+      await page.clock.fastForward(8100);
+      await page.clock.fastForward(650);
+    }
     const state=await page.evaluate(()=>({text:document.querySelector('#fixture').shadowRoot.querySelector('.toast')?.textContent,settings:store['margin:settings']}));
     assert.match(state.text,/导入失败.*超时/);assert.equal(state.settings,undefined);
     assert(!await page.getByRole('button',{name:'导入',exact:true}).isDisabled());await page.close();

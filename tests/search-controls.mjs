@@ -3,7 +3,7 @@ import { build } from 'vite';
 import { chromium } from 'playwright';
 import { readFileSync,mkdirSync,writeFileSync } from 'node:fs';
 import { resolve,join } from 'node:path';
-const out=resolve('delivery/search-input-regression');mkdirSync(out,{recursive:true});
+const out=resolve(process.env.SMOKE_OUT || 'delivery/search-input-regression');mkdirSync(out,{recursive:true});
 const built=await build({configFile:false,publicDir:false,logLevel:'error',build:{write:false,minify:false,lib:{entry:'tests/search-controls-entry.ts',name:'searchControls',formats:['iife']}}});
 const code=(Array.isArray(built)?built[0]:built).output.find(x=>x.type==='chunk').code;
 const browser=await chromium.launch({channel:'chromium',headless:true}),checks=[],errors=[];
@@ -16,12 +16,15 @@ try{
  await page.waitForFunction(()=>document.querySelector('.search-input-wrap').style.backdropFilter.includes('url('));
  check('visible large search input receives lens profile',await page.locator('.search-input-wrap').getAttribute('data-material')==='lens');
  check('lens creates three-channel edge optics',await page.evaluate(()=>{const el=document.querySelector('.search-input-wrap');const id=el.style.backdropFilter.match(/#([^\s)"']+)/)[1];return document.getElementById(id).querySelectorAll('feDisplacementMap').length===3;}));
+ const oldLens=await page.locator('.search-input-wrap').evaluate(el=>el.style.backdropFilter.match(/#([\w-]+)/)[1]);
  await page.getByRole('textbox',{name:'搜索视频'}).fill('新的关键词');await page.keyboard.press('Enter');check('original input and Enter submission preserved',await page.evaluate(()=>window.submits===1));
  await page.screenshot({path:join(out,'liquid.png')});
  await page.evaluate(()=>document.documentElement.dataset.marginGlass='soft');await page.waitForFunction(()=>!document.querySelector('.search-input-wrap').style.backdropFilter.includes('url('));check('frosted mode remains selectable',await page.locator('.search-input-wrap').evaluate(el=>getComputedStyle(el).backdropFilter.includes('blur(')));
  await page.evaluate(()=>document.documentElement.dataset.marginGlass='flat');await page.waitForFunction(()=>document.querySelector('.search-input-wrap').style.backdropFilter==='none');check('flat mode removes refraction',true);
  await page.evaluate(()=>{document.documentElement.dataset.marginGlass='liquid';const old=document.querySelector('.search-input-wrap');const next=old.cloneNode(true);next.removeAttribute('style');next.removeAttribute('data-material');next.removeAttribute('data-margin-search-controls');old.replaceWith(next);});await page.waitForFunction(()=>document.querySelector('.search-input-wrap').style.backdropFilter.includes('url('));
- check('native hydration replacement receives exactly one new lens',await page.locator('.search-input-wrap[data-material="lens"]').count()===1&&await page.locator('filter[id^="lg-"]:not(#lg-bar):not(#lg-thumb)').count()===2);
+ const lenses=await page.locator('filter').evaluateAll(filters=>filters.filter(f=>f.querySelectorAll('feDisplacementMap').length===3).map(f=>f.id));
+ const newLens=await page.locator('.search-input-wrap[data-material="lens"]').evaluate(el=>el.style.backdropFilter.match(/#([\w-]+)/)[1]);
+ check('native hydration replacement receives exactly one new lens',lenses.length===1&&lenses[0]===newLens&&newLens!==oldLens&&await page.locator('#'+oldLens).count()===0);
  await page.evaluate(()=>window.release());check('cleanup removes observers artwork and element decoration',await page.locator('svg[data-margin-glass-filters]').count()===0&&!await page.locator('.search-input-wrap').getAttribute('data-material'));
  check('no uncaught errors',errors.length===0);console.log(JSON.stringify({passed:checks.length,errors}));
 }finally{writeFileSync(join(out,'report.json'),JSON.stringify({passed:checks.length,checks,errors,scope:'Native-shaped input with actual source decorator in Chromium; local rendering and form submission only.'},null,2));await browser.close();}

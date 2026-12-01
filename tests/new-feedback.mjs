@@ -22,6 +22,9 @@ try {
   const settings = page.getByRole('dialog', { name: '设置', exact: true });
   await settings.getByRole('tab', { name: '隐私与数据', exact: true }).click();
   await check('138-export-produces-a-real-versioned-backup', async () => {
+    await worker.evaluate(() => chrome.storage.local.set({
+      'margin:activity-migrated-v2': false, 'margin-activity-v1': { '2026-01-05': { s: 120, f: '09:15' } },
+    }));
     const downloaded = page.waitForEvent('download', { timeout: 3000 });
     await settings.getByRole('button', { name: '导出', exact: true }).click();
     const file = await downloaded;
@@ -31,6 +34,7 @@ try {
     assert.equal(filename[1], manifest.version_name || manifest.version);
     const body = JSON.parse(readFileSync(await file.path(), 'utf8'));
     assert.equal(body.app, 'margin'); assert.equal(body.format, 1); assert.equal(body.settings.theme, 'dark');
+    assert.deepEqual(body.activity['2026-01-05'], { s: 120, f: '09:15' });
     assert.equal(await file.failure(), null);
   });
   await page.goto('https://t.bilibili.com/');
