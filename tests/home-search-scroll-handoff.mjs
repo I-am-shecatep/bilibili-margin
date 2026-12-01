@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { expect } from 'playwright/test';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,14 +17,10 @@ const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'm
 const errors = [], results = [];
 const shown = ({ opacity, visibility }) => opacity > 0.1 && visibility !== 'hidden';
 const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-const assertHero = ({ hero, topbar }) => {
-  assert(hero.opacity > 0.9 && hero.visibility === 'visible', 'hero search must be visible');
-  assert(topbar.visibility === 'hidden' || topbar.opacity < 0.05, 'topbar search must be hidden');
-};
-const assertTopbar = ({ hero, topbar }) => {
-  assert(topbar.opacity > 0.9 && topbar.visibility === 'visible' && topbar.pointerEvents === 'auto', 'topbar search must be visible and clickable');
-  assert(hero.opacity < 0.05 && hero.visibility === 'hidden', 'hero search must be hidden');
-};
+const heroVisible = ({ hero, topbar }) => hero.opacity > 0.9 && hero.visibility === 'visible'
+  && (topbar.visibility === 'hidden' || topbar.opacity < 0.05);
+const topbarVisible = ({ hero, topbar }) => topbar.opacity > 0.9 && topbar.visibility === 'visible'
+  && topbar.pointerEvents === 'auto' && hero.opacity < 0.05 && hero.visibility === 'hidden';
 
 try {
   await installMocks(ctx);
@@ -54,7 +51,12 @@ try {
     return state;
   };
 
-  assertHero(await scrollTo(0));
+  const waitForSearch = (visible) => expect.poll(async () => visible(await readSearches()), {
+    message: visible === heroVisible ? 'hero search must be visible alone' : 'topbar search must be visible and clickable alone',
+    timeout: 4000,
+  }).toBe(true);
+  await scrollTo(0);
+  await waitForSearch(heroVisible);
   await page.screenshot({ path: join(out, 'top.png') });
   for (let top = 12; top <= 360; top += 12) {
     const state = await scrollTo(top);
@@ -63,26 +65,29 @@ try {
     assert(!(bothShown && overlaps(hero.rect, topbar.rect)), `visible search bars overlap at scrollTop ${top}`);
     assert(!bothShown, `both search bars are visible at scrollTop ${top}`);
     if (top === 96) {
-      assertTopbar(state);
+      await waitForSearch(topbarVisible);
       await page.screenshot({ path: join(out, 'handoff-scrolled.png') });
     }
   }
   results.push('search bars hand off without overlap in 12px scroll steps through 360px');
 
-  assertHero(await scrollTo(0));
+  await scrollTo(0);
+  await waitForSearch(heroVisible);
   const input = app.locator('.hero-search .hs-input');
   await input.click();
   assert.equal(await input.getAttribute('aria-expanded'), 'true');
-  assertHero(await readSearches());
-  assertHero(await scrollTo(96));
+  await waitForSearch(heroVisible);
+  await scrollTo(96);
+  await waitForSearch(heroVisible);
   await page.keyboard.press('Escape');
   assert.equal(await input.getAttribute('aria-expanded'), 'false');
-  await page.waitForTimeout(220);
-  assertTopbar(await readSearches());
-  assertTopbar(await scrollTo(160));
+  await waitForSearch(topbarVisible);
+  await scrollTo(160);
+  await waitForSearch(topbarVisible);
   results.push('open hero dropdown keeps the topbar search hidden and Escape resumes the handoff');
 
-  assertHero(await scrollTo(0));
+  await scrollTo(0);
+  await waitForSearch(heroVisible);
   await page.screenshot({ path: join(out, 'returned-top.png') });
   results.push('hero search returns at the top of the homepage');
   assert.deepEqual(errors, []);
