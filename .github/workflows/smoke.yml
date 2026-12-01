@@ -340,6 +340,10 @@ jobs:
           node tests/firefox-message-extension.mjs
         env:
           SMOKE_OUT: privacy-performance/message-editor
+      - name: Firefox isolated content-script routes and interoperability
+        run: node tests/firefox-interop.mjs
+        env:
+          SMOKE_OUT: privacy-performance/firefox-interop
       - name: Folder scaling, header glass rim, capsule alignment and favorites search
         run: node tests/quick-fixes-263-237-219-261.mjs
         env:
