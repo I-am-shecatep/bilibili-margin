@@ -4,9 +4,23 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
-## Unreleased
+## [v0.7.7](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.7) · 2026-12-01 · In-Feed Polls, Reply Emotes & Likes, Command Button Toggle & Code Cleanup
 
-- Poll cards in the activity feed can be voted on directly: the card shows the poll title, every option and the participant count, and handles single / multiple choice, voted and ended states like Bilibili does. Previously the feed only showed the post text and the poll itself was only visible on the detail page. The native poll card inside opus detail pages now follows the MARGIN theme too.
+### Added
+
+- Poll cards in the activity feed can now be voted on directly (#286, #289): cards display the poll title, all options, and participant count, handling single/multi-choice, voted, and ended states like Bilibili while refreshing per-account state; native poll cards inside opus detail pages also follow the MARGIN theme.
+- Replies to Me in Message Center now renders Bilibili emotes, and inline replies support the emote picker and comment likes (#281).
+- Added an independent toggle under Settings → Search & Header to hide the search header command button (#282).
+
+### Changed
+
+- Consolidated shared internal modules and documentation: shared route predicates, DOM helpers, and storage keys (#284, #287), unified `csrf()`, `https()`, and `postForm()` exports in `api/http.ts` (#290), clarified redesign page scopes and serialized footprint exports (#283, #288), and added repository contribution and security guidelines.
+
+### Fixed
+
+- Preserved caret continuity and immediate typing when transitioning focus from the homepage search input to the command palette (#282).
+- Fixed the 1px gap below the web fullscreen progress bar (#285).
+- Fixed Firefox top-level content-script route detection, reduced-motion notifications independent of animation frames, and optional `refresh` handling in `createMessageComposer`.
 
 ## [v0.7.6](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.6) · 2026-11-29 · In-Page Video Modal, Settings Diff/Reset, Message Recall & 64-Bit ID Fixes
 
