@@ -35,6 +35,8 @@ export interface Dyn {
   badge?: string;
   /** 未解锁的充电专属动态、受限或失效动态占位（MAJOR_TYPE_BLOCKED / MAJOR_TYPE_UPOWER_COMMON / MAJOR_TYPE_NONE） */
   blocked?: { title: string; hint: string; url: string; action?: string; charging?: boolean };
+  /** 动态里带的投票（正文里的 RICH_TEXT_NODE_TYPE_VOTE 节点，或老接口的 major.vote）；只记 id，选项和票数要单独请求 */
+  vote?: { id: string; title?: string };
   orig?: Dyn | null;
   stat: { comment: number; forward: number; like: number };
   url: string;
@@ -157,8 +159,14 @@ export function toDyn(it: any): Dyn | null {
     }
   }
   if (it.orig) out.orig = toDyn(it.orig);
+  const vote = major.vote ?? (desc?.rich_text_nodes ?? []).find((n: any) => n.type === 'RICH_TEXT_NODE_TYPE_VOTE');
+  if (vote && !out.blocked) {
+    const link = httpUrl(vote.jump_url, 'https://www.bilibili.com');
+    const id = positiveId(vote.vote_id) ?? positiveId(vote.rid) ?? (link && positiveId(new URL(link).searchParams.get('vote_id')));
+    if (id) out.vote = { id: String(id), ...(vote.title ? { title: String(vote.title) } : {}) };
+  }
   const emptyBody = !out.title && !out.text && !out.video && !out.pics.length
-    && !out.article && !out.live && !out.link && !out.attachment && !out.reserve && !out.orig && !out.blocked;
+    && !out.article && !out.live && !out.link && !out.attachment && !out.reserve && !out.vote && !out.orig && !out.blocked;
   if (emptyBody) {
     const pubAction = cleanText(a.pub_action);
     const charging = it.basic?.is_only_fans === true
@@ -183,6 +191,61 @@ export function toDyn(it: any): Dyn | null {
     }
   }
   return out;
+}
+
+/* ---- 投票（bilibli-API-collect 没收录，字段来自 opus 页 bundle 和真实响应） ---- */
+export interface VoteOption { idx: number; desc: string; img?: string; cnt: number; mine: boolean }
+export interface VoteInfo {
+  id: string; title: string; desc: string; multi: boolean; choiceCount: number;
+  joinNum: number; endAt: number; ended: boolean;
+  options: VoteOption[]; myVotes: number[];
+}
+
+function markVotes(info: VoteInfo, picks: unknown): VoteInfo {
+  const selected = new Set(Array.isArray(picks) ? picks.map(Number) : []);
+  const options = info.options.map(o => ({ ...o, mine: selected.has(o.idx) }));
+  return { ...info, options, myVotes: options.filter(o => o.mine).map(o => o.idx) };
+}
+
+export function normalizeVote(raw: any, now = Date.now()): VoteInfo {
+  const options: VoteOption[] = (Array.isArray(raw?.options) ? raw.options : [])
+    .filter((o: any) => o && (o.opt_idx ?? o.idx) != null)
+    .map((o: any) => ({ idx: Number(o.opt_idx ?? o.idx), desc: String(o.opt_desc ?? o.desc ?? ''), img: https(o.img_url) || undefined, cnt: Math.max(0, Number(o.cnt ?? o.vote_num) || 0), mine: false }))
+    .filter((o: VoteOption) => Number.isSafeInteger(o.idx) && o.idx >= 0 && (o.desc || o.img)).sort((a: VoteOption, b: VoteOption) => a.idx - b.idx);
+  const end = Number(raw?.end_time) || 0;
+  const endAt = end > 1e12 ? end : end * 1000;
+  const choiceCount = Math.min(options.length, Math.max(1, Math.floor(Number(raw?.choice_cnt) || 1)));
+  return markVotes({
+    id: decimalId(positiveId(raw?.vote_id)) ?? '', title: String(raw?.title ?? ''), desc: String(raw?.desc ?? ''),
+    multi: choiceCount > 1, choiceCount, joinNum: Math.max(0, Number(raw?.join_num) || 0), endAt,
+    ended: endAt > 0 && endAt <= now, options, myVotes: [],
+  }, raw?.my_votes);
+}
+
+/** B 站有时省略 my_votes。每个已登录账号和投票独占一个扩展存储键，避免跨账号读取或覆盖其他投票。 */
+function voteKey(mid: BiliId, id: string): string { return `margin:vote:${mid}:${id}`; }
+
+export async function voteInfo(voteId: string, dynamicId: string, mid?: BiliId): Promise<VoteInfo> {
+  const data = await getJSON<{ vote_info: unknown }>('/x/vote/vote_info', { vote_id: voteId, platform: 'web', mobi_app: 'web', dynamic_id: dynamicId });
+  const info = normalizeVote(data?.vote_info);
+  if (info.id !== voteId || !info.options.length) throw new Error('投票详情暂不可用');
+  if (!mid || !positiveId(mid)) return info;
+  const key = voteKey(mid, voteId);
+  try {
+    if (info.myVotes.length) await chrome.storage.local.set({ [key]: info.myVotes });
+    else return markVotes(info, (await chrome.storage.local.get(key))[key]);
+  } catch { /* 本地存储不可用时仍可显示服务器结果。 */ }
+  return info;
+}
+
+/** B 站用 JSON 接收选项，csrf 放在查询串。服务端确认成功后，即使省略结果也保留已提交状态。 */
+export async function castVote(current: VoteInfo, votes: number[], mid: BiliId): Promise<VoteInfo> {
+  const data = await postJSON<{ vote_info?: unknown }>('/x/vote/do_vote', { vote_id: current.id, votes });
+  const returned = normalizeVote(data?.vote_info);
+  const result = returned.id === current.id && returned.options.length ? returned : current;
+  const info = result.myVotes.length ? result : markVotes(result, votes);
+  try { await chrome.storage.local.set({ [voteKey(mid, current.id)]: info.myVotes }); } catch { /* 保留本页的成功状态。 */ }
+  return info;
 }
 
 /** 与原生预约卡使用同一接口，状态和人数以服务器返回值为准。 */
