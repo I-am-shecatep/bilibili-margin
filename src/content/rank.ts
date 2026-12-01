@@ -1,4 +1,5 @@
 import type { BiliId } from '../shared/json';
+import { parseClock, parseCount } from '../shared/parse';
 /**
  * X 式重排（v0.48 实验，用户：x 式的推流方式）。思路照 X 开源推荐的三段：
  *   召回：B 站给的推荐（网页或 App）+ 关注的人 48 小时内的新稿（站内 / in-network）；
@@ -61,15 +62,13 @@ function getTaste(): Promise<Taste> {
   return taste;
 }
 
-const parseCount = (s: string) => { const m = /([\d.]+)\s*(万|亿)?/.exec(s || ''); return m ? Math.round(parseFloat(m[1]) * (m[2] === '亿' ? 1e8 : m[2] === '万' ? 1e4 : 1)) : 0; };
-const parseDur = (s: string) => (s || '').split(':').reduce((a, x) => a * 60 + (Number(x) || 0), 0);
 
 /** 关注的人 48 小时内的视频动态，一次会话取一页，分批混进推荐 */
 function loadFresh(): Promise<void> {
   freshP ??= followFeed('video', '').then((r) => {
     const cut = Date.now() / 1000 - 48 * 3600;
     fresh = r.list.filter((d) => d.video?.bvid && d.ts >= cut).map((d) => ({
-      bvid: d.video!.bvid, cid: 0, title: d.video!.title, cover: d.video!.cover, duration: parseDur(d.video!.dur),
+      bvid: d.video!.bvid, cid: 0, title: d.video!.title, cover: d.video!.cover, duration: parseClock(d.video!.dur),
       author: d.author, mid: d.mid, face: d.face, views: parseCount(d.video!.play), danmaku: 0, pubdate: d.ts, reason: '关注 · 新稿',
     }));
   }).catch(() => { fresh = []; });

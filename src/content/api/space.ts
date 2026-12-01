@@ -4,6 +4,7 @@ import { CLASSIC_SOURCES, normalizeClassicSources, type ClassicSource } from '..
 import { account } from './account';
 import { mediaVideo } from './fav';
 import { getJSON, getWbi, https as toHttps } from './http';
+import { parseClock } from '../../shared/parse';
 import type { Video } from './feed';
 
 export interface SpaceInfo {
@@ -186,7 +187,7 @@ export async function spaceVideos(mid: BiliId, pn: number, order: VideoOrder, ke
   if (kind === 'charging') params.special_type = 'charging';
   const d = await getWbi<any>('/x/space/wbi/arc/search', params, signal);
   const list: Video[] = (d.list?.vlist ?? []).map((v: any) => ({
-    bvid: v.bvid, cid: 0, title: v.title, cover: https(v.pic), duration: parseLen(v.length),
+    bvid: v.bvid, cid: 0, title: v.title, cover: https(v.pic), duration: parseClock(v.length),
     author: v.author, mid: v.mid, face: '', views: Number(v.play) || 0, danmaku: v.video_review ?? 0, pubdate: v.created ?? 0,
     coop: v.is_union_video === 1 || undefined,
     // v0.51：充电专属等封面角标（B 站评论：插件页看不到充电专属标记）——接口给 elec_arc_badge 文案，
@@ -211,10 +212,6 @@ export async function spaceRecent(mid: BiliId, kind: Recent, signal?: AbortSigna
     bvid: v.bvid || `av${v.aid}`, cid: v.cid ?? 0, title: v.title ?? '', cover: https(v.pic), duration: Number(v.duration) || 0,
     author: v.owner?.name ?? '', mid: v.owner?.mid ?? 0, face: https(v.owner?.face), views: v.stat?.view ?? 0, danmaku: v.stat?.danmaku ?? 0, pubdate: v.pubdate ?? 0,
   }));
-}
-
-function parseLen(s: string): number {
-  return String(s || '').split(':').reduce((a, x) => a * 60 + (Number(x) || 0), 0);
 }
 
 /** 关注 / 取关（act 1 关注，2 取关） */
