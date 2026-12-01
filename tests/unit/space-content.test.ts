@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { spaceArticles, spaceAudio } from '../../src/content/api/space-content';
 import { publicFolders, publicFolder } from '../../src/content/api/fav';
 import { getJSON, nav } from '../../src/content/api/http';
-vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), nav: vi.fn() }));
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), getJSON: vi.fn(), nav: vi.fn()  }));
 beforeEach(() => { vi.mocked(getJSON).mockReset(); vi.mocked(nav).mockReset(); vi.mocked(nav).mockResolvedValue({ isLogin: false, wbi_img: { img_url: '', sub_url: '' } }); });
 
 describe('空间图文、音频与公开收藏夹', () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({ getJSON: vi.fn(), getWbi: vi.fn() }));
-vi.mock('../../src/content/api/http', () => api);
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), ...api }));
 beforeEach(() => { vi.resetModules(); api.getJSON.mockReset(); api.getWbi.mockReset(); });
 
 afterEach(() => vi.useRealTimers());

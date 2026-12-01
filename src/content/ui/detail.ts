@@ -13,7 +13,7 @@ import { positiveId, type BiliId } from '../../shared/json';
 import { h, icon, ICONS, fmtCount, guardTyping } from '../dom';
 import { getJSON } from '../api/http';
 import { spaceVideos, follow } from '../api/space';
-import { csrf, https } from './shell';
+import { csrf, https } from '../api/http';
 import { skinComments } from './comment-skin';
 import { onUiMotionChange, uiReducedMotion } from '../motion';
 import type { Video } from '../api/feed';

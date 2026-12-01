@@ -1,5 +1,5 @@
 import { readJson, positiveId, type BiliId } from '../../shared/json';
-import { getJSON, getWbi } from './http';
+import { csrf, getJSON, getWbi, https } from './http';
 export { searchHistory, rememberSearch, forgetSearch } from './search-history';
 /** 搜索联想、热搜、稍后再看——都是 B 站网页端自己在用的接口（只允许 www.bilibili.com 跨域） */
 export interface Suggest { term: string; html: string }
@@ -31,7 +31,6 @@ export function hotSearch(): Promise<Hot[]> {
   return hotCache;
 }
 
-const csrf = () => document.cookie.match(/(?:^|;\s*)bili_jct=([^;]+)/)?.[1] ?? '';
 
 /** 加入稍后再看；未登录返回 false */
 export async function addWatchLater(bvid: string): Promise<{ ok: boolean; msg: string }> {
@@ -57,7 +56,7 @@ export async function watchLater(): Promise<LaterItem[] | null> {
   if (b.code !== 0) throw new Error(b.message || `code ${b.code}`);
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   return ((b.data?.list ?? []) as any[]).map((v) => ({
-    aid: v.aid, bvid: v.bvid, title: v.title, cover: (v.pic ?? '').replace(/^http:/, 'https:'), duration: v.duration ?? 0,
+    aid: v.aid, bvid: v.bvid, title: v.title, cover: https(v.pic), duration: v.duration ?? 0,
     progress: v.progress ?? 0, author: v.owner?.name ?? '', mid: v.owner?.mid ?? 0, addAt: v.add_at ?? 0,
   }));
 }

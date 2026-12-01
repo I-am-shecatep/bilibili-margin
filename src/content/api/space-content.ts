@@ -1,11 +1,10 @@
 import { type BiliId } from '../../shared/json';
-import { getJSON } from './http';
+import { getJSON, https } from './http';
 
 export interface SpaceContent {
   id: string; title: string; cover: string; url: string;
   author?: string; duration?: number; views?: number; likes?: string; published?: number;
 }
-const https = (url: unknown) => String(url || '').replace(/^http:/, 'https:').replace(/^\/\//, 'https://');
 
 export async function spaceArticles(mid: BiliId, offset: string): Promise<{ list: SpaceContent[]; offset: string; more: boolean }> {
   const data = await getJSON<{

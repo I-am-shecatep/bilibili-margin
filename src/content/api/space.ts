@@ -3,7 +3,7 @@ import { positiveId, readJson, type BiliId } from '../../shared/json';
 import { CLASSIC_SOURCES, normalizeClassicSources, type ClassicSource } from '../../shared/settings';
 import { account } from './account';
 import { mediaVideo } from './fav';
-import { getJSON, getWbi } from './http';
+import { getJSON, getWbi, https as toHttps } from './http';
 import type { Video } from './feed';
 
 export interface SpaceInfo {
@@ -27,7 +27,7 @@ const https = (u: unknown) => {
   const s = String(u ?? '').trim();
   if (!s) return '';
   if (/^bfs\//.test(s) || /^\/bfs\//.test(s)) return `https://i0.hdslb.com/${s.replace(/^\//, '')}`;
-  return s.replace(/^\/\//, 'https://').replace(/^http:/, 'https:');
+  return toHttps(s);
 };
 
 export async function spaceInfo(mid: BiliId, onBasic?: (info: SpaceInfo) => void): Promise<SpaceInfo> {

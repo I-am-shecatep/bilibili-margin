@@ -5,7 +5,8 @@ import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, ma
 import { dayBucket, fmtAgo, h, icon, ICONS } from '../dom';
 import { openLightbox } from './lightbox';
 import { toast } from './controls';
-import { csrf, PageShell } from './shell';
+import { PageShell } from './shell';
+import { csrf, https } from '../api/http';
 import { targetOfMsgCard } from '../filter-targets';
 import { createMessageComposer } from './message-composer';
 import { dynReplyLike } from '../api/dyn';
@@ -35,7 +36,7 @@ function noticeNodes(text: string): Node[] {
   let i = 0, m: RegExpExecArray | null;
   const link = (label: string, href: string) => {
     const url = httpUrl(href);
-    return url ? h('a', { href: url.replace(/^http:/, 'https:'), target: '_blank', rel: 'noopener' }, label) : document.createTextNode(label);
+    return url ? h('a', { href: https(url), target: '_blank', rel: 'noopener' }, label) : document.createTextNode(label);
   };
   while ((m = re.exec(text))) {
     if (m.index > i) out.push(document.createTextNode(text.slice(i, m.index)));

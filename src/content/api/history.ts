@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { positiveId, decimalId, type BiliId } from '../../shared/json';
 import { httpUrl } from '../../shared/url';
-import { getJSON, postForm } from './http';
+import { getJSON, postForm, https } from './http';
 
 export type HistKind = 'all' | 'archive' | 'live' | 'article';
 export interface HistItem {
@@ -10,7 +10,6 @@ export interface HistItem {
 }
 export interface Cursor { max: BiliId; view_at: number; business: string }
 
-const https = (u: unknown) => String(u ?? '').replace(/^\/\//, 'https://').replace(/^http:/, 'https:');
 
 function toItem(x: any): HistItem {
   const h = x.history ?? {};

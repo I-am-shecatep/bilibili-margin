@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ nav: vi.fn(), getJSON: vi.fn() }));
-vi.mock('../../src/content/api/http', () => mocks);
+vi.mock('../../src/content/api/http', async (importOriginal) => ({ ...await importOriginal<object>(), ...mocks }));
 beforeEach(() => {
   vi.resetModules();
   vi.stubGlobal('window', globalThis);

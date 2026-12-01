@@ -78,10 +78,13 @@ export async function getWbi<T>(path: string, params: Record<string, string | nu
   return body.data;
 }
 
-const csrfToken = () => document.cookie.match(/(?:^|;\s*)bili_jct=([^;]+)/)?.[1] ?? '';
+/** B 站的 csrf：bili_jct cookie */
+export const csrf = () => document.cookie.match(/(?:^|;\s*)bili_jct=([^;]+)/)?.[1] ?? '';
+/** 图片 / 链接地址补 https：协议相对 // 和 http: 都改掉 */
+export const https = (u: unknown) => String(u ?? '').replace(/^\/\//, 'https://').replace(/^http:/, 'https:');
 /** 带 bili_jct CSRF 的表单 POST */
 export async function postForm<T>(path: string, form: Record<string, string | number>): Promise<T> {
-  const body = new URLSearchParams(Object.entries({ ...form, csrf: csrfToken() }).map(([k, v]) => [k, String(v)]));
+  const body = new URLSearchParams(Object.entries({ ...form, csrf: csrf() }).map(([k, v]) => [k, String(v)]));
   const r = await fetch(`${API}${path}`, { method: 'POST', credentials: 'include', body });
   const j = await readJson(r);
   if (j.code !== 0) throw new Error(j.message || `code ${j.code}`);
@@ -90,7 +93,7 @@ export async function postForm<T>(path: string, form: Record<string, string | nu
 
 /** JSON 体 POST，csrf 走查询串（动态点赞 / 转发这类新接口） */
 export async function postJSON<T>(path: string, body: unknown, query: Record<string, string> = {}): Promise<T> {
-  const q = new URLSearchParams({ ...query, csrf: csrfToken() });
+  const q = new URLSearchParams({ ...query, csrf: csrf() });
   const r = await fetch(`${API}${path}?${q}`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await readJson(r);
   if (j.code !== 0) throw new Error(j.message || `code ${j.code}`);

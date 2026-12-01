@@ -1,5 +1,5 @@
-import { positiveId, decimalId, readJson, type BiliId } from '../../shared/json';
-import { getJSON, nav } from './http';
+import { positiveId, decimalId, type BiliId } from '../../shared/json';
+import { getJSON, nav, postForm, https } from './http';
 import type { Video } from './feed';
 
 export interface Folder { id: BiliId; title: string; count: number; cover: string; mid: BiliId; kind?: 'collected' | 'season'; /** 默认收藏夹不能删除 */ isDefault: boolean; isPrivate: boolean }
@@ -42,7 +42,7 @@ export async function folders(refreshLogin = false, page = 1): Promise<Folder[] 
   const n = await nav(refreshLogin);
   if (!n?.isLogin || !n.mid || !positiveId(n.mid)) return null;
   const data = await getJSON<{ list: any[] | null }>('/x/v3/fav/folder/created/list', { up_mid: n.mid, pn: page, ps: 50 });
-  return (data.list ?? []).filter(f => positiveId(f.id)).map((f) => ({ id: f.id, title: f.title, count: f.media_count, cover: String(f.cover || '').replace(/^http:/, 'https:'), mid: n.mid!, isDefault: (f.attr & 2) === 0, isPrivate: (f.attr & 1) === 1 }));
+  return (data.list ?? []).filter(f => positiveId(f.id)).map((f) => ({ id: f.id, title: f.title, count: f.media_count, cover: https(f.cover), mid: n.mid!, isDefault: (f.attr & 2) === 0, isPrivate: (f.attr & 1) === 1 }));
 }
 
 export async function collectedFolders(page = 1, refreshLogin = false): Promise<{ list: Folder[]; more: boolean } | null> {
@@ -56,7 +56,6 @@ export async function collectedFolders(page = 1, refreshLogin = false): Promise<
 }
 
 export const folderUrl = (f: Folder) => `https://space.bilibili.com/${f.mid}/favlist?fid=${f.id}${f.kind ? `&ftype=collect&ctype=${f.kind === 'season' ? 21 : 11}` : ''}`;
-const https = (url: unknown) => String(url || '').replace(/^http:/, 'https:').replace(/^\/\//, 'https://');
 export const mediaVideo = (m: any, upper = m.upper): Video => ({
   bvid: m.bvid, aid: positiveId(m.id), cid: positiveId(m.ugc?.first_cid) ?? 0, title: m.title,
   cover: https(m.cover), duration: m.duration ?? 0,
@@ -90,19 +89,10 @@ export async function folderVideos(
   return { list, more: !!data.has_more };
 }
 
-const csrf = () => document.cookie.match(/(?:^|;\s*)bili_jct=([^;]+)/)?.[1] ?? '';
-async function post<T>(path: string, form: Record<string, string | number>): Promise<T> {
-  const body = new URLSearchParams(Object.entries({ ...form, csrf: csrf() }).map(([k, v]) => [k, String(v)]));
-  const r = await fetch(`https://api.bilibili.com${path}`, { method: 'POST', credentials: 'include', body });
-  const j = await readJson(r);
-  if (j.code !== 0) throw new Error(j.message || `code ${j.code}`);
-  return j.data as T;
-}
-
 /** 新建收藏夹（B 站限制标题 20 字、简介 200 字） */
 export async function createFolder(title: string, isPrivate: boolean, intro = ''): Promise<Folder> {
   const n = await nav();
-  const d = await post<any>('/x/v3/fav/folder/add', { title, intro, privacy: isPrivate ? 1 : 0, cover: '' });
+  const d = await postForm<any>('/x/v3/fav/folder/add', { title, intro, privacy: isPrivate ? 1 : 0, cover: '' });
   if (!positiveId(d.id)) throw new Error('创建收藏夹返回的编号无效');
   return { id: d.id, title: d.title ?? title, count: 0, cover: '', mid: n.mid ?? 0, isDefault: false, isPrivate };
 }
@@ -110,14 +100,14 @@ export async function createFolder(title: string, isPrivate: boolean, intro = ''
 /** 删除收藏夹（连同里面的收藏记录，B 站不可恢复） */
 export async function deleteFolder(id: BiliId) {
   if (!positiveId(id)) throw new Error('收藏夹标识无效');
-  return post<unknown>('/x/v3/fav/folder/del', { media_ids: id });
+  return postForm<unknown>('/x/v3/fav/folder/del', { media_ids: id });
 }
 
 /** Remove one resource from this owned folder, without deleting the video or other favorites. */
 export async function removeFolderVideo(folder: BiliId, aid: BiliId): Promise<void> {
   if (!positiveId(aid)) throw new Error('视频标识缺失，请刷新收藏夹后重试');
   if (!positiveId(folder)) throw new Error('收藏夹标识无效');
-  await post('/x/v3/fav/resource/batch-del', { media_id: folder, resources: `${aid}:2` });
+  await postForm('/x/v3/fav/resource/batch-del', { media_id: folder, resources: `${aid}:2` });
 }
 
 /** 复用原站移动／复制接口；由服务器校验收藏夹归属。 */
@@ -128,7 +118,7 @@ export async function transferFolderVideo(action: 'move' | 'copy', source: Folde
   const n = await nav();
   const mid = decimalId(positiveId(n.mid));
   if (!n.isLogin || !mid || decimalId(source.mid) !== mid || decimalId(target.mid) !== mid) throw new Error('请选择自己的其他收藏夹');
-  await post(`/x/v3/fav/resource/${action}`, { src_media_id: from, tar_media_id: to, mid, resources: `${aid}:2`, platform: 'web' });
+  await postForm(`/x/v3/fav/resource/${action}`, { src_media_id: from, tar_media_id: to, mid, resources: `${aid}:2`, platform: 'web' });
 }
 
 export const folderPlayUrl = (f: Folder) => `https://www.bilibili.com/list/ml${f.id}?sid=${f.id}`;
