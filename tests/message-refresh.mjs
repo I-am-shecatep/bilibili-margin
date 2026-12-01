@@ -11,20 +11,32 @@ mkdirSync(out, { recursive: true });
 const ext = resolve(process.env.SMOKE_EXT || 'dist');
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'margin-msg-refresh-')), {
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }),
-  headless: true, viewport: { width: 1280, height: 800 },
+  headless: true, viewport: { width: 1280, height: 600 },
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
 });
 
 const results = [], errors = [];
 const now = Math.floor(Date.now() / 1000);
-const replyItem = (id, text, offset) => ({
-  id,
+const replyItem = (id, text, offset, video = 1) => ({
+  id, counts: 1, is_multi: 0,
   reply_time: now - offset,
-  user: { mid: 2000 + id, nickname: `读者${id}`, avatar: 'https://i0.hdslb.com/bfs/face/test.jpg' },
-  item: { type: 'video', title: `测试视频 ${id}`, source_content: text, target_reply_content: '原评论内容', uri: 'https://www.bilibili.com/video/BV1mdxN68E7F' },
+  user: { mid: 2000 + video, nickname: `读者${video}`, avatar: 'https://i0.hdslb.com/bfs/face/test.jpg' },
+  item: {
+    type: 'video', business: '视频', business_id: 1, subject_id: video, root_id: 0, target_id: 0, source_id: 3000 + id,
+    title: `测试视频 ${video}`, source_content: text, uri: `https://www.bilibili.com/video/av${video}`,
+  },
 });
-
-let unreadReply = 0;
+// 两个视频共 14 条新评论，接口给出六条通知，每条只附一份作者、正文和评论 ID。
+const newNotices = [
+  { ...replyItem(1, '第一页回复 1', 60), counts: 6, is_multi: 1 },
+  { ...replyItem(2, '第二个视频的评论', 120, 2), counts: 4 },
+  replyItem(3, '同一人同秒发的相同文字', 180),
+  replyItem(4, '同一人同秒发的相同文字', 180),
+  replyItem(5, '另一条一级评论', 240, 2),
+  { ...replyItem(6, '跨页交界的评论', 300, 2), id: '9007199254740993' },
+];
+const boundary = newNotices.at(-1);
+let unreadReply = 14;
 let latestReply = '';
 let replyCalls = 0;
 
@@ -32,26 +44,28 @@ try {
   await installMocks(ctx, (raw) => {
     const u = new URL(raw);
     if (u.pathname.endsWith('msgfeed/unread')) {
-      return { code: 0, data: { reply: unreadReply, at: 0, like: 0, sys_msg: 0 } };
+      return { code: 0, data: { reply: unreadReply, at: 0, like: 3, sys_msg: 0 } };
     }
     if (u.pathname.endsWith('single_unread')) {
       return { code: 0, data: { follow_unread: 0, unfollow_unread: 0 } };
     }
     if (u.pathname.endsWith('/x/msgfeed/reply')) {
       replyCalls++;
-      const cursorId = Number(u.searchParams.get('id') || 0);
-      if (!cursorId) {
+      if (!u.searchParams.has('id')) {
+        unreadReply = 0;
         const items = [
           ...(latestReply ? [replyItem(99, latestReply, 10)] : []),
-          ...Array.from({ length: 12 }, (_, i) => replyItem(1 + i, `第一页回复 ${i + 1}`, 60 + i * 60)),
+          ...newNotices,
         ];
-        return { code: 0, data: { items, cursor: { id: 12, time: now - 800, is_end: false } } };
+        return { code: 0, data: { items, cursor: { id: boundary.id, time: boundary.reply_time, is_end: false } } };
       }
+      assert.equal(u.searchParams.get('id'), boundary.id);
+      assert.equal(u.searchParams.get('reply_time'), String(boundary.reply_time));
       return {
         code: 0,
         data: {
-          items: Array.from({ length: 4 }, (_, i) => replyItem(20 + i, `第二页旧回复 ${i + 1}`, 1200 + i * 60)),
-          cursor: { id: 24, time: now - 1500, is_end: true },
+          items: [boundary, ...Array.from({ length: 6 }, (_, i) => replyItem(20 + i, `第二页旧回复 ${i + 1}`, 1200 + i * 60))],
+          cursor: { id: 25, time: now - 1500, is_end: true },
         },
       };
     }
@@ -62,17 +76,34 @@ try {
     'margin:settings': { intro: false, weather: false, footprint: false, bg: { mode: 'off' }, theme: 'dark', msgRemind: true },
   }));
 
-  const page = await ctx.newPage();
+  const home = ctx.pages()[0];
+  await home.goto('https://www.bilibili.com/');
+  const inbox = home.locator('.et-btn[href^="https://message.bilibili.com"]');
+  await inbox.locator('.et-badge').getByText('17', { exact: true }).waitFor();
+  await inbox.hover();
+  const replies = home.locator('.dp-row', { hasText: '回复我的' });
+  await replies.locator('.dp-count').getByText('14', { exact: true }).waitFor();
+  const [page] = await Promise.all([ctx.waitForEvent('page'), replies.click()]);
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('https://message.bilibili.com/#/reply', { waitUntil: 'domcontentloaded' });
   const root = page.locator('#margin-root');
   const app = root.locator('.app');
   await root.locator('.ms-text', { hasText: '第一页回复 1' }).first().waitFor();
+  const rows = root.locator('article.ms-row');
+  assert.deepEqual(await rows.locator('.ms-text').allTextContents(), newNotices.map(n => n.item.source_content));
+  assert.deepEqual(await rows.locator('.ms-obj').evaluateAll(links => links.map(a => a.href)),
+    newNotices.map(n => `${n.item.uri}#reply${n.item.source_id}`));
+  const summaries = (await rows.locator('.ms-verb').allTextContents()).slice(0, 2);
 
   // 1) 点击「加载更多」翻到第 2 页并往下滚，等待超过 10s 去抖窗口后触发被动聚焦刷新：
   //    不能清空已翻页列表或弹回顶部，同时仍应更新左侧未读红点。
   await root.locator('.ms-more').click();
   await root.locator('.ms-text', { hasText: '第二页旧回复 1' }).waitFor();
+  assert.deepEqual({ summaries, boundaryRows: await rows.filter({ hasText: boundary.item.source_content }).count() }, {
+    summaries: ['等人对我的视频发表了 6 条评论', '对我的视频发表了 4 条评论'], boundaryRows: 1,
+  });
+  assert.equal(await rows.count(), newNotices.length + 6);
+  assert.equal(await root.locator('.ms-more').isHidden(), true);
+  results.push('17 total unread, 14 replies on two videos, six feed notices with independent comment links and no repeated page boundary');
   await app.evaluate((el) => { el.scrollTop = 600; });
   const beforeScroll = await app.evaluate((el) => el.scrollTop);
   assert.ok(beforeScroll >= 500, `expected .app scrollTop >= 500, got ${beforeScroll}`);

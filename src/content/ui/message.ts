@@ -1,4 +1,5 @@
 import type { Settings } from '../../shared/settings';
+import { decimalId } from '../../shared/json';
 import { httpUrl } from '../../shared/url';
 import { nav } from '../api/http';
 import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, maxSeq, mergeMessages, messages, readAllMessages, readAllSessions, replies, replyNotice, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type ReplyTarget, type Session, type Unread } from '../api/msg';
@@ -317,6 +318,7 @@ export class MessageApp {
     this.pane.append(list, more);
     let cursor: Page['cursor'] = null;
     let bucket = '';
+    const seenReplyIds = new Set<string>();
     const fetcher = (c: Page['cursor']) => this.view === 'reply' ? replies(c) : this.view === 'at' ? ats(c) : this.view === 'like' ? likes(c) : system(csrf(), c);
     const load = async () => {
       more.disabled = true;
@@ -328,6 +330,11 @@ export class MessageApp {
         if (!first) this.feedPage++;
         list.querySelectorAll('.sk').forEach((n) => n.remove());
         p.list.forEach((n) => {
+          const id = n.kind === 'reply' ? decimalId(n.id) : undefined;
+          if (id && id !== '0') {
+            if (seenReplyIds.has(id)) return;
+            seenReplyIds.add(id);
+          }
           const b = dayBucket(n.time, true);
           if (b !== bucket) { bucket = b; list.append(h('div', { class: 'ms-day' }, h('span', {}, b))); }
           list.append(this.row(n));
