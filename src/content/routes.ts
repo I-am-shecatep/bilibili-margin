@@ -19,8 +19,8 @@ const LOC = '(?:[a-z]{2}(?:-[A-Za-z]{2,4})?/)?';
 /** 谓词只需要地址的这三项；测试里可以传 URL 或普通对象 */
 export type Address = Pick<Location, 'hostname' | 'pathname' | 'search'>;
 
-/** 只在顶层框架生效（iframe 里嵌的 B 站页面不管）。浏览器里 globalThis === window；测试里可 stub globalThis.top */
-const top = (): boolean => (globalThis as { top?: unknown }).top === globalThis;
+/** Firefox 的隔离内容脚本具有独立的全局对象，框架判定使用当前页面的 Window。 */
+const top = (): boolean => window.top === window;
 const host = (h: string) => (loc: Address = location): boolean => loc.hostname === h;
 
 const WWW = host('www.bilibili.com');

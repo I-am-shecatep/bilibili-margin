@@ -5,6 +5,13 @@ import {
 } from '../../src/content/routes';
 
 const at = (url: string): Address => new URL(url);
+function stubFrame(embedded = false): void {
+  const topWindow = { get top() { return this; } };
+  vi.stubGlobal('window', embedded ? { top: topWindow } : topWindow);
+  vi.stubGlobal('top', topWindow);
+}
+beforeEach(() => stubFrame());
+afterEach(() => vi.unstubAllGlobals());
 
 describe('routes：首页 / 播放 / 搜索', () => {
   it('首页识别，带语言前缀、index.html 也算，/tv/ 频道不算', () => {
@@ -30,10 +37,8 @@ describe('routes：首页 / 播放 / 搜索', () => {
 });
 
 describe('routes：顶层框架限制', () => {
-  beforeEach(() => vi.stubGlobal('top', globalThis));
-  afterEach(() => vi.unstubAllGlobals());
-
   it('直播间 / 动态 / 消息 / 历史在顶层为真', () => {
+    expect(window).not.toBe(globalThis);
     expect(isLive(at('https://live.bilibili.com/12345'))).toBe(true);
     expect(isLiveHome(at('https://live.bilibili.com/'))).toBe(true);
     expect(isFeed(at('https://t.bilibili.com/'))).toBe(true);
@@ -43,12 +48,13 @@ describe('routes：顶层框架限制', () => {
   });
 
   it('iframe 里嵌的页面不算（活动页里的直播间等）', () => {
-    vi.stubGlobal('top', {});
+    stubFrame(true);
     expect(isLive(at('https://live.bilibili.com/12345'))).toBe(false);
     expect(isLiveHome(at('https://live.bilibili.com/'))).toBe(false);
     expect(isFeed(at('https://t.bilibili.com/'))).toBe(false);
     expect(isMessage(at('https://message.bilibili.com/'))).toBe(false);
-    expect(isPage(at('https://www.bilibili.com/blackboard/x'))).toBe(false);
+    expect(isHistory(at('https://www.bilibili.com/history/'))).toBe(false);
+    expect(isPage(at('https://www.bilibili.com/v/popular/all'))).toBe(false);
   });
 
   it('isPage 排除活动 / 专题页', () => {
@@ -82,9 +88,6 @@ describe('routes：空间页', () => {
 });
 
 describe('routes：详情页与设置分组', () => {
-  beforeEach(() => vi.stubGlobal('top', globalThis));
-  afterEach(() => vi.unstubAllGlobals());
-
   it('detailKind', () => {
     expect(detailKind(at('https://t.bilibili.com/9876543210'))).toBe('dyn');
     expect(detailKind(at('https://t.bilibili.com/9876543210/'))).toBe('dyn');
@@ -112,9 +115,6 @@ describe('routes：详情页与设置分组', () => {
 });
 
 describe('routes：视频与原版开关', () => {
-  beforeEach(() => vi.stubGlobal('top', globalThis));
-  afterEach(() => vi.unstubAllGlobals());
-
   it('currentVideo 只认普通视频页和正整数分 P', () => {
     expect(currentVideo(at('https://www.bilibili.com/video/BV1xx411c7mD'))).toEqual({ bvid: 'BV1xx411c7mD', part: 1, key: 'BV1xx411c7mD:1' });
     expect(currentVideo(at('https://www.bilibili.com/video/BV1xx411c7mD/?p=3'))).toEqual({ bvid: 'BV1xx411c7mD', part: 3, key: 'BV1xx411c7mD:3' });
