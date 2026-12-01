@@ -156,6 +156,7 @@ try {
   await page.locator('#margin-root .app[data-theme="dark"]').waitFor();
   await page.locator('#margin-root .card:not(.sk)').first().waitFor();
   await page.locator('#margin-root .bar .refresh:not(.back)').click();
+  await page.mouse.move(0, 0);
   await page.locator('#margin-root .bar .refresh.back:not([hidden])').waitFor();
   await page.locator('#margin-root .app').evaluate((app) => { app.scrollTop = 600; });
   await page.locator('#margin-root .bar.stuck').waitFor();
@@ -163,15 +164,20 @@ try {
   await page.screenshot({ path: join(out, 'sticky-back-btn.png'), clip: { x: 960, y: 68, width: 450, height: 76 } });
   const sticky = await page.evaluate(() => {
     const root = document.getElementById('margin-root').shadowRoot;
+    const pixel = new OffscreenCanvas(1, 1).getContext('2d', { colorSpace: 'srgb' });
+    pixel.globalCompositeOperation = 'copy';
     const pick = (sel) => {
       const el = root.querySelector(sel); const css = getComputedStyle(el);
-      return { bg: css.backgroundColor, filter: css.backdropFilter, shadow: css.boxShadow, h: Math.round(el.getBoundingClientRect().height) };
+      // CSS transitions can serialize the same painted color in different color spaces.
+      pixel.fillStyle = css.backgroundColor;
+      pixel.fillRect(0, 0, 1, 1);
+      return { rgba: [...pixel.getImageData(0, 0, 1, 1).data], bg: css.backgroundColor, filter: css.backdropFilter, h: Math.round(el.getBoundingClientRect().height) };
     };
     return { refresh: pick('.bar .refresh:not(.back)'), back: pick('.bar .refresh.back') };
   });
   assert.notEqual(sticky.back.filter, 'none', 'sticky back button lost backdrop-filter');
   assert.equal(sticky.back.filter, sticky.refresh.filter, 'sticky back button backdrop-filter must match refresh button');
-  assert.equal(sticky.back.bg, sticky.refresh.bg, 'sticky back button fill must match refresh button');
+  assert.deepEqual(sticky.back.rgba, sticky.refresh.rgba, `sticky button fills must match: ${sticky.back.bg} / ${sticky.refresh.bg}`);
   assert.equal(sticky.back.h, sticky.refresh.h, 'sticky back button height must match refresh button');
   await page.locator('#margin-root .tab[data-tab="popular"]').click();
   await page.waitForTimeout(200);
