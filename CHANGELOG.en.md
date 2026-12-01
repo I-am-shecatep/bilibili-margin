@@ -87,6 +87,7 @@ Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- Poll cards in the activity feed can be voted on directly: the card shows the poll title, every option and the participant count, and handles single / multiple choice, voted and ended states like Bilibili does. Previously the feed only showed the post text and the poll itself was only visible on the detail page. The native poll card inside opus detail pages now follows the MARGIN theme too.
 - Search results show a back-to-top button in the lower right after scrolling one screen.
 
 ### Changed
