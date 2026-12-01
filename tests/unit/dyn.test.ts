@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/content/api/http', () => ({ getJSON: vi.fn(), postForm: vi.fn(), postJSON: vi.fn() }));
 import { getJSON, postJSON } from '../../src/content/api/http';
-import { dynCommentTarget, dynReplies, dynReserve, dynSubReplies, toDyn, type DynReserve } from '../../src/content/api/dyn';
+import { castVote, dynCommentTarget, dynReplies, dynReserve, dynSubReplies, normalizeVote, toDyn, voteInfo, type DynReserve } from '../../src/content/api/dyn';
 
 const get = vi.mocked(getJSON);
+const post = vi.mocked(postJSON);
 const item = (dynamic: object = {}, basic?: object) => ({ id_str: '900001234567890123', type: 'DYNAMIC_TYPE_WORD', basic,
   modules: { module_author: { mid: 1 }, module_dynamic: dynamic } });
 const emoji = { type: 'RICH_TEXT_NODE_TYPE_EMOJI', text: '[开心]', emoji: { icon_url: '//i0.hdslb.com/happy.gif' } };
@@ -202,5 +203,64 @@ describe('评论标识与置顶评论', () => {
     expect((await dynSubReplies(17, '800001234567890123', id, 2)).more).toBe(false);
     get.mockResolvedValue({ replies: [], page: { count: 12, size: 10 } });
     expect((await dynSubReplies(17, '800001234567890123', id, 1)).more).toBe(false);
+  });
+});
+
+describe('动态里的投票', () => {
+  const voteNode = { type: 'RICH_TEXT_NODE_TYPE_VOTE', text: '选哪款 CPU？', rid: '22363918', jump_url: '//www.bilibili.com/h5/vote?vote_id=22363918&dynamic_id=900900' };
+  const rawInfo = () => ({ vote_id: '22363918', title: '选哪款 CPU？', desc: '', type: 0, choice_cnt: 1, join_num: '4485', end_time: '2000000000', status: 1,
+    options: [{ opt_idx: 2, opt_desc: 'B', cnt: '1394', img_url: 'http://i0.hdslb.com/b.jpg' }, { opt_idx: 1, opt_desc: 'A', cnt: '44', img_url: '' }], my_votes: [2] });
+
+  it('toDyn 从正文里的 VOTE 节点取投票 id（列表接口不带选项），纯文字动态没有', () => {
+    const d = toDyn(item({ major: { opus: { summary: { text: '投票又来啦', rich_text_nodes: [{ text: '投票又来啦' }, voteNode] } } } }))!;
+    expect(d.vote).toEqual({ id: '22363918' });
+    expect(toDyn(item({ desc: { text: '普通动态' } }))!.vote).toBeUndefined();
+    const onlyUrl = toDyn(item({ major: { opus: { summary: { text: 'x', rich_text_nodes: [{ ...voteNode, rid: '' }] } } } }))!;
+    expect(onlyUrl.vote?.id).toBe('22363918');
+    const legacy = toDyn(item({ major: { type: 'MAJOR_TYPE_VOTE', vote: { vote_id: 99, title: '老接口' } } }))!;
+    expect(legacy.vote).toEqual({ id: '99', title: '老接口' });
+    expect(legacy.blocked).toBeUndefined();
+    const restricted = toDyn(item({ major: { type: 'MAJOR_TYPE_BLOCKED', blocked: { title: '受限动态' }, vote: { vote_id: 99 } } }))!;
+    expect(restricted.blocked).toBeDefined();
+    expect(restricted.vote).toBeUndefined();
+  });
+
+  it('normalizeVote：选项按 idx 排序、我的投票打标、票数和结束时间归一', () => {
+    const v = normalizeVote(rawInfo(), Date.parse('2026-12-01T00:00:00Z'));
+    expect(v.options.map((o) => [o.idx, o.desc, o.cnt, o.mine])).toEqual([[1, 'A', 44, false], [2, 'B', 1394, true]]);
+    expect(v.options[1].img).toBe('https://i0.hdslb.com/b.jpg');
+    expect(v).toMatchObject({ id: '22363918', multi: false, joinNum: 4485, myVotes: [2], ended: false });
+    expect(normalizeVote({ ...rawInfo(), choice_cnt: 3 }).multi).toBe(true);
+    expect(normalizeVote(rawInfo(), Date.parse('2035-01-01T00:00:00Z')).ended).toBe(true);
+    expect(normalizeVote(null).options).toEqual([]);
+  });
+
+  it('voteInfo 带 dynamic_id；castVote 发 JSON 体、csrf 由 postJSON 放查询串；本地记录补上 my_votes', async () => {
+    const store: Record<string, unknown> = {};
+    vi.stubGlobal('chrome', { storage: { local: { get: async (k: string) => ({ [k]: store[k] }), set: async (values: object) => Object.assign(store, values) } } });
+    get.mockResolvedValue({ vote_info: { ...rawInfo(), my_votes: [] } });
+    const key = 'margin:vote:7:22363918';
+    store[key] = [2];
+    expect((await voteInfo('22363918')).myVotes).toEqual([]);
+    expect(get).toHaveBeenLastCalledWith('/x/vote/vote_info', { vote_id: '22363918', platform: 'web', mobi_app: 'web' });
+    expect((await voteInfo('22363918', '900900')).myVotes).toEqual([]);
+    expect((await voteInfo('22363918', '900900', 8)).myVotes).toEqual([]);
+    const fromLocal = await voteInfo('22363918', '900900', 7);
+    expect(get).toHaveBeenLastCalledWith('/x/vote/vote_info', { vote_id: '22363918', platform: 'web', mobi_app: 'web', dynamic_id: '900900' });
+    expect(fromLocal.myVotes).toEqual([2]); expect(fromLocal.options[1].mine).toBe(true);
+    post.mockResolvedValue({ vote_info: { ...rawInfo(), my_votes: [1] } });
+    const after = await castVote(fromLocal, [1], 7);
+    expect(post).toHaveBeenCalledWith('/x/vote/do_vote', { vote_id: '22363918', votes: [1] });
+    expect(after.myVotes).toEqual([1]);
+    expect(store[key]).toEqual([1]);
+    get.mockResolvedValue({ vote_info: rawInfo() });
+    expect((await voteInfo('22363918', '900900', 7)).myVotes).toEqual([2]);
+    expect(store[key]).toEqual([2]);
+    get.mockResolvedValue({ vote_info: null });
+    await expect(voteInfo('22363918', '900900', 7)).rejects.toThrow('投票详情暂不可用');
+    const open = normalizeVote({ ...rawInfo(), my_votes: [] });
+    post.mockResolvedValue({});
+    expect((await castVote(open, [1], 7)).myVotes).toEqual([1]);
+    vi.unstubAllGlobals();
   });
 });

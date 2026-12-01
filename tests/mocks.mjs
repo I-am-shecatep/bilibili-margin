@@ -3,6 +3,9 @@
 import { readFileSync } from 'node:fs';
 
 const P = JSON.parse(readFileSync(new URL('./fixtures/pop.json', import.meta.url), 'utf8'));
+/** 原生投票卡标记和样式（从真实 opus 页的 SSR / CSS 抠出来的未投票态），详情页换肤测试用 */
+const VOTE_CARD_HTML = readFileSync(new URL('./fixtures/vote-card.html', import.meta.url), 'utf8');
+const VOTE_CARD_CSS = readFileSync(new URL('./fixtures/vote-card.css', import.meta.url), 'utf8');
 const NOW = Math.floor(Date.now() / 1000);
 /** 视频标签：给第 5 个样本挂一个「隐藏标签词」，用来测关键词命中视频标签 */
 const TAGS = { [P[4].bvid]: ['隐藏标签词'] };
@@ -39,6 +42,48 @@ function feedItems() {
   fw.orig = feedItem(6, 'av');
   items.splice(2, 0, fw);
   return items;
+}
+
+/* ---- 投票：列表接口只带 vote_id，选项走 /x/vote/vote_info，提交走 /x/vote/do_vote ---- */
+/** 可变状态：测试改 my_votes / end_time 来模拟已投、已结束；casts 记录每次提交 */
+export const voteMock = {
+  casts: [],
+  info: {
+    vote_id: '22363918', title: '如果你计划购买一台电脑，你会选择以下哪款处理器（CPU）？', desc: '', type: 0, choice_cnt: 1, join_num: '4485',
+    end_time: String(NOW + 3 * 86400), status: 1, options: [
+      { opt_idx: 1, opt_desc: 'A. 英特尔奔腾（Pentium）', cnt: '44', img_url: '' },
+      { opt_idx: 2, opt_desc: 'B. 英特尔酷睿（Core）', cnt: '1394', img_url: '' },
+      { opt_idx: 3, opt_desc: 'C. AMD 速龙（Athlon）', cnt: '13', img_url: '' },
+      { opt_idx: 4, opt_desc: 'D. AMD 锐龙（Ryzen）', cnt: '1434', img_url: '' },
+      { opt_idx: 5, opt_desc: 'E. 苹果 M', cnt: '400', img_url: '' },
+      { opt_idx: 6, opt_desc: 'F. 高通骁龙（Snapdragon）', cnt: '63', img_url: '' },
+      { opt_idx: 7, opt_desc: 'G. 其他', cnt: '30', img_url: '' },
+      { opt_idx: 8, opt_desc: 'H. 什么是处理器？', cnt: '1103', img_url: '' },
+    ],
+    my_votes: [],
+  },
+  reset() { this.casts.length = 0; this.info.my_votes = []; this.info.choice_cnt = 1; this.info.end_time = String(Math.floor(Date.now() / 1000) + 3 * 86400); },
+};
+/** 列表里的投票动态：MAJOR_TYPE_OPUS，正文节点里带 RICH_TEXT_NODE_TYPE_VOTE（和线上一致） */
+export function feedVoteItem(id = 900900, voteId = '22363918') {
+  const item = feedItem(7, 'word');
+  item.id_str = String(id);
+  item.type = 'DYNAMIC_TYPE_QUTE';
+  item.modules.module_dynamic.major = { opus: { summary: {
+    text: '投票又来啦： 如果你要买电脑，选哪款 CPU？',
+    rich_text_nodes: [{ text: '投票又来啦： ' }, { type: 'RICH_TEXT_NODE_TYPE_VOTE', text: '如果你要买电脑，选哪款 CPU？', rid: voteId, jump_url: `//www.bilibili.com/h5/vote?vote_id=${voteId}&dynamic_id=${id}` }],
+  } } };
+  return item;
+}
+export const voteInfoBody = () => ({ code: 0, data: { vote_info: voteMock.info } });
+function castVoteBody(post, url) {
+  const body = JSON.parse(post ?? '{}');
+  const votes = (Array.isArray(body.votes) ? body.votes : []).map(Number).filter(Number.isFinite);
+  voteMock.casts.push({ vote_id: String(body.vote_id), votes, csrf: new URL(url).searchParams.get('csrf') });
+  voteMock.info.my_votes = votes;
+  for (const v of votes) { const o = voteMock.info.options.find((x) => x.opt_idx === v); if (o) o.cnt = String(Number(o.cnt) + 1); }
+  voteMock.info.join_num = String(Number(voteMock.info.join_num) + 1);
+  return voteInfoBody();
 }
 
 function historyList() {
@@ -99,6 +144,7 @@ export function apiBody(u) {
     } }], replies: [{ rpid: 12, member: { uname: '热评作者', mid: 2 }, content: { message: '热门评论' } }], page: { count: 2 },
   } };
   if (u.includes('web-dynamic/v1/feed/all')) return { code: 0, data: { update_baseline: '1000', items: feedItems(), has_more: false, offset: '' } };
+  if (u.includes('/x/vote/vote_info')) return voteInfoBody();
   if (u.includes('web-dynamic/v1/feed/space')) return { code: 0, data: { items: feedItems(), offset: '', has_more: false } };
   if (u.includes('web-dynamic/v1/portal')) return { code: 0, data: { up_list: { items: P.slice(0, 12).map((v, i) => ({ mid: v.mid, uname: v.name, face: v.face, has_update: i % 3 === 0 })) }, live_users: { count: 2, items: P.slice(12, 14).map((v, i) => ({ mid: v.mid, uname: v.name, face: v.face, title: ['今晚通宵剪片', '字体设计直播'][i], room_id: 1000 + i })) } } };
   if (u.includes('search/square')) return { code: 0, data: { trending: { list: ['S16 全球总决赛', '液态玻璃效果怎么做', '万字细嗦警匪片', '塔图姆 40 分', '一位大学老师的 36 岁'].map((k) => ({ keyword: k, show_name: k })) } } };
@@ -208,7 +254,7 @@ const liveHtml = () => `<!doctype html><html lang="zh-CN"><head><meta charset="u
 
 /** 原版页面的最小骨架：映间会把它藏起来或在上面换皮 */
 function stubHtml(u) {
-  if (/\/opus\/\d/.test(u)) return opusHtml();
+  if (/\/opus\/\d/.test(u)) return opusHtml(u.includes('/opus/1276690436218421250')); // 这条是线上的投票动态，正文带原生投票卡
   if (/search\.bilibili\.com/.test(u)) return searchHtml();
   if (/live\.bilibili\.com\/\d+/.test(u)) return liveHtml();
   if (/\/v\/popular/.test(u)) return popularHtml();
@@ -218,16 +264,16 @@ function stubHtml(u) {
 }
 
 /** 图文详情页骨架：和真实 opus 页的 SSR 结构一致（.opus-detail / .opus-module-* / 原生侧边工具条），带两个小标题测目录 */
-function opusHtml() {
+function opusHtml(withVote = false) {
   const para = (t) => `<p><span>${t}</span></p>`;
   const body = ['一', '二', '三'].map((n, i) => `<h2>第${n}节 · 排版的节奏</h2>` + para('正文段落：留白、字距和行高决定了阅读的呼吸感。'.repeat(6)) + para('第二段落用来撑出滚动距离。'.repeat(8))).join('');
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>离线冒烟测试图文 - 哔哩哔哩</title></head><body>
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>离线冒烟测试图文 - 哔哩哔哩</title>${withVote ? `<style>${VOTE_CARD_CSS}</style>` : ''}</head><body>
 <header id="bili-header-container" style="height:64px"><div class="z-top-container"></div></header>
 <div id="app"><div class="bgc"></div><div class="bg"></div><div class="opus-detail"><div class="bili-opus-view">
 <div class="opus-module-top"><div class="opus-module-top__album"><div class="opus-module-top__album__cover" style="height:228px"><div class="b-img"><img src="https://i0.hdslb.com/bfs/article/cover.jpg" style="width:100%;height:228px"></div></div></div></div>
 <div class="opus-module-title"><div class="opus-module-title__inner"><span class="opus-module-title__text">离线冒烟测试图文</span></div></div>
 <div class="opus-module-author"><div class="opus-module-author__left"><div class="opus-module-author__avatar"></div></div><div class="opus-module-author__center"><div class="opus-module-author__name-row"><div class="opus-module-author__name">映间编辑部</div></div><div class="opus-module-author__pub"><div class="opus-module-author__pub__text">2026年10月29日 21:00</div></div></div></div>
-<div class="opus-module-content opus-paragraph-children">${body}</div>
+<div class="opus-module-content opus-paragraph-children">${body}${withVote ? VOTE_CARD_HTML : ''}</div>
 </div><div class="bili-tabs opus-tabs"><div class="bili-tabs__header"><div class="bili-tabs__nav"><div class="bili-tabs__nav__item is-active">评论 12</div></div></div><div class="bili-tabs__content"><div class="comment-wrap" style="height:400px"></div></div></div>
 <div class="right-sidebar-wrap"><div class="side-toolbar" style="position:fixed;right:40px;top:180px"><div class="side-toolbar__box">
 ${[['like', '3.3万'], ['coin', '2656'], ['favorite', '1.8万'], ['forward', '175'], ['comment', '12']].map(([k, n]) => `<div class="side-toolbar__action ${k}"><div class="side-toolbar__action__text">${n}</div></div>`).join('')}
@@ -240,8 +286,11 @@ export async function installMocks(ctx, override) {
   await ctx.route(/^https?:\/\//, async (route) => {
     const req = route.request();
     const u = req.url();
-    const body = (await override?.(u)) ?? apiBody(u);
     const origin = req.headers().origin || 'https://www.bilibili.com';
+    const overrideBody = await override?.(u);
+    const body = overrideBody ?? (new URL(u).pathname === '/x/vote/do_vote'
+      ? castVoteBody(req.postData(), u)
+      : apiBody(u));
     if (body) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(body) });
     const type = req.resourceType();
     if (type === 'document' && /\.bilibili\.com\//.test(u)) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: stubHtml(u) });

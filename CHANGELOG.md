@@ -4,6 +4,10 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## 待发布
+
+- 动态页的投票卡片可以直接投票：卡片会显示投票标题、全部选项和参与人数，单选 / 多选、已投和已结束状态都按 B 站原样处理；此前列表里只能看到正文，投票本身要点进详情页才看得到。详情页正文里的原生投票卡也跟随映间主题。
+
 ## [v0.7.6](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.6) · 2026-11-29 · 页内视频模态播放、设置改动筛选与重置、私信撤回与全仓 64 位 ID 修复
 
 ### 新增

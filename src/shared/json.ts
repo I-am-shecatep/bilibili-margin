@@ -7,7 +7,7 @@ const idKeys = new Set([
   'rid', 'idx', 'id', 'talker_id', 'roomid', 'room_id', 'season_id', 'series_id', 'tagid',
   'author_mid', 'upMid', 'up_id', 'first_cid', 'src_id', 'host_mid', 'offset', 'update_baseline',
   'dyn_id_str', 'dynamic_id_str', 'id_str', 'comment_id_str', 'comment_root_id', 'comment_secondary_id',
-  'opus_id', 'reserve_id', 'up_mid', 'src_media_id', 'tar_media_id',
+  'opus_id', 'vote_id', 'reserve_id', 'up_mid', 'src_media_id', 'tar_media_id',
 ]);
 
 // Consume whole string tokens, including escapes, so quoted message text can never look like a key.

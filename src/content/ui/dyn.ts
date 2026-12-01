@@ -1,5 +1,6 @@
-import type { BiliId } from '../../shared/json';
-import { dynCommentTarget, dynLike, dynReplies, dynReply, dynReplyLike, dynRepost, dynReserve, dynSubReplies, type Dyn, type DynText, type Reply } from '../api/dyn';
+import { positiveId, type BiliId } from '../../shared/json';
+import { castVote, dynCommentTarget, dynLike, dynReplies, dynReply, dynReplyLike, dynRepost, dynReserve, dynSubReplies, voteInfo, type Dyn, type DynText, type Reply, type VoteInfo } from '../api/dyn';
+import { nav } from '../api/http';
 import { fmtAgo, fmtCount, h, icon, ICONS, safeUrl } from '../dom';
 import { laterButton } from './later-btn';
 import { cardPlayButton } from './card-play';
@@ -64,6 +65,7 @@ export function dynCard(d: Dyn, nested = false, withAuthor = false): HTMLElement
         h('span', { class: 'dy-vtitle' }, d.live.title || '开播了'),
         h('span', { class: 'dy-vmeta' }, d.live.meta || 'LIVE'))));
   }
+  if (d.vote) media.push(voteCard(d));
   for (const link of [d.link, d.attachment]) {
     if (!link) continue;
     media.push(h('a', { class: 'dy-article', href: link.url, ...ext },
@@ -173,6 +175,107 @@ function reserveCard(d: Dyn): HTMLElement {
   return card;
 }
 
+/** 剩余时间：「剩 3 天」「剩 5 小时」，不到一小时也这么写 */
+const voteRemaining = (endAt: number): string => {
+  if (!endAt) return '';
+  const left = endAt - Date.now();
+  if (left <= 0) return '已结束';
+  const days = Math.floor(left / 864e5);
+  return days >= 1 ? `剩 ${days} 天` : `剩 ${Math.max(1, Math.floor(left / 36e5))} 小时`;
+};
+
+/**
+ * 投票卡：列表接口只给投票 id，选项和票数走 /x/vote/vote_info，提交走 /x/vote/do_vote（都在 api/dyn.ts）。
+ * 投过或已结束就显示结果；没登录点投票提示去登录；详情请求失败退化成指向 opus 页的链接卡。
+ */
+let voteCardCount = 0;
+let pendingVoteViewer: Promise<BiliId | undefined> | undefined;
+function voteViewer(): Promise<BiliId | undefined> {
+  // 同一批卡片共用在途请求。后续批次重新确认账号，避免在长时间打开的动态页读到旧用户。
+  pendingVoteViewer ??= nav(true)
+    .then(user => user.isLogin ? positiveId(user.mid) : undefined)
+    .finally(() => { pendingVoteViewer = undefined; });
+  return pendingVoteViewer;
+}
+
+function voteCard(d: Dyn): HTMLElement {
+  const group = `margin-vote-${++voteCardCount}`;
+  const card = h('section', { class: 'dy-vote', 'aria-label': '投票', 'aria-busy': 'true' },
+    h('span', { class: 'dy-vote-sk' }), h('span', { class: 'dy-vote-sk short' }));
+  const fallback = () => {
+    card.classList.add('is-fallback');
+    card.removeAttribute('aria-busy');
+    card.replaceChildren(h('a', { class: 'dy-article', href: d.url, ...ext },
+      h('span', {}, h('b', {}, d.vote!.title || '投票'), h('span', {}, '投票 · 查看详情'))));
+  };
+  let account: BiliId | undefined;
+  const load = async (mid?: BiliId) => { account = mid; render(await voteInfo(d.vote!.id, d.id, mid)); };
+  const render = (info: VoteInfo) => {
+    card.removeAttribute('aria-busy');
+    card.classList.remove('is-fallback');
+    const showResult = info.ended || info.myVotes.length > 0;
+    card.dataset.state = info.ended ? 'ended' : showResult ? 'voted' : 'open';
+    const total = info.options.reduce((sum, o) => sum + o.cnt, 0);
+    const max = Math.max(0, ...info.options.map((o) => o.cnt));
+    const status = h('span', { class: 'dy-vote-status', role: 'status' });
+    const submit = h('button', { type: 'button', class: 'dy-vote-btn' }, '投票') as HTMLButtonElement;
+    submit.disabled = true;
+    const list = h('div', { class: 'dy-vote-opts', role: info.multi ? 'group' : 'radiogroup', 'aria-label': info.title || '投票选项' },
+      ...info.options.map((o) => {
+        const pct = total ? Math.round((o.cnt / total) * 100) : 0;
+        const label = o.desc || `选项 ${o.idx}`;
+        const input = h('input', { type: info.multi ? 'checkbox' : 'radio', name: group, value: o.idx,
+          checked: o.mine || undefined, disabled: showResult || undefined, 'aria-label': label }) as HTMLInputElement;
+        const row = h('label', { class: 'dy-vote-opt', 'data-mine': o.mine || undefined, 'data-max': showResult && o.cnt > 0 && o.cnt === max || undefined },
+          input,
+          h('span', { class: 'dy-vote-opt-text' }, o.img ? h('img', { src: o.img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null, label),
+          showResult ? h('span', { class: 'dy-vote-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${pct}%` })) : null,
+          showResult ? h('span', { class: 'dy-vote-pct' }, `${pct}%`) : null);
+        return row;
+      }));
+    let busy = false;
+    const inputs = Array.from(list.querySelectorAll('input'));
+    const picks = () => inputs.filter(input => input.checked).map(input => Number(input.value));
+    const sync = () => {
+      const count = picks().length;
+      for (const input of inputs) {
+        input.disabled = showResult || busy || (info.multi && !input.checked && count >= info.choiceCount);
+        input.parentElement?.toggleAttribute('data-mine', input.checked);
+      }
+      submit.disabled = busy || !count || count > info.choiceCount;
+    };
+    list.addEventListener('change', sync);
+    submit.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const choices = picks();
+      if (busy || showResult || !choices.length || choices.length > info.choiceCount) return;
+      busy = true; sync(); submit.setAttribute('aria-busy', 'true'); status.textContent = '';
+      try {
+        const mid = await voteViewer();
+        if (!mid) { toast(card, '登录后才能投票'); return; }
+        if (String(mid) !== String(account)) { await load(mid); toast(card, '账号已切换，请重新选择'); return; }
+        if (info.endAt && info.endAt <= Date.now()) { render({ ...info, ended: true }); return; }
+        render(await castVote(info, choices, mid)); toast(card, '投票成功');
+      } catch (error) { status.textContent = (error as Error).message || '投票失败，请稍后重试'; }
+      finally { busy = false; sync(); submit.removeAttribute('aria-busy'); }
+    });
+    const foot = h('div', { class: 'dy-vote-foot' },
+      h('span', { class: 'dy-vote-time' }, info.ended ? '已结束' : voteRemaining(info.endAt)), status,
+      showResult
+        ? h('a', { class: 'dy-vote-btn is-link', href: d.url, ...ext }, info.myVotes.length && !info.ended ? '已投 · 查看详情' : '查看详情')
+        : submit);
+    const parts: (Node | null)[] = [
+      h('div', { class: 'dy-vote-head' }, h('b', { class: 'dy-vote-title' }, info.title || d.vote!.title || '投票'),
+        h('span', { class: 'dy-vote-meta' }, [info.multi ? `多选 · 最多 ${info.choiceCount} 项` : '', `${fmtCount(info.joinNum)} 人参与`].filter(Boolean).join(' · '))),
+      info.desc ? h('p', { class: 'dy-vote-desc' }, info.desc) : null,
+      list, foot,
+    ];
+    card.replaceChildren(...parts.filter((n): n is Node => !!n));
+  };
+  voteViewer().then(load).catch(fallback);
+  return card;
+}
+
 /**
  * 整张卡片可点进详情（GitHub #8：「查看详情」按钮太小）。卡片里的链接、按钮照常；
  * 选中文字时不跳转；转发里的原动态点进原动态。应用窗口内中键沿用站内导航。
@@ -181,7 +284,7 @@ function clickable(el: HTMLElement, url: string): HTMLElement {
   if (!url || !safeUrl(url)) return el;
   el.dataset.href = url;
   const go = (e: MouseEvent) => {
-    if ((e.target as HTMLElement).closest('a, button, input, textarea, video, .dy-box')) return;
+    if ((e.target as HTMLElement).closest('a, button, input, textarea, video, .dy-box, .dy-vote')) return;
     if (String(getSelection() ?? '').trim()) return;
     e.stopPropagation();
     openBili(url, '_blank', 'noopener', e);
@@ -189,7 +292,7 @@ function clickable(el: HTMLElement, url: string): HTMLElement {
   el.addEventListener('click', go);
   // Windows 自动滚屏会吞掉非链接卡片的 auxclick，应用窗口内先取消它。
   el.addEventListener('mousedown', (e) => {
-    if (e.button !== 1 || (e.target as HTMLElement).closest('a, button, input, textarea, video, .dy-box')) return;
+    if (e.button !== 1 || (e.target as HTMLElement).closest('a, button, input, textarea, video, .dy-box, .dy-vote')) return;
     if (appUrl(url, e)) e.preventDefault();
   });
   el.addEventListener('auxclick', (e) => { if (e.button === 1) go(e); });

@@ -132,8 +132,20 @@ try {
       document.addEventListener('keyup', shortcut, true);
     });
     const host = page.locator('#margin-watch-top');
-    await host.locator('.top .search').click();
     const input = host.locator('.cp-input input');
+    const firstFrame = await host.locator('.top .search input').evaluate(async launcher => {
+      const root = launcher.getRootNode();
+      launcher.focus();
+      const field = root.querySelector('.cp-input input');
+      const focused = root.activeElement === field;
+      field.setRangeText('e', 0, 0, 'end');
+      field.dispatchEvent(new InputEvent('input', { data: 'e', inputType: 'insertText', bubbles: true }));
+      await new Promise(requestAnimationFrame);
+      return { focused, value: field.value, caret: field.selectionStart };
+    });
+    assert.deepEqual(firstFrame, { focused: true, value: 'e', caret: 1 }, 'opening frame preserves immediate typing');
+    await input.press('Escape');
+    await host.locator('.top .search').click();
     await input.pressSequentially('ef ef');
     assert.equal(await input.inputValue(), 'ef ef');
     assert.deepEqual(await page.evaluate(() => window.playerKeys), []);
