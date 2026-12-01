@@ -43,12 +43,19 @@ try {
    const card = page.locator('.home-grid .card').filter({ has: page.locator('.meta .pubtime') }).first();
    await card.waitFor();
    for (const width of [220, 400]) {
-     await card.evaluate((el, width) => { el.style.width = width + 'px'; }, width);
-     const stats = await card.locator('.stat').first().boundingBox();
-     const date = await card.locator('.pubtime').boundingBox();
-     if (width === 220) assert(date.y >= stats.y + stats.height);
-     else assert(Math.abs(date.y - stats.y) < 5);
-     assert(await card.locator('.pubtime').evaluate(el => el.scrollWidth <= el.clientWidth));
+     // 推荐结果可替换首张卡，入场动画也会移动它。在同一张卡、同一帧读两个坐标。
+     const layout = await card.evaluate((el, width) => {
+       el.style.width = width + 'px';
+       const stat = el.querySelector('.stat').getBoundingClientRect();
+       const time = el.querySelector('.pubtime');
+       const date = time.getBoundingClientRect();
+       return { width: el.getBoundingClientRect().width, statTop: stat.top, statBottom: stat.bottom,
+         dateTop: date.top, fullDateFits: time.scrollWidth <= time.clientWidth };
+     }, width);
+     assert(Math.abs(layout.width - width) < 1, JSON.stringify(layout));
+     if (width === 220) assert(layout.dateTop >= layout.statBottom, JSON.stringify(layout));
+     else assert(Math.abs(layout.dateTop - layout.statTop) < 5, JSON.stringify(layout));
+     assert(layout.fullDateFits, JSON.stringify(layout));
    }
  });
  await page.goto('https://message.bilibili.com/#/whisper');
