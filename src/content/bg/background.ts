@@ -1,10 +1,10 @@
-import { introActive, onIntroEnd } from '../ui/intro/gate';
-import type { Background, Palette, ShaderId } from '../../shared/settings';
+import { introActive, onIntroEnd } from '../intro-gate';
+import type { Background, ShaderId } from '../../shared/settings';
 import { BG_IMAGE_KEY } from '../../shared/settings';
 import { PALETTES, SHADER_IDS } from './shaders';
 import type { FluxField } from './flux';
 import { setupQuad, ShaderProgram } from './program';
-import { h } from '../ui/dom';
+import { h } from '../dom';
 import { GlassLens } from './lens';
 import { GateFlow } from './gate';
 import { onMotionChange, reducedMotion } from '../motion';
@@ -23,7 +23,6 @@ export class BackgroundLayer {
   private start = performance.now();
   private current: ShaderId | null = null;
   private theme: 'light' | 'dark' = 'dark';
-  private palette: Palette = 'classic';
   private cfg!: Background;
   private lens: GlassLens | null = null;
   private lensEl: HTMLElement | null = null;
@@ -40,7 +39,7 @@ export class BackgroundLayer {
     });
     this.canvas.addEventListener('webglcontextrestored', () => {
       if (this.cfg?.mode === 'fixed' || this.cfg?.mode === 'random') {
-        void this.apply(this.cfg, this.theme, this.palette).catch(() => console.warn('[MARGIN] 背景暂时不可用'));
+        void this.apply(this.cfg, this.theme).catch(() => console.warn('[MARGIN] 背景暂时不可用'));
       }
     });
     // #31：设置没变时 chrome.storage.onChanged 不会触发，换图后得靠这个事件立刻重读到新图
@@ -80,9 +79,9 @@ export class BackgroundLayer {
     return this.kFrom + (this.kTo - this.kFrom) * e;
   }
 
-  apply(cfg: Background, theme: 'light' | 'dark', palette: Palette = 'classic'): Promise<void> {
+  apply(cfg: Background, theme: 'light' | 'dark'): Promise<void> {
     const imageRead = ++this.imageRead;
-    return this.applyConfig(cfg, theme, palette, imageRead).catch(error => {
+    return this.applyConfig(cfg, theme, imageRead).catch(error => {
       if (imageRead !== this.imageRead) return;
       this.disposeShader();
       this.el.dataset.mode = 'off';
@@ -90,8 +89,7 @@ export class BackgroundLayer {
     });
   }
 
-  private async applyConfig(cfg: Background, theme: 'light' | 'dark', palette: Palette, imageRead: number): Promise<void> {
-    this.palette = palette;
+  private async applyConfig(cfg: Background, theme: 'light' | 'dark', imageRead: number): Promise<void> {
     const first = !this.cfg;
     const prevMode = this.cfg?.mode;
     this.cfg = cfg;

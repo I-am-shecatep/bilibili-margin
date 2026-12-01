@@ -1,6 +1,6 @@
 import { cidOf, invalidatePreview, previewUrl } from '../api/play';
 import { cardData } from './card';
-import { h } from './dom';
+import { h } from '../dom';
 
 /** 封面悬停 0.5 秒后静音播放低清预览，进度细线在底部 */
 export function attachPreview(container: HTMLElement, enabled: () => boolean): () => void {

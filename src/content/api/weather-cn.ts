@@ -2,7 +2,7 @@
 import { optionalFetch } from '../../shared/privacy';
 import { localCities } from './weather-city-search';
 import type { Loc } from '../../shared/weather-location';
-import type { WeatherKind, Wx, WxDay } from './weather';
+import type { WeatherKind, Wx, WxDay } from './weather-model';
 
 const BASE = 'https://www.nmc.cn';
 const trim = (name: string) => name.replace(/(?:特别行政区|壮族自治区|回族自治区|维吾尔自治区|自治区|省|市|区|县)$/, '');

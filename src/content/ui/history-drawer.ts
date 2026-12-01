@@ -1,5 +1,5 @@
 import { historyList, type Cursor, type HistItem } from '../api/history';
-import { fmtAgo, h, icon, ICONS } from './dom';
+import { fmtAgo, h, icon, ICONS } from '../dom';
 import { targetsVideoDock } from './modal-focus';
 
 /**

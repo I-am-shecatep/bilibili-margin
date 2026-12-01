@@ -1,5 +1,5 @@
 import type { Video } from '../api/feed';
-import { fmtCount, fmtDateTime, fmtDuration, h, icon, ICONS } from './dom';
+import { fmtCount, fmtDateTime, fmtDuration, h, icon, ICONS } from '../dom';
 import { laterButton } from './later-btn';
 import { cardPlayButton } from './card-play';
 import { followStatus } from '../api/follow-status';

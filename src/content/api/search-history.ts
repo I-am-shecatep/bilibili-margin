@@ -1,3 +1,4 @@
+import { loadSettings, onSettingsChange } from '../../shared/settings';
 import { cleanHistory, SEARCH_HISTORY_KEY, type HistoryMessage, type SearchEntry } from '../../shared/privacy';
 
 const LEGACY_HISTORY_KEY = 'margin:search-history';
@@ -41,26 +42,25 @@ function start(): void {
   if (started) return;
   started = true;
   let initialized = false;
-  chrome.storage.local.get('margin:settings').then(data => {
+  loadSettings().then(data => {
     if (initialized) return;
     initialized = true;
-    enabled = (data['margin:settings'] as { searchHistory?: boolean } | undefined)?.searchHistory === true;
+    enabled = data.searchHistory;
     if (enabled) readHistory();
     notify();
   }).catch(() => {});
+  onSettingsChange((next) => {
+    if (initialized && enabled === next.searchHistory) return;
+    initialized = true;
+    enabled = next.searchHistory;
+    if (enabled) readHistory();
+    else { ++revision; entries = []; }
+    notify();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
-    if (changes['margin:settings']) {
-      const nextEnabled = (changes['margin:settings'].newValue as { searchHistory?: boolean } | undefined)?.searchHistory === true;
-      if (!initialized || enabled !== nextEnabled) {
-        enabled = nextEnabled;
-        if (enabled) readHistory();
-        else { ++revision; entries = []; }
-      }
-      initialized = true;
-    }
-    if (changes[SEARCH_HISTORY_KEY]) entries = enabled ? cleanHistory(changes[SEARCH_HISTORY_KEY].newValue) : [];
-    if (changes[SEARCH_HISTORY_KEY] || changes['margin:settings']) notify();
+    if (area !== 'local' || !changes[SEARCH_HISTORY_KEY]) return;
+    entries = enabled ? cleanHistory(changes[SEARCH_HISTORY_KEY].newValue) : [];
+    notify();
   });
 }
 

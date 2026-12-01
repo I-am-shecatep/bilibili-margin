@@ -1,4 +1,4 @@
-import { h, icon, guardTyping } from './dom';
+import { h, icon, guardTyping } from '../dom';
 import { parseLrc, lyricIndex, type LyricLine } from '../music-lyrics';
 import css from './music-mode.css?inline';
 import { getJSON } from '../api/http';

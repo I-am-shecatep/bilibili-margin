@@ -5,9 +5,9 @@
  * 只在眼睛还在动、眨眼进行中才跑 rAF；静止时零帧，下一次眨眼/张望用定时器唤醒。
  * 不可见、离屏、减少动态效果时停住。WebGL 不可用就保留 SVG 原来的眼睛。
  */
-import { introActive, onIntroEnd } from './intro/gate';
+import { introActive, onIntroEnd } from '../intro-gate';
 import { BILI_TIGHT } from './intro/logo';
-import { setMarkup } from './dom';
+import { setMarkup } from '../dom';
 import { onUiMotionChange as onMotionChange, uiReducedMotion as reducedMotion } from '../motion';
 
 const VERT = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
@@ -181,7 +181,7 @@ export function liveTv(span: HTMLElement): void {
   const syncColor = () => { const c = rgb(getComputedStyle(span).color); if (c.join() !== color.join()) { color = c; if (!raf) draw(0); } };
   const hook = () => {
     const app = span.closest('.app');
-    if (app) new MutationObserver(syncColor).observe(app, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] });
+    if (app) new MutationObserver(syncColor).observe(app, { attributes: true, attributeFilter: ['data-theme'] });
     // 颜色、尺寸和第一帧都交给 ResizeObserver（布局完成后才回调，这时读样式不会强制整页重算）
     wake();
   };

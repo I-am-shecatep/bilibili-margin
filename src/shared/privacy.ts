@@ -1,4 +1,4 @@
-import { loadSettings, type Settings } from './settings';
+import { loadSettings, onSettingsChange } from './settings';
 
 export const SEARCH_HISTORY_KEY = 'margin:private-search-history';
 export const SEARCH_HISTORY_TTL = 30 * 86400_000;
@@ -59,10 +59,8 @@ export async function optionalFetch(service: Service, address: string, init: Req
   const settings = await loadSettings();
   if (!settings.enabled || !settings.privacyExternal) throw new PrivacyBlocked();
   if (!watching) {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' || !changes['margin:settings']) return;
-      const next = changes['margin:settings'].newValue as Partial<Settings> | undefined;
-      if (next?.enabled === false || next?.privacyExternal !== true) for (const controller of pending) controller.abort();
+    onSettingsChange((next) => {
+      if (!next.enabled || !next.privacyExternal) for (const controller of pending) controller.abort();
     });
     watching = true;
   }

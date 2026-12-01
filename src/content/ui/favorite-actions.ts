@@ -1,6 +1,6 @@
 import { removeFolderVideo, transferFolderVideo, type Folder } from '../api/fav';
 import type { Video } from '../api/feed';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 
 let pickerId = 0;
 

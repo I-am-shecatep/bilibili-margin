@@ -1,4 +1,4 @@
-import { readReminder, type UpdateReminder } from '../../shared/update-reminder';
+import { readReminder, UPDATE_REMINDER_KEY, type UpdateReminder } from '../../shared/update-reminder';
 import { toast } from './controls';
 
 /**
@@ -30,7 +30,7 @@ export function mountUpdateReminder(app: HTMLElement): void {
     finally { showing = false; }
   };
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes['margin:update-reminder']) return;
+    if (area !== 'local' || !changes[UPDATE_REMINDER_KEY]) return;
     void show();
   });
   void show();

@@ -3,7 +3,7 @@ import type { Video } from '../api/feed';
 import { cardData } from './card';
 import type { ContextMenu, MenuEntry } from './context-menu';
 import { toast } from './controls';
-import { ICONS } from './dom';
+import { ICONS } from '../dom';
 import { openBili } from '../navigation';
 import { openVideoModal } from './video-modal';
 import { PLAY_HERE, playTargets } from './card-play';

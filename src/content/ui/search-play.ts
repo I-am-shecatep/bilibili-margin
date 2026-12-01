@@ -1,7 +1,7 @@
 import { parseVideoUrl } from '../../shared/video-modal';
 import { PLAY_HERE } from './card-play';
 import type { ContextMenu } from './context-menu';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { openVideoModal } from './video-modal';
 
 const CARDS = '.bili-video-card, #margin-search-exact-results > li';

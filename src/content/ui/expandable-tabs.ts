@@ -1,4 +1,4 @@
-import { h, icon } from './dom';
+import { h, icon } from '../dom';
 import { loadSettings, onSettingsChange } from '../../shared/settings';
 
 // 此开关只管指针预览；键盘焦点仍应可见。

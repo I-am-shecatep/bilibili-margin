@@ -133,7 +133,7 @@ try {
 
   await check('actual DOM helpers strip injected content and unsafe links', async () => {
     const entry = join(out, 'fixture.ts');
-    writeFileSync(entry, `import {h,highlight} from ${JSON.stringify(resolve('src/content/ui/dom.ts'))}; import {dynCard} from ${JSON.stringify(resolve('src/content/ui/dyn.ts'))}; Object.assign(window,{privacyFixture:{h,highlight,dynCard}});`);
+    writeFileSync(entry, `import {h} from ${JSON.stringify(resolve('src/content/dom.ts'))}; import {highlight} from ${JSON.stringify(resolve('src/content/ui/highlight.ts'))}; import {dynCard} from ${JSON.stringify(resolve('src/content/ui/dyn.ts'))}; Object.assign(window,{privacyFixture:{h,highlight,dynCard}});`);
     const built = await build({ configFile: false, publicDir: false, logLevel: 'error', build: { write: false, minify: false, lib: { entry, formats: ['iife'], name: 'privacyFixture' } } });
     const code = (Array.isArray(built) ? built : [built]).flatMap(result => result.output ?? []).find(chunk => chunk.type === 'chunk').code;
     await page.addScriptTag({ content: code });

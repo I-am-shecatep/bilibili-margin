@@ -15,7 +15,7 @@ mkdirSync(out, { recursive: true });
 const entry = join(out, 'animation-entry.ts');
 writeFileSync(entry, [
   `export { playIntro } from ${JSON.stringify(join(source, 'src/content/ui/intro/intro.ts'))};`,
-  `export { introActive } from ${JSON.stringify(join(source, 'src/content/ui/intro/gate.ts'))};`,
+  `export { introActive } from ${JSON.stringify(join(source, 'src/content/intro-gate.ts'))};`,
   `export { createScrollRuler } from ${JSON.stringify(join(source, 'src/content/ui/scroll-ruler.ts'))};`,
 ].join('\n'));
 const bundle = await build({

@@ -113,7 +113,7 @@ describe('站内链接 rel 策略（避免丢弃跨标签页用户激活导致�
     };
     vi.stubGlobal('DOMParser', class { parseFromString() { return { body: { childNodes: [] } }; } });
     vi.stubGlobal('document', { createElement: () => makeEl() });
-    const { h, isBiliUrl } = await import('../../src/content/ui/dom');
+    const { h, isBiliUrl } = await import('../../src/content/dom');
 
     expect(isBiliUrl('https://www.bilibili.com/video/BV1xx')).toBe(true);
     expect(isBiliUrl('https://t.bilibili.com/123')).toBe(true);

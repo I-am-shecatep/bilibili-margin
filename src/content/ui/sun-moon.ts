@@ -1,4 +1,4 @@
-import { h } from './dom';
+import { h } from '../dom';
 import { uiReducedMotion, onUiMotionChange } from '../motion';
 
 type Theme = 'light' | 'dark';
