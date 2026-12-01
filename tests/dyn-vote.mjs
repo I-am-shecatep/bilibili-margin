@@ -36,6 +36,7 @@ try {
   // 卡片在 Shadow DOM 里，waitForFunction 要自己穿透 shadowRoot
   const voteState = (expected) => page.waitForFunction((expected) => document.getElementById('margin-root')?.shadowRoot?.querySelector('.dy-vote')?.getAttribute('data-state') === expected, expected);
   const openFeed = async (state = 'open') => {
+    // 跨刷新和切换账号时保留扩展存储，验证各自的已投记录。
     await page.goto('https://t.bilibili.com/'); await card().waitFor(); if (state) await voteState(state);
   };
 

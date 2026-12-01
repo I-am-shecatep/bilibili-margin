@@ -287,7 +287,10 @@ export async function installMocks(ctx, override) {
     const req = route.request();
     const u = req.url();
     const origin = req.headers().origin || 'https://www.bilibili.com';
-    const body = (await override?.(u)) ?? (u.includes('/x/vote/do_vote') ? castVoteBody(req.postData(), u) : apiBody(u));
+    const overrideBody = await override?.(u);
+    const body = overrideBody ?? (new URL(u).pathname === '/x/vote/do_vote'
+      ? castVoteBody(req.postData(), u)
+      : apiBody(u));
     if (body) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(body) });
     const type = req.resourceType();
     if (type === 'document' && /\.bilibili\.com\//.test(u)) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: stubHtml(u) });

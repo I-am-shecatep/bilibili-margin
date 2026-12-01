@@ -217,8 +217,12 @@ describe('动态里的投票', () => {
     expect(toDyn(item({ desc: { text: '普通动态' } }))!.vote).toBeUndefined();
     const onlyUrl = toDyn(item({ major: { opus: { summary: { text: 'x', rich_text_nodes: [{ ...voteNode, rid: '' }] } } } }))!;
     expect(onlyUrl.vote?.id).toBe('22363918');
-    const legacy = toDyn(item({ major: { vote: { vote_id: 99, title: '老接口' } } }))!;
+    const legacy = toDyn(item({ major: { type: 'MAJOR_TYPE_VOTE', vote: { vote_id: 99, title: '老接口' } } }))!;
     expect(legacy.vote).toEqual({ id: '99', title: '老接口' });
+    expect(legacy.blocked).toBeUndefined();
+    const restricted = toDyn(item({ major: { type: 'MAJOR_TYPE_BLOCKED', blocked: { title: '受限动态' }, vote: { vote_id: 99 } } }))!;
+    expect(restricted.blocked).toBeDefined();
+    expect(restricted.vote).toBeUndefined();
   });
 
   it('normalizeVote：选项按 idx 排序、我的投票打标、票数和结束时间归一', () => {
@@ -237,6 +241,8 @@ describe('动态里的投票', () => {
     get.mockResolvedValue({ vote_info: { ...rawInfo(), my_votes: [] } });
     const key = 'margin:vote:7:22363918';
     store[key] = [2];
+    expect((await voteInfo('22363918')).myVotes).toEqual([]);
+    expect(get).toHaveBeenLastCalledWith('/x/vote/vote_info', { vote_id: '22363918', platform: 'web', mobi_app: 'web' });
     expect((await voteInfo('22363918', '900900')).myVotes).toEqual([]);
     expect((await voteInfo('22363918', '900900', 8)).myVotes).toEqual([]);
     const fromLocal = await voteInfo('22363918', '900900', 7);

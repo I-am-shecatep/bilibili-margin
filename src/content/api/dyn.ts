@@ -166,7 +166,7 @@ export function toDyn(it: any): Dyn | null {
     if (id) out.vote = { id: String(id), ...(vote.title ? { title: String(vote.title) } : {}) };
   }
   const emptyBody = !out.title && !out.text && !out.video && !out.pics.length
-    && !out.article && !out.live && !out.link && !out.attachment && !out.reserve && !out.vote && !out.orig && !out.blocked;
+    && !out.article && !out.live && !out.link && !out.attachment && !out.reserve && !out.orig && !out.blocked && !out.vote;
   if (emptyBody) {
     const pubAction = cleanText(a.pub_action);
     const charging = it.basic?.is_only_fans === true
@@ -207,6 +207,7 @@ function markVotes(info: VoteInfo, picks: unknown): VoteInfo {
   return { ...info, options, myVotes: options.filter(o => o.mine).map(o => o.idx) };
 }
 
+/** 将接口的选项按下标排序，百分比在卡片渲染时计算。 */
 export function normalizeVote(raw: any, now = Date.now()): VoteInfo {
   const options: VoteOption[] = (Array.isArray(raw?.options) ? raw.options : [])
     .filter((o: any) => o && (o.opt_idx ?? o.idx) != null)
@@ -225,8 +226,8 @@ export function normalizeVote(raw: any, now = Date.now()): VoteInfo {
 /** B 站有时省略 my_votes。每个已登录账号和投票独占一个扩展存储键，避免跨账号读取或覆盖其他投票。 */
 function voteKey(mid: BiliId, id: string): string { return `margin:vote:${mid}:${id}`; }
 
-export async function voteInfo(voteId: string, dynamicId: string, mid?: BiliId): Promise<VoteInfo> {
-  const data = await getJSON<{ vote_info: unknown }>('/x/vote/vote_info', { vote_id: voteId, platform: 'web', mobi_app: 'web', dynamic_id: dynamicId });
+export async function voteInfo(voteId: string, dynamicId?: string, mid?: BiliId): Promise<VoteInfo> {
+  const data = await getJSON<{ vote_info: unknown }>('/x/vote/vote_info', { vote_id: voteId, platform: 'web', mobi_app: 'web', ...(dynamicId ? { dynamic_id: dynamicId } : {}) });
   const info = normalizeVote(data?.vote_info);
   if (info.id !== voteId || !info.options.length) throw new Error('投票详情暂不可用');
   if (!mid || !positiveId(mid)) return info;
