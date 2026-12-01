@@ -1,7 +1,7 @@
 import type { BgMode, ClassicSource, HomeBit, HomeSection, Settings, ShaderId, Theme } from '../../shared/settings';
 import { BG_IMAGE_KEY, clampPaletteSpeed, cleanFont, DEFAULTS, HOME_BITS, HOME_SECTION_NAMES, REDESIGN_PAGES, REDESIGN_LABELS, normalizeHomeOrder, replaceSettings, sanitizeSettings, saveSettings } from '../../shared/settings';
-import { ACTIVITY_KEY, sanitizeActivity } from '../../shared/activity';
-import { importActivity } from '../footprint/store';
+import { sanitizeActivity } from '../../shared/activity';
+import { exportActivity, importActivity } from '../footprint/store';
 import { compressImage } from '../bg/background';
 import { SHADER_IDS, SHADER_NAMES } from '../bg/shaders';
 import { cachedThumb, shaderThumb } from '../bg/program';
@@ -459,8 +459,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   // ── 数据：导出 / 导入设置与足迹（JSON 文件，只在本机处理） ──
   const exportData = async () => {
     try {
-      const v = await chrome.storage.local.get(ACTIVITY_KEY);
-      const data = { app: 'margin', format: 1, version: chrome.runtime.getManifest().version, exportedAt: new Date().toISOString(), settings: get(), activity: v[ACTIVITY_KEY] ?? {} };
+      const activity = await exportActivity();
+      const data = { app: 'margin', format: 1, version: chrome.runtime.getManifest().version, exportedAt: new Date().toISOString(), settings: get(), activity };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const manifest = chrome.runtime.getManifest();
       const filename = `margin-backup-${manifest.version_name || manifest.version}-${new Date().toISOString().slice(0, 10)}.json`;
@@ -470,7 +470,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       a.href = url; a.download = filename; a.hidden = true;
       document.body.append(a);
       try { a.click(); } finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
-      say(`已发起导出：${filename}（设置和 ${Object.keys(data.activity).length} 天足迹）。保存位置请在浏览器下载记录中查看。`);
+      const days = sanitizeActivity(activity);
+      say(`已发起导出：${filename}（设置和${days ? ` ${Object.keys(days).length} 天足迹` : '原始足迹数据'}）。保存位置请在浏览器下载记录中查看。`);
     } catch { say('导出失败，请重试；若浏览器拦截下载，请检查下载提示。'); }
   };
   const json = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-label': '选择要导入的备份文件' });
@@ -653,8 +654,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const updateInterval = segmented<string>(intervalOptions, String(s0.updateInterval), (v) => save({ updateInterval: Number(v) }));
   sheet.section('overview', '总览', '常用的开关都在这里；左侧可以按类别找到全部设置。',
     row('启用 MARGIN', '关闭后本页立即恢复 B 站原版；也可以在扩展弹窗里重新打开', enabledT),
-    row('其他页面重设计', '播放页、搜索页、空间、动态等，只换外观不改功能', watch),
-    block('按页面重设计', '选中使用映间外观，取消后恢复原站。除首页外还需开启上方总开关；也可在浏览器扩展弹窗重新开启', pages),
+    row('其他页面重设计', '首页以外的总开关。搜索、空间、消息、历史、专栏等页面由此控制', watch),
+    block('按页面重设计', '首页控制站点首页。动态包括动态列表、单条动态和图文，直播包括直播首页和直播间，播放页包括视频、播放列表和番剧。取消选中可恢复原站，也可在扩展弹窗重新开启', pages),
     block('明暗', '跟随系统时随浏览器的深浅色自动切换', theme),
     row('消息提醒', '关闭后顶栏不再显示消息未读数，动态角标不受影响', msgT),
     h('div', { class: 'row' },
@@ -732,7 +733,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('顶栏显示文字', '在快捷入口图标旁显示名称，默认关闭', labelsT),
     row('顶栏固定在页面顶部', '开启后顶栏停留在页面最上方随页面滚走，不再跟随滚动悬浮遮挡内容', headerStaticT),
     drawer('顶栏入口', s => { const n = s.headHide.length; return n ? `已隐藏 ${n} 个` : '全部显示'; },
-      h('p', { class: 'sd-note' }, '关掉的入口不在顶栏显示；用箭头调整快捷入口顺序。「设置」始终保留'),
+      h('p', { class: 'sd-note' }, '「足迹」位于首页顶栏。「原版」位于播放、搜索、直播间及其他保留原站内容的换肤页顶栏。开关对所有对应页面生效。「设置」始终保留，可用箭头调整快捷入口顺序'),
       headList, h('div', { class: 'hl-foot' }, headReset)));
 
   sheet.section('playback', '播放页', '播放器、评论和弹幕。',

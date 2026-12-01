@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createServer } from 'node:http';
 
-const out=resolve('delivery/materials-preview'); mkdirSync(out,{recursive:true});
+const out=resolve(process.env.SMOKE_OUT || 'delivery/materials-preview'); mkdirSync(out,{recursive:true});
 const bundle=await build({configFile:false,publicDir:false,logLevel:'error',build:{write:false,minify:false,lib:{entry:'tests/materials-entry.ts',name:'materials',formats:['iife']}}});
 const code=(Array.isArray(bundle)?bundle[0]:bundle).output.find(x=>x.type==='chunk').code;
 writeFileSync(join(out,'modules.js'),code);

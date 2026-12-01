@@ -61,6 +61,12 @@ export async function importActivity(days: Activity): Promise<void> {
   await send({ margin: 'fp', op: 'import', days });
 }
 
+export async function exportActivity(): Promise<unknown> {
+  const { data } = await send({ margin: 'fp', op: 'export' });
+  if (data === undefined) throw new Error('后台未返回足迹备份，请刷新页面后重试');
+  return data;
+}
+
 interface HistoryItem {
   view_at: number; duration?: number; progress?: number;
   history?: { business?: string; oid?: number | string; bvid?: string; epid?: number | string; cid?: number | string; page?: number };

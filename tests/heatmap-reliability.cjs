@@ -97,6 +97,18 @@ test('legacy-only read migrates and returns data', async () => {
   const h = harness({ state: { [LEGACY]: { '2026-10-01': { s: 900 } } } });
   assert.equal((await h.store.loadActivity())['2026-10-01'].s, 900);
 });
+
+test('backup runs after queued writes, includes unmigrated days, and can recover malformed data', async () => {
+  const h = harness({ state: { [KEY]: { '2026-11-09': { s: 60 } }, [LEGACY]: { '2026-10-01': { s: 600 } } } });
+  assert.deepEqual(plain(await h.store.exportActivity()), { '2026-11-09': { s: 60 }, '2026-10-01': { s: 600 } });
+  assert.equal(h.calls.sets.length, 0);
+  const write = h.store.importActivity({ '2026-11-09': { s: 120 } });
+  const backup = h.store.exportActivity();
+  await write;
+  assert.equal((await backup)['2026-11-09'].s, 120);
+  const broken = harness({ state: { [KEY]: 'damaged-record' } });
+  assert.equal(await broken.store.exportActivity(), 'damaged-record');
+});
 test('failed migration writes neither the marker nor a replacement history', async () => {
   const h = harness({ setFailure: true, state: { [LEGACY]: { '2026-10-01': { s: 900 } } } });
   await assert.rejects(h.store.loadActivity()); assert.equal(h.state[MIGRATED], undefined); assert.equal(h.state[KEY], undefined);
