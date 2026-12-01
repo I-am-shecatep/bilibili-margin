@@ -78,21 +78,37 @@ const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir()
 });
 
 try {
-  await installMocks(context, url => new URL(url).pathname === '/x/msgfeed/reply' ? {
+  await installMocks(context, url => {
+    const endpoint = new URL(url);
+    if (endpoint.pathname === '/x/emote/user/panel/web') return { code: 0, data: { packages: [{ id: 1, text: '默认', emote: [{ text: '[支持]', url: '//i0.hdslb.com/yes.png' }] }] } };
+    if (endpoint.pathname === '/x/v2/reply/detail') {
+      assert.equal(endpoint.searchParams.get('root'), rpid);
+      return { code: 0, data: { root: { rpid_str: rpid, content: { emote: { '[限定]': { url: '//i0.hdslb.com/special.png' } } } } } };
+    }
+    if (endpoint.pathname === '/x/msgfeed/reply') return {
     code: 0, data: { cursor: { is_end: true }, items: [{
       id: 1, user: { mid: 7, nickname: '测试用户' }, reply_time: Math.floor(Date.now() / 1000),
       item: { type: 'reply', business_id: 1, subject_id: '12345', root_id: root, source_id: rpid, uri: videoUrl,
-        title: '竖屏视频', source_content: '这是一条新回复' },
+        title: '竖屏视频', source_content: '这是一条新回复[限定][未知]', target_reply_content: '原文[支持]', target_id: root, like_state: 1 },
     }] },
-  } : undefined);
+    };
+  });
   await context.route('https://www.bilibili.com/video/**', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: fixture }));
   await context.addCookies([{ name: 'bili_jct', value: 'reply-test-csrf', domain: '.bilibili.com', path: '/' }]);
   const posts = [];
+  const reactions = [];
+  await context.route('https://api.bilibili.com/x/v2/reply/action', async route => {
+    const request = route.request();
+    reactions.push(Object.fromEntries(new URLSearchParams(request.postData())));
+    assert.equal(request.method(), 'POST');
+    await route.fulfill({ json: reactions.length === 1 ? { code: -1, message: '请重试' } : { code: 0, data: {} },
+      headers: { 'access-control-allow-origin': 'https://message.bilibili.com', 'access-control-allow-credentials': 'true' } });
+  });
   await context.route('https://api.bilibili.com/x/v2/reply/add', async route => {
     const request = route.request();
     posts.push({ method: request.method(), form: Object.fromEntries(new URLSearchParams(request.postData())) });
     const json = posts.length === 1 ? { code: -1, message: '请重试' }
-      : { code: 0, data: { reply: { rpid_str: '99', content: { message: '谢谢回复！' } } } };
+      : { code: 0, data: { reply: { rpid_str: '99', content: { message: posts.at(-1).form.message } } } };
     await route.fulfill({ json, headers: {
       'access-control-allow-origin': 'https://message.bilibili.com', 'access-control-allow-credentials': 'true',
     } });
@@ -221,6 +237,16 @@ try {
   checks.push('static header persists, disables auto-hide, and updates watch, home, and message layouts');
 
   const row = message.locator('.ms-row.reply');
+  await row.locator('.ms-text img[alt="[限定]"]').waitFor();
+  assert.match(await row.locator('.ms-text').innerText(), /\[未知\]/);
+  await row.locator('.ms-quote img[alt="[支持]"]').waitFor();
+  const liked = row.getByRole('button', { name: '已点赞', exact: true });
+  const unliked = row.getByRole('button', { name: '点赞', exact: true });
+  await Promise.all([page.waitForResponse(r => r.url().endsWith('/x/v2/reply/action')), liked.click()]);
+  await liked.click();
+  await unliked.click();
+  await liked.waitFor();
+  assert.deepEqual(reactions, ['0','0','1'].map(action => ({ type: '1', oid: '12345', rpid, action, csrf: 'reply-test-csrf' })));
   const original = row.locator('a.ms-act.ghost').and(row.getByRole('link', { name: '查看原评论', exact: true }));
   assert.equal(await original.getAttribute('href'), `${videoUrl}#reply${rpid}`);
   assert.equal(await original.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
@@ -234,17 +260,20 @@ try {
   assert.equal(await reply.getAttribute('aria-expanded'), 'false');
   await reply.click();
   await input.fill('  谢谢回复！  ');
+  await input.evaluate(el => el.setSelectionRange(6, 6));
+  await row.getByRole('button', { name: '表情', exact: true }).click();
+  await row.getByRole('button', { name: '[支持]', exact: true }).click();
   const send = row.locator('.ms-reply-box button[type="submit"]');
   assert.notEqual(await send.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   await screenshot('inline-reply-open');
   await input.press('Control+Enter');
   await row.getByRole('status').filter({ hasText: '请重试' }).waitFor();
-  assert.equal(await input.inputValue(), '  谢谢回复！  ');
+  assert.equal(await input.inputValue(), '  谢谢回复[支持]！  ');
   await send.click();
-  await row.locator('.ms-replied').getByText('我回复：谢谢回复！', { exact: true }).waitFor();
+  await row.locator('.ms-replied img[alt="[支持]"]').waitFor();
   await input.waitFor({ state: 'detached' });
   const expectedPost = { method: 'POST', form: {
-    type: '1', oid: '12345', root, parent: rpid, message: '谢谢回复！', plat: '1', csrf: 'reply-test-csrf',
+    type: '1', oid: '12345', root, parent: rpid, message: '谢谢回复[支持]！', plat: '1', csrf: 'reply-test-csrf',
   } };
   assert.deepEqual(posts, [expectedPost, expectedPost]);
   await screenshot('inline-reply');

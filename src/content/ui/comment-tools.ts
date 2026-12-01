@@ -5,11 +5,10 @@ import { messageEmotes, type EmotePack } from '../api/msg';
 import { uploadDynamicImage, validateDynamicImage, type DynamicPicture } from '../api/dynamic-publish';
 import { h } from './dom';
 
-export function commentTools(input: HTMLTextAreaElement, say: (text: string) => void) {
+const button = (label: string, click: () => void) => h('button', { type: 'button', class: 'ghost small', onclick: click }, label);
+
+export function commentEmojiTools(input: HTMLTextAreaElement, say: (text: string) => void, load = messageEmotes) {
   const panel = h('div', { class: 'dy-picker', hidden: true });
-  const attachments = h('div', { class: 'dy-attachments' });
-  const mentions = new Map<string, BiliId>();
-  const images: { file: File; uploaded?: DynamicPicture }[] = [];
   let packs: EmotePack[] | undefined;
   let generation = 0;
   const close = () => { generation++; panel.hidden = true; panel.replaceChildren(); };
@@ -21,7 +20,6 @@ export function commentTools(input: HTMLTextAreaElement, say: (text: string) => 
     input.dispatchEvent(new Event('input', { bubbles: true })); close(); input.focus({ preventScroll: true });
     return true;
   };
-  const button = (label: string, click: () => void) => h('button', { type: 'button', class: 'ghost small', onclick: click }, label);
   const toggle = (kind: string) => {
     const was = !panel.hidden && panel.dataset.kind === kind;
     close();
@@ -33,7 +31,7 @@ export function commentTools(input: HTMLTextAreaElement, say: (text: string) => 
     const gen = generation;
     panel.textContent = '加载中…';
     try {
-      packs ??= await messageEmotes();
+      packs ??= await load();
       if (gen !== generation) return;
       if (!packs.length) { panel.textContent = '暂无可用表情'; return; }
       const select = h('select', { 'aria-label': '表情包' }, ...packs.map((pack, i) => h('option', { value: String(i) }, pack.name))) as HTMLSelectElement;
@@ -44,28 +42,36 @@ export function commentTools(input: HTMLTextAreaElement, say: (text: string) => 
       panel.replaceChildren(select, choices); select.onchange = paint; paint();
     } catch { if (gen === generation) panel.textContent = '表情加载失败，请重试'; }
   });
+  return { emoji, panel, insert, close, toggle, nextRequest: () => ++generation, currentRequest: (id: number) => generation === id };
+}
+
+export function commentTools(input: HTMLTextAreaElement, say: (text: string) => void) {
+  const { panel, emoji, insert, close, toggle, nextRequest, currentRequest } = commentEmojiTools(input, say);
+  const attachments = h('div', { class: 'dy-attachments' });
+  const mentions = new Map<string, BiliId>();
+  const images: { file: File; uploaded?: DynamicPicture }[] = [];
   const at = button('@ 提及', () => {
     if (!toggle('mention')) return;
     const search = h('input', { type: 'search', placeholder: '搜索已关注的 UP 主', 'aria-label': '搜索已关注的 UP 主' }) as HTMLInputElement;
     const results = h('div', { role: 'group' }); panel.replaceChildren(search, results);
     let timer = 0;
     search.oninput = () => {
-      clearTimeout(timer); const gen = ++generation, query = search.value.trim();
+      clearTimeout(timer); const gen = nextRequest(), query = search.value.trim();
       results.replaceChildren();
       if (!query) return;
       timer = window.setTimeout(async () => {
-        if (gen !== generation) return;
+        if (!currentRequest(gen)) return;
         try {
           const user = await nav();
-          if (gen !== generation) return;
+          if (!currentRequest(gen)) return;
           if (!user.isLogin || !user.mid) { results.textContent = '请先登录'; return; }
           const people = await searchFollowing(user.mid, query);
-          if (gen !== generation) return;
+          if (!currentRequest(gen)) return;
           results.replaceChildren(...people.map(person => button(person.name, () => {
             if (insert('@' + person.name + ' ')) mentions.set(person.name, person.mid);
           })));
           if (!people.length) results.textContent = '没有匹配的关注用户';
-        } catch { if (gen === generation) results.textContent = '查询失败，请重试'; }
+        } catch { if (currentRequest(gen)) results.textContent = '查询失败，请重试'; }
       }, 250);
     };
     search.focus({ preventScroll: true });

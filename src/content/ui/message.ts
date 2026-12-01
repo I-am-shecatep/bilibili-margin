@@ -8,6 +8,9 @@ import { toast } from './controls';
 import { csrf, PageShell } from './shell';
 import { targetOfMsgCard } from '../filter-targets';
 import { createMessageComposer } from './message-composer';
+import { dynReplyLike } from '../api/dyn';
+import { messageEmotes, replyEmotes, textEmotes } from '../api/msg';
+import { commentEmojiTools } from './comment-tools';
 
 const msgCardData = new WeakMap<Element, MsgCard>();
 
@@ -67,6 +70,24 @@ export class MessageApp {
   private paintChat?: (id: string) => void;
   private chatCache = new Map<string, { list: Msg[]; preview?: Pick<Session, 'last' | 'lastKey' | 'lastSender' | 'ts' | 'lastRecalled' | 'lastTarget'>; previousKeys?: Set<string> }>();
   private gen = 0;
+  private replyPacks?: ReturnType<typeof messageEmotes>;
+  private loadReplyPacks = () => this.replyPacks ??= messageEmotes().catch(error => { this.replyPacks = undefined; throw error; });
+
+  private replyText(text: string, target?: ReplyTarget, rpid?: string): Node | string {
+    const tokens = new Set(text.match(/\[[^\]\n]{1,100}\]/g));
+    if (!tokens.size) return text;
+    const known = textEmotes(text);
+    const span = h('span', {}, ...messageText(text, known));
+    if (known.length < tokens.size) void this.loadReplyPacks().catch(() => []).then(async packs => {
+      const emotes = [...known, ...packs.flatMap(p => p.emotes.filter(e => tokens.has(e.text)))];
+      span.replaceChildren(...messageText(text, emotes));
+      if (target && rpid && span.isConnected && new Set(emotes.map(e => e.text)).size < tokens.size) {
+        const other = await replyEmotes(target, rpid);
+        if (other.length) span.replaceChildren(...messageText(text, [...emotes, ...other]));
+      }
+    }).catch(() => {});
+    return span;
+  }
   /** 上次刷新当前视图的时间：标签页切回来太久没刷就自动重拉（点赞/回复不刷新的反馈） */
   private shownAt = 0;
   /** 当前通知流已加载页数（>1 表示用户点了「加载更多」在翻旧消息，被动刷新不清空列表） */
@@ -356,14 +377,29 @@ export class MessageApp {
           n.title ? h('a', { class: 'ms-obj', href: n.url || '#', ...ext }, n.title) : null),
         h('time', {}, fmtAgo(n.time))),
       // 先给上下文（你被回复 / @ 的那条），再给对方说的话；引用用左侧细线而不是同样的正文，避免短句看起来像两句回复（评论区 K-aloy）
-      showQuote ? h('a', { class: 'ms-quote', href: n.url || '#', ...ext }, h('span', { class: 'ms-q-k' }, n.kind === 'reply' ? '你的评论' : '原文'), n.quote) : null,
-      n.content ? h('p', { class: 'ms-text' }, n.content) : null);
+      showQuote ? h('a', { class: 'ms-quote', href: n.url || '#', ...ext }, h('span', { class: 'ms-q-k' }, n.kind === 'reply' ? '你的评论' : '原文'), n.kind === 'reply' ? this.replyText(n.quote, n.replyTarget, n.quoteId) : n.quote) : null,
+      n.content ? h('p', { class: 'ms-text' }, n.kind === 'reply' ? this.replyText(n.content, n.replyTarget, n.replyTarget?.parent) : n.content) : null);
     if (n.kind === 'reply' || n.kind === 'at') {
       const link = (label: string) => h('a', { class: 'ms-act ghost', href: n.url, ...ext }, icon(ICONS.message), label);
       const target = n.replyTarget;
       if (target) {
         const button = h('button', { class: 'ms-act ghost ms-reply-btn', type: 'button', 'aria-expanded': 'false' }, icon(ICONS.message), '回复');
         const acts = h('div', { class: 'ms-acts' }, button, n.url ? link('查看原评论') : null);
+        if (n.kind === 'reply') {
+          const like = h('button', { type: 'button', class: 'ms-act ghost', 'aria-pressed': String(!!n.liked) }, n.liked ? '已点赞' : '点赞');
+          like.onclick = async () => {
+            if (like.disabled) return;
+            like.disabled = true;
+            try {
+              await dynReplyLike(target.type, target.oid, target.parent, !n.liked);
+              n.liked = !n.liked;
+              like.setAttribute('aria-pressed', String(n.liked));
+              like.textContent = n.liked ? '已点赞' : '点赞';
+            } catch (err) { toast(this.shell.app, err instanceof Error ? err.message : '操作失败，请重试'); }
+            finally { like.disabled = false; }
+          };
+          button.after(like);
+        }
         main.append(acts);
         button.addEventListener('click', () => {
           const box = main.querySelector('.ms-reply-box');
@@ -388,7 +424,8 @@ export class MessageApp {
     const error = h('p', { class: 'ms-reply-err', role: 'status', hidden: true });
     const cancel = h('button', { class: 'ms-act ghost', type: 'button' }, '取消');
     const send = h('button', { class: 'ms-act', type: 'submit' }, '发送');
-    const box = h('form', { class: 'ms-reply-box' }, input, error, h('div', { class: 'ms-reply-foot' }, cancel, send));
+    const picker = commentEmojiTools(input, text => { error.textContent = text; error.hidden = false; }, this.loadReplyPacks);
+    const box = h('form', { class: 'ms-reply-box' }, input, picker.panel, error, h('div', { class: 'ms-reply-foot' }, picker.emoji, cancel, send));
     let sending = false;
     const close = () => {
       box.remove();
@@ -397,13 +434,18 @@ export class MessageApp {
     };
     const setSending = (value: boolean) => {
       sending = value;
-      input.disabled = button.disabled = cancel.disabled = send.disabled = value;
+      input.disabled = picker.emoji.disabled = button.disabled = cancel.disabled = send.disabled = value;
+      if (value) picker.close();
       send.textContent = value ? '发送中…' : '发送';
     };
     cancel.addEventListener('click', close);
     box.addEventListener('keydown', e => {
       if (e.isComposing || sending) return;
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (picker.panel.hidden) close();
+        else { picker.close(); input.focus(); }
+      }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.requestSubmit(); }
     });
     box.addEventListener('submit', async e => {
@@ -414,7 +456,7 @@ export class MessageApp {
       try {
         const sent = await replyNotice(target, input.value);
         input.value = '';
-        main.append(h('p', { class: 'ms-replied' }, `我回复：${sent.message}`));
+        main.append(h('p', { class: 'ms-replied' }, '我回复：', this.replyText(sent.message)));
         toast(this.shell.app, '回复已发送');
         setSending(false);
         close();
