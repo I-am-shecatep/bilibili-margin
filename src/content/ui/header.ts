@@ -44,6 +44,7 @@ export const SITE_LINKS: TabSpec[] = [
 ];
 
 type OpenSearch = (q: string, origin?: HTMLElement) => void;
+export const SEARCH_COMMAND_ENTRY = '搜索页命令按钮';
 
 function searchField(onSearch?: OpenSearch): HTMLFormElement {
   let searchStyle: Settings['searchStyle'] = 'classic';
@@ -178,6 +179,7 @@ export function createHeader(o: { tabs: TabItem[]; onTheme: () => void; onSearch
   const applyPrefs = (st: Settings) => {
     tabsNav.el.classList.toggle('et-labels', st.headLabels);
     upload.hidden = st.headHide.includes('投稿');
+    if (command) command.hidden = st.headHide.includes(SEARCH_COMMAND_ENTRY);
     const siteIdx = new Map(SITE_LINKS.map((l, i) => [l.title, i]));
     const titles = tabsNav.buttons.map((b) => b.querySelector('span')?.textContent ?? '');
     const personal = st.headOrder.some((t) => titles.includes(t) && !siteIdx.has(t));

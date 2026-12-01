@@ -10,7 +10,7 @@ import { clampBatchSize } from '../../shared/batch';
 import { fmtCount, h, icon, ICONS } from './dom';
 import { createSettingsPage, setSettingsDrawerOpen, type SettingsPage } from './settings-page';
 import { preferenceName, preferenceValue, resetPreferences, type Preference } from './settings-preferences';
-import { SITE_LINKS } from './header';
+import { SEARCH_COMMAND_ENTRY, SITE_LINKS } from './header';
 import { appPoll, appQr, appRemember, appRevoke, appState } from '../api/appfeed';
 import { clearLoc, loadLoc, savedLoc, setLoc as setLocWithName } from '../api/weather';
 import { createCityPicker } from './city-picker';
@@ -211,7 +211,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     };
     headList.replaceChildren(
       ...order.map((t, i) => mkRow(t, movable.find(([label]) => label === t)![1], i)),
-      mkRow('投稿',ICONS.upload,null));
+      mkRow('投稿',ICONS.upload,null), mkRow(SEARCH_COMMAND_ENTRY, ICONS.search, null));
     if (focusLabel) [...headList.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === focusLabel && !b.disabled)?.focus({ preventScroll:true });
   };
   paintHead();
@@ -727,7 +727,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     block('搜索栏样式', '旧版保留原顶栏搜索框，新版原位展开搜索面板并轮播热搜', searchStyle),
     palSpeedRow,
     row('隐藏热搜', '关闭搜索框热搜轮播、搜索面板热搜词与动态页右侧热搜榜', hideHotT),
-    row('Ctrl+K 打开命令面板', 'B 站自己没有 Ctrl+K；和浏览器或其他扩展冲突时关掉，按 / 照样能打开', cmdKT),
+    row('Ctrl+K 打开命令面板', '关闭后仍可按 / 打开。搜索页的「命令」按钮可在下方「顶栏入口」中隐藏', cmdKT),
     row('悬停指示', '指示条跟随鼠标移到的顶栏图标；关闭后跟随点击', hoverT),
     row('顶栏显示文字', '在快捷入口图标旁显示名称，默认关闭', labelsT),
     row('顶栏固定在页面顶部', '开启后顶栏停留在页面最上方随页面滚走，不再跟随滚动悬浮遮挡内容', headerStaticT),

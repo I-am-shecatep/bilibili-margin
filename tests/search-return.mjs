@@ -51,6 +51,29 @@ try {
     assert.ok(main && main.width > 2*b.width && main.y >= b.y+b.height, `primary field stays prominent and separate at ${width}`);
   }
   await page.setViewportSize({width:1440,height:1000});
+  const settings = page.getByRole('dialog', { name: '设置', exact: true });
+  const toggleCommand = async () => {
+    await head.locator('.hd-settings').click();
+    await settings.getByRole('tab', { name: '搜索与顶栏', exact: true }).click();
+    const toggle = settings.getByRole('switch', { name: '顶栏显示搜索页命令按钮' });
+    const drawer = settings.getByRole('button', { name: /顶栏入口/ });
+    if (await drawer.getAttribute('aria-expanded') !== 'true') await drawer.click();
+    await toggle.click();
+    await page.keyboard.press('Escape');
+    await settings.waitFor({ state: 'hidden' });
+  };
+  await toggleCommand();
+  await command.waitFor({ state: 'hidden' });
+  assert.equal(await head.locator('.top-command').boundingBox(), null);
+  await page.reload();
+  await head.locator('.top-command[hidden]').waitFor({ state: 'attached' });
+  await page.keyboard.press('Control+k'); await dialog.waitFor();
+  await dialog.getByRole('combobox').press('Escape'); await dialog.waitFor({ state: 'hidden' });
+  await native.fill('独立搜索');
+  await native.press('/');
+  assert.equal(await native.inputValue(), '独立搜索/');
+  await toggleCommand();
+  await command.waitFor();
   await worker.evaluate(async () => { const k='margin:settings'; await chrome.storage.local.set({[k]:{...(await chrome.storage.local.get(k))[k],cmdK:false}}); });
   await page.waitForFunction(() => document.querySelector('#margin-watch-top').shadowRoot.querySelector('.top button[aria-haspopup="dialog"] kbd')?.textContent === '/');
   const intercepted = await command.evaluate(el => !el.dispatchEvent(new KeyboardEvent('keydown', {key:'k', ctrlKey:true, bubbles:true, composed:true, cancelable:true})));
@@ -68,7 +91,7 @@ try {
   assert.deepEqual(await dialog.locator('.cp-hint').first().locator('kbd').allTextContents(), ['⌘','K']);
   await dialog.getByRole('combobox').press('Escape'); await dialog.waitFor({state:'hidden'});
   await session.send('Emulation.setNavigatorOverrides', {platform}); await session.detach();
-  results.push({mode:'results', nativeSubmit:true, commandMouseAndKeyboard:true, shortcutDisabled:true, macShortcut:true});
+  results.push({mode:'results', nativeSubmit:true, commandMouseAndKeyboard:true, persistentCommandVisibility:true, shortcutDisabled:true, macShortcut:true});
   for (const mode of ['hero', 'classic', 'new']) {
     await worker.evaluate(opts => chrome.storage.local.set({ 'margin:settings': { intro: false, theme: 'dark', bg: { mode: 'off' }, ...opts } }), { searchStyle: mode === 'new' ? 'new' : 'classic', homeHide: mode === 'hero' ? [] : ['search'] });
     await page.goto('https://www.bilibili.com/');
