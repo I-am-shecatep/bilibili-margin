@@ -189,6 +189,15 @@ const voteRemaining = (endAt: number): string => {
  * 投过或已结束就显示结果；没登录点投票提示去登录；详情请求失败退化成指向 opus 页的链接卡。
  */
 let voteCardCount = 0;
+let pendingVoteViewer: Promise<BiliId | undefined> | undefined;
+function voteViewer(): Promise<BiliId | undefined> {
+  // 同一批卡片共用在途请求。后续批次重新确认账号，避免在长时间打开的动态页读到旧用户。
+  pendingVoteViewer ??= nav(true)
+    .then(user => user.isLogin ? positiveId(user.mid) : undefined)
+    .finally(() => { pendingVoteViewer = undefined; });
+  return pendingVoteViewer;
+}
+
 function voteCard(d: Dyn): HTMLElement {
   const group = `margin-vote-${++voteCardCount}`;
   const card = h('section', { class: 'dy-vote', 'aria-label': '投票', 'aria-busy': 'true' },
@@ -200,10 +209,6 @@ function voteCard(d: Dyn): HTMLElement {
       h('span', {}, h('b', {}, d.vote!.title || '投票'), h('span', {}, '投票 · 查看详情'))));
   };
   let account: BiliId | undefined;
-  const viewer = async (refresh = false) => {
-    const user = await nav(refresh);
-    return user.isLogin ? positiveId(user.mid) : undefined;
-  };
   const load = async (mid?: BiliId) => { account = mid; render(await voteInfo(d.vote!.id, d.id, mid)); };
   const render = (info: VoteInfo) => {
     card.removeAttribute('aria-busy');
@@ -246,7 +251,7 @@ function voteCard(d: Dyn): HTMLElement {
       if (busy || showResult || !choices.length || choices.length > info.choiceCount) return;
       busy = true; sync(); submit.setAttribute('aria-busy', 'true'); status.textContent = '';
       try {
-        const mid = await viewer(true);
+        const mid = await voteViewer();
         if (!mid) { toast(card, '登录后才能投票'); return; }
         if (String(mid) !== String(account)) { await load(mid); toast(card, '账号已切换，请重新选择'); return; }
         if (info.endAt && info.endAt <= Date.now()) { render({ ...info, ended: true }); return; }
@@ -267,7 +272,7 @@ function voteCard(d: Dyn): HTMLElement {
     ];
     card.replaceChildren(...parts.filter((n): n is Node => !!n));
   };
-  viewer().then(load).catch(fallback);
+  voteViewer().then(load).catch(fallback);
   return card;
 }
 
