@@ -1,10 +1,19 @@
 import { optionalFetch } from '../../src/shared/privacy';
 import { syncHistory, SYNC_KEY } from '../../src/content/footprint/sync';
+import { isFeed, isHistory, isLive, isLiveHome, isMessage, isPage } from '../../src/content/routes';
 
 // Runs inside a real Firefox content script. Only history/weather HTTP responses
 // are fixtures; Web Locks, Xrays, extension storage and messaging remain native.
 void (async () => {
-  const report: Record<string, unknown> = { firefox: chrome.runtime.getURL('').startsWith('moz-extension:') };
+  const report: Record<string, unknown> = {
+    firefox: chrome.runtime.getURL('').startsWith('moz-extension:'), sandboxIsWindow: globalThis === window,
+    routes: {
+      live: isLive(new URL('https://live.bilibili.com/123')), liveHome: isLiveHome(new URL('https://live.bilibili.com/')),
+      feed: isFeed(new URL('https://t.bilibili.com/')), message: isMessage(new URL('https://message.bilibili.com/')),
+      history: isHistory(new URL('https://www.bilibili.com/history')), page: isPage(new URL('https://www.bilibili.com/v/popular/all')),
+    },
+  };
+  if (location.pathname === '/frame') return report;
   await chrome.storage.local.set({ 'margin:settings': { enabled: true, privacyExternal: true } });
   let pages = 0;
   globalThis.fetch = async address => {
