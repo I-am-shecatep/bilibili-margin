@@ -3,7 +3,7 @@ import { searchFollowing } from '../api/dyn';
 import { nav } from '../api/http';
 import { messageEmotes, type EmotePack } from '../api/msg';
 import { uploadDynamicImage, validateDynamicImage, type DynamicPicture } from '../api/dynamic-publish';
-import { h } from './dom';
+import { h } from '../dom';
 
 const button = (label: string, click: () => void) => h('button', { type: 'button', class: 'ghost small', onclick: click }, label);
 

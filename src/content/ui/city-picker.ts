@@ -1,5 +1,5 @@
 import { geocodeList, type Place } from '../api/weather';
-import { h } from './dom';
+import { h } from '../dom';
 import { PrivacyBlocked } from '../../shared/privacy';
 
 /** 天气卡和设置共用候选搜索，选中带地区的地点后才保存。 */

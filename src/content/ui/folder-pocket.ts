@@ -1,4 +1,4 @@
-import { h, setMarkup } from './dom';
+import { h, setMarkup } from '../dom';
 
 // The drawer's 340 × 272 silhouette. The space grid uses the same outlines at its own aspect ratio.
 export const FOLDER_BACK = 'M0 56A22 22 0 0 1 22 34H146C170 34 172 0 198 0H318A22 22 0 0 1 340 22V250A22 22 0 0 1 318 272H22A22 22 0 0 1 0 250Z';

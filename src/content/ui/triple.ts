@@ -1,5 +1,5 @@
 
-import { setMarkup } from './dom';
+import { setMarkup } from '../dom';
 import { onUiMotionChange, uiReducedMotion as reducedMotion } from '../motion';/**
  * 映间自己的「三连」动画，盖掉 B 站原版的长按动效。
  * 长按点赞：点赞 → 投币 → 收藏三个胶囊的描边依次被强调色填满（松手就倒退回去）；

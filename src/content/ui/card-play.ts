@@ -1,5 +1,5 @@
 import type { BackgroundLayer } from '../bg/background';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { mountVideoModal, openVideoModal, type VideoModalTarget } from './video-modal';
 
 export const PLAY_HERE = '在当前窗口播放';

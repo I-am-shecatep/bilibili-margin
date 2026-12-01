@@ -1,6 +1,6 @@
 import { readModalMessage, readVideoPosition, VIDEO_ORIGIN, videoUrl, type VideoPosition } from '../../shared/video-modal';
 import { findPrimaryVideo } from '../modal-media';
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { toast } from './controls';
 import { attachGlass, filtersIn } from './liquid-glass';
 import { containModalFocus, hasModalFocus } from './modal-focus';

@@ -17,23 +17,19 @@ import { claimReminder, initReminder, runCheck, syncSchedule, UPDATE_ALARM } fro
 import { isReleaseUrl } from '../shared/update-reminder';
 import { handleWeatherLocation } from './weather-location';
 import type { WeatherLocationMessage } from '../shared/weather-location';
-import { writeSettings, type SettingsWrite } from '../shared/settings';
+import { onSettingsChange, writeSettings, type SettingsWrite } from '../shared/settings';
 
 let queue: Promise<unknown> = Promise.resolve();
 const serial = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
 const authReady = protectAuthStorage();
 void authReady.catch(() => {});
-chrome.storage.onChanged.addListener((changes, area) => {
-  const change = changes['margin:settings'];
-  if (area !== 'local' || !change) return;
-  const previous = change.oldValue as { searchHistory?: boolean; updateInterval?: number; privacyExternal?: boolean; enabled?: boolean } | undefined;
-  const next = change.newValue as { searchHistory?: boolean; updateInterval?: number; privacyExternal?: boolean; enabled?: boolean } | undefined;
-  if (next?.searchHistory !== true) {
-    void serial(() => previous?.searchHistory === true ? clearSearchHistory() : chrome.storage.local.remove(SEARCH_HISTORY_KEY)).catch(() => {});
+onSettingsChange((next, previous) => {
+  if (!next.searchHistory) {
+    void serial(() => previous.searchHistory ? clearSearchHistory() : chrome.storage.local.remove(SEARCH_HISTORY_KEY)).catch(() => {});
   }
   // 更新周期变了就重新排期；刚打开周期时顺便查一次，不用等第一个闹钟
-  if (previous?.updateInterval !== next?.updateInterval || previous?.privacyExternal !== next?.privacyExternal || previous?.enabled !== next?.enabled) {
-    void serial(() => syncSchedule()).then(() => (next?.updateInterval ? runCheck() : undefined)).catch(() => {});
+  if (previous.updateInterval !== next.updateInterval || previous.privacyExternal !== next.privacyExternal || previous.enabled !== next.enabled) {
+    void serial(() => syncSchedule()).then(() => (next.updateInterval ? runCheck() : undefined)).catch(() => {});
   }
 });
 

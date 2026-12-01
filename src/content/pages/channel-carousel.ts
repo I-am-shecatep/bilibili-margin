@@ -1,5 +1,5 @@
 import { every } from '../sched';
-import { h, icon, ICONS } from '../ui/dom';
+import { h, icon, ICONS } from '../dom';
 
 interface Slide { key: string; title: string; image: string; href: string; target: string }
 

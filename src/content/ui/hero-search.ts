@@ -3,7 +3,8 @@ import { openBili } from '../navigation';
 import { forgetSearch, hotSearch, rememberSearch, searchHistory, searchUrl, suggest, type Hot } from '../api/search';
 import { isSearchHistoryEnabled } from '../api/search-history';
 import { loadSettings, onSettingsChange, saveSettings } from '../../shared/settings';
-import { h, highlight, icon, ICONS } from './dom';
+import { highlight } from './highlight';
+import { h, icon, ICONS } from '../dom';
 import { onUiMotionChange as onMotionChange, uiReducedMotion as reducedMotion } from '../motion';
 import { acceptTextDrop } from './text-drop';
 

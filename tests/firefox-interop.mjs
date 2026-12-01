@@ -19,24 +19,24 @@ writeFileSync(join(addon, 'manifest.json'), JSON.stringify({
   manifest_version: 3, name: 'MARGIN isolated Firefox interop test', version: '1.0.0',
   permissions: ['storage'], host_permissions: ['http://127.0.0.1/*'],
   background: { scripts: ['background.js'] },
-  content_scripts: [{ matches: ['http://127.0.0.1/*'], js: ['content.js'], run_at: 'document_idle' }],
+  content_scripts: [{ matches: ['http://127.0.0.1/*'], js: ['content.js'], run_at: 'document_idle', all_frames: true }],
   browser_specific_settings: { gecko: { id: 'margin-interop@local.invalid' } },
 }));
 writeFileSync(join(addon, 'background.js'), "browser.runtime.onMessage.addListener(message => message.margin === 'fp' ? Promise.resolve({ok:true,data:{}}) : undefined);");
-const server = createServer((_req, res) => {
+const server = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end('<!doctype html><body>Firefox content-script boundary test</body>');
+  res.end('<!doctype html><body>Firefox content-script boundary test' + (req.url === '/' ? '<iframe src="/frame"></iframe>' : '') + '</body>');
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const portProbe = tcpServer();
 await new Promise(resolve => portProbe.listen(0, '127.0.0.1', resolve));
 const port = portProbe.address().port;
 await new Promise(resolve => portProbe.close(resolve));
-const report = { scope: 'Native Firefox MV3 content-script environment, synthetic history/weather responses' };
+const report = { scope: 'Native Firefox MV3 top and child content scripts, synthetic Bilibili routes and history/weather responses' };
 let context, socket, nextId = 1;
 const pending = new Map();
 try {
-  context = await firefox.launchPersistentContext(mkdtempSync(join(out, 'profile-')), {
+  context = await firefox.launchPersistentContext('', {
     headless: true, args: ['--remote-debugging-port', String(port)],
   });
   socket = new WebSocket(`ws://127.0.0.1:${port}/session`);
@@ -65,6 +65,12 @@ try {
   const result = page.locator('#firefox-interop-result');
   await result.waitFor({ timeout: 15000 }); report.result = JSON.parse(await result.textContent());
   assert.equal(report.result.firefox, true);
+  const frameResult = page.frameLocator('iframe').locator('#firefox-interop-result');
+  await frameResult.waitFor({ timeout: 15000 });
+  report.frame = JSON.parse(await frameResult.textContent());
+  const routes = ['live','liveHome','feed','message','history','page'];
+  assert.deepEqual(report.result.routes, Object.fromEntries(routes.map(route => [route, true])));
+  assert.deepEqual(report.frame.routes, Object.fromEntries(routes.map(route => [route, false])));
   assert.equal(report.result.weather.ok, true);
   assert.equal(report.result.deduplicated, true);
   assert.equal(report.result.sync.status, 'ok');

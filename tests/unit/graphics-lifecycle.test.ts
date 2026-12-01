@@ -5,7 +5,7 @@ import { GateFlow } from '../../src/content/bg/gate';
 import { WatchHdrController } from '../../src/content/ui/watch-hdr';
 
 vi.mock('../../src/content/motion', () => ({ reducedMotion: () => false, onMotionChange: vi.fn() }));
-vi.mock('../../src/content/ui/dom', () => ({ h: (tag: string) => document.createElement(tag) }));
+vi.mock('../../src/content/dom', () => ({ h: (tag: string) => document.createElement(tag) }));
 vi.mock('../../src/content/bg/program', () => ({
   setupQuad: vi.fn(), ShaderProgram: class { bind() {} draw() {} },
 }));

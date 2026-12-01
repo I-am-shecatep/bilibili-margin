@@ -31,10 +31,14 @@ try {
   if(draggable){
    const fixedStage=page.locator('#margin-root .idcl-stage.idcl-fixed');
    const dragStage=page.locator('#margin-root .idcl-stage:not(.idcl-fixed)');
-   await page.emulateMedia({reducedMotion:'reduce'});
-   await fixedStage.waitFor({state:'visible',timeout:5000});
-   await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.locator('#margin-root .user.in').focus();
    await dragStage.waitFor({state:'visible',timeout:5000});
+   for(let cycle=0;cycle<2;cycle++){
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await fixedStage.waitFor({state:'visible',timeout:5000});
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await dragStage.waitFor({state:'visible',timeout:5000});
+   }
    for(const idDrag of [false,true]){
     await worker.evaluate(async idDrag=>{
      const key='margin:settings';

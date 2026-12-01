@@ -1,4 +1,4 @@
-import { h, icon, ICONS } from './dom';
+import { h, icon, ICONS } from '../dom';
 import { containModalFocus } from './modal-focus';
 
 export interface Sheet {

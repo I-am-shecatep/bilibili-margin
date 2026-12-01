@@ -15,6 +15,8 @@ export interface DayRecord {
 export type Activity = Record<string, DayRecord>;
 
 export const ACTIVITY_KEY = 'margin:activity';
+/** v0.30 及更早的页面级足迹记录；后台迁移到 ACTIVITY_KEY 时读取，界面层据此刷新 */
+export const LEGACY_ACTIVITY_KEY = 'margin-activity-v1';
 /** 已计入的 15 秒时间片（按本地日期分组），用来让多个标签页的心跳取并集，不重复累计 */
 export const SLOTS_KEY = 'margin:activity-slots';
 export const SLOT = 15_000;

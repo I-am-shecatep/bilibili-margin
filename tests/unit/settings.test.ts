@@ -19,6 +19,12 @@ const setChromeMock = () => {
 };
 
 describe('settings 迁移（merge / loadSettings）', () => {
+  it('旧版配色不再写回，仍保留主题与命令面板动画速度', async () => {
+    store.set('margin:settings', { palette: 'mist', theme: 'dark', paletteSpeed: 125 });
+    const saved = await saveSettings({ accent: 'blue' });
+    expect(saved).toMatchObject({ theme: 'dark', paletteSpeed: 125, accent: 'blue' });
+    expect(saved).not.toHaveProperty('palette');
+  });
   it('后台保存失败后队列仍处理其他页面的 patch', async () => {
     const sendMessage = vi.fn(async request => ({ settings: await writeSettings(request) }));
     Object.assign(chrome, { runtime: { sendMessage } });
@@ -271,11 +277,6 @@ describe('settings 迁移（merge / loadSettings）', () => {
     expect(s.zoom).toBe(110);
     expect(s.radius).toBe(100);
     expect(s.filters.minViews).toBe(0);
-  });
-
-  it('旧版 palette=mist 一律回落 classic', async () => {
-    store.set('margin:settings', { palette: 'mist' });
-    expect((await loadSettings()).palette).toBe('classic');
   });
 
   it('枚举外字段回落默认：zoom / radius / commentSize / titleFont / theme', async () => {

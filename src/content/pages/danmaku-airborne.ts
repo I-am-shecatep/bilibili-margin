@@ -5,7 +5,7 @@
  */
 import { parseAirborneTime } from '../danmaku-time';
 import { every } from '../sched';
-import { fmtDuration, h } from '../ui/dom';
+import { fmtDuration, h } from '../dom';
 
 /** 播放器把弹幕渲染成 DOM 节点的容器：新版 bpx 播放器，以及老版播放器的普通/高级/BAS 弹幕层 */
 const containers = ['.bpx-player-row-dm-wrap', '.bilibili-player-video-danmaku', '.bilibili-player-video-adv-danmaku', '.bilibili-player-video-bas-danmaku'];

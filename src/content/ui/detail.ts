@@ -10,7 +10,7 @@
  *     操作按钮转发点击给被藏起来的原生侧边工具条，计数和点亮状态从它那儿同步，行为和原版完全一致。
  */
 import { positiveId, type BiliId } from '../../shared/json';
-import { h, icon, ICONS, fmtCount, guardTyping } from './dom';
+import { h, icon, ICONS, fmtCount, guardTyping } from '../dom';
 import { getJSON } from '../api/http';
 import { spaceVideos, follow } from '../api/space';
 import { csrf, https } from './shell';
@@ -19,20 +19,7 @@ import { onUiMotionChange, uiReducedMotion } from '../motion';
 import type { Video } from '../api/feed';
 import type { FilterRuntime } from '../filter-runtime';
 import { targetOfVideo } from '../filter-targets';
-
-export type DetailKind = 'opus' | 'dyn' | 'read' | 'bangumi';
-
-/** 路由判断：返回详情页类型，不是详情页返回 null */
-export function detailKind(loc: Location = location): DetailKind | null {
-  const { hostname: host, pathname: p } = loc;
-  const L = '(?:[a-z]{2}(?:-[A-Za-z]{2,4})?/)?';
-  if (host === 't.bilibili.com' && /^\/\d+\/?$/.test(p)) return 'dyn';
-  if (host !== 'www.bilibili.com') return null;
-  if (new RegExp(`^/${L}opus/\\d+`).test(p)) return 'opus';
-  if (new RegExp(`^/${L}read/cv\\d+`).test(p)) return 'read';
-  if (new RegExp(`^/${L}bangumi/play/(?:ep|ss)\\d+`).test(p)) return 'bangumi';
-  return null;
-}
+import type { DetailKind } from '../routes';
 
 interface Author { mid: BiliId; name: string; face: string; sign: string; fans: number; following: boolean; official: string }
 

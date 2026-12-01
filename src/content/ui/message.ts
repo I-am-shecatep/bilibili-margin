@@ -2,7 +2,7 @@ import type { Settings } from '../../shared/settings';
 import { httpUrl } from '../../shared/url';
 import { nav } from '../api/http';
 import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, maxSeq, mergeMessages, messages, readAllMessages, readAllSessions, replies, replyNotice, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type ReplyTarget, type Session, type Unread } from '../api/msg';
-import { dayBucket, fmtAgo, h, icon, ICONS } from './dom';
+import { dayBucket, fmtAgo, h, icon, ICONS } from '../dom';
 import { openLightbox } from './lightbox';
 import { toast } from './controls';
 import { csrf, PageShell } from './shell';

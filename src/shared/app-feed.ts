@@ -6,7 +6,7 @@
  * 接口与签名参考 bilibili-API-collect（APP 签名、TV 扫码登录）和 BewlyBewly（MIT）的「授权 App」做法，原生重写。
  */
 import { positiveId, type BiliId } from './json';
-import { md5 } from '../content/api/md5';
+import { md5 } from './md5';
 
 export const APP_AUTH_KEY = 'margin:app-auth';
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fixture = vi.hoisted(() => ({ backfill: vi.fn() }));
 vi.mock('../../src/content/footprint/store', async importOriginal => ({ ...await importOriginal<object>(), backfill: fixture.backfill }));
-vi.mock('../../src/shared/settings', () => ({ loadSettings: async () => ({ enabled: true, privacyExternal: true }) }));
+vi.mock('../../src/shared/settings', () => ({ loadSettings: async () => ({ enabled: true, privacyExternal: true }), onSettingsChange: () => {} }));
 
 let data: Record<string, unknown>;
 const completed = { status: 'ok', pages: 42, entries: 1200, days: 23 };

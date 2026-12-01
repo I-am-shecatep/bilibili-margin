@@ -3,13 +3,15 @@ import { FilterRuntime } from './filter-runtime';
 import type { FilterTarget } from './filter';
 import { parseCountText, parseDurationText } from './parse';
 import { cachedTags, ensureTags } from './tags';
+import type { SkinKind } from './routes';
 
 /**
  * 原生页面（搜索 / 播放页推荐 / 热门排行 / 番剧）的屏蔽词过滤器。
  * 只给命中的卡片加 data-margin-filtered="native"，隐藏交给 global.css；绝不删除 B 站节点。
  * 原生卡片能可靠拿到标题和 UP 主；播放量、时长解析不到时按未知放行。
+ * 直播间没有原生推荐卡片，不在这里处理。
  */
-type NativeKind = 'watch' | 'search' | 'page';
+type NativeKind = Exclude<SkinKind, 'live'>;
 
 interface NativeRule {
   root: string;

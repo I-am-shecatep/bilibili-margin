@@ -4,19 +4,8 @@ import { optionalFetch, PrivacyBlocked } from '../../shared/privacy';
 import { loadSettings } from '../../shared/settings';
 import { AUTO_LOCATION_TTL, WEATHER_LOCATION_KEY, validLocation, type Loc, type WeatherLocation, type WeatherLocationMessage } from '../../shared/weather-location';
 import { localCities } from './weather-city-search';
+import type { WeatherKind, Wx, WxDay, WxHour } from './weather-model';
 export type { Loc } from '../../shared/weather-location';
-
-export type WeatherKind = 'clear' | 'partly' | 'cloud' | 'rain' | 'drizzle' | 'storm' | 'snow' | 'sleet' | 'mist' | 'windy' | 'heat';
-export interface WxHour { label: string; hour: number; kind: WeatherKind; temp: number }
-export interface WxDay { name: string; kind: WeatherKind; low: number; high: number; date?: string }
-export interface Wx {
-  loc: Loc; temp: number; feels: number | null; wind: number | null; rainPct: number | null; kind: WeatherKind; condition: string;
-  offset: number; hours: WxHour[]; days: WxDay[]; at: number;
-  cached?: boolean;
-  stale?: boolean;
-  source?: 'nmc';
-  sourceAt?: number;
-}
 
 const LOC_KEY = 'margin:weather-loc';
 const CACHE_KEY = 'margin:weather-cache';

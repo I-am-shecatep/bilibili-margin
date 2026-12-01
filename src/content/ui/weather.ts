@@ -1,7 +1,8 @@
 import { every } from '../sched';
-import { introActive } from './intro/gate';
-import { appendMarkup, h } from './dom';
-import { weather, localWeather, setLoc, savedLoc, type Wx } from '../api/weather';
+import { introActive } from '../intro-gate';
+import { appendMarkup, h } from '../dom';
+import { weather, localWeather, setLoc, savedLoc } from '../api/weather';
+import type { Wx } from '../api/weather-model';
 import { createCityPicker } from './city-picker';
 import { WEATHER_SKIES, WEATHER_SKY_LAYERS, moonAge, weatherScene, glyphSvg, SKY_PITCH, FRAME } from './dotsky';
 import { onMotionChange, reducedMotion } from '../motion';
