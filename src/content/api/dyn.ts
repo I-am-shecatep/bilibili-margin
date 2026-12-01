@@ -29,6 +29,8 @@ export interface Dyn {
   link?: { title: string; cover: string; desc: string; url: string; kind: string };
   attachment?: Dyn['link'];
   reserve?: DynReserve;
+  /** 动态里带的投票（正文里的 RICH_TEXT_NODE_TYPE_VOTE 节点，或老接口的 major.vote）；只记 id，选项和票数要单独请求 */
+  vote?: { id: string; title?: string };
   orig?: Dyn | null;
   stat: { comment: number; forward: number; like: number };
   url: string;
@@ -111,7 +113,68 @@ export function toDyn(it: any): Dyn | null {
       premiere: reserve.premiere ? { ...reserve.premiere, cover: reserveUrl(reserve.premiere.cover) } : undefined };
   }
   if (it.orig) out.orig = toDyn(it.orig);
+  const vote = major.vote ?? (desc?.rich_text_nodes ?? []).find((n: any) => n.type === 'RICH_TEXT_NODE_TYPE_VOTE');
+  if (vote) {
+    const fromUrl = () => (vote.jump_url ? new URL(https(vote.jump_url), 'https://www.bilibili.com').searchParams.get('vote_id') : '') ?? '';
+    const id = String(vote.vote_id || vote.rid || fromUrl());
+    if (/^\d+$/.test(id)) out.vote = { id, ...(vote.title ? { title: String(vote.title) } : {}) };
+  }
   return out;
+}
+
+/* ---- 投票（bilibli-API-collect 没收录，字段来自 opus 页 bundle 和真实响应） ---- */
+export interface VoteOption { idx: number; desc: string; img?: string; cnt: number; mine: boolean }
+export interface VoteInfo {
+  id: string; title: string; desc: string; multi: boolean;
+  joinNum: number; endAt: number; ended: boolean;
+  options: VoteOption[]; myVotes: number[];
+}
+
+/** 接口的 vote_info → 卡片用的结构；options 按下标排序，票数比例在渲染时算 */
+export function normalizeVote(raw: any, now = Date.now()): VoteInfo {
+  const mine = new Set<number>((raw?.my_votes ?? []).map(Number));
+  const options: VoteOption[] = (Array.isArray(raw?.options) ? raw.options : [])
+    .map((o: any) => ({ idx: Number(o.opt_idx ?? o.idx), desc: String(o.opt_desc ?? o.desc ?? ''), img: https(o.img_url) || undefined, cnt: Number(o.cnt ?? o.vote_num) || 0, mine: mine.has(Number(o.opt_idx ?? o.idx)) }))
+    .filter((o: VoteOption) => Number.isFinite(o.idx) && o.desc).sort((a: VoteOption, b: VoteOption) => a.idx - b.idx);
+  const endAt = Number(raw?.end_time) > 1e12 ? Number(raw.end_time) : Number(raw?.end_time) * 1000;
+  return {
+    id: String(raw?.vote_id ?? ''), title: String(raw?.title ?? ''), desc: String(raw?.desc ?? ''),
+    multi: Number(raw?.choice_cnt) > 1, joinNum: Number(raw?.join_num) || 0, endAt,
+    ended: Number(raw?.end_time) > 0 && endAt <= now, options, myVotes: [...mine],
+  };
+}
+
+/**
+ * 在映间里投过的票记在本地：vote_info 接口的 my_votes 字段只在刚投完的那一次请求里出现，之后不返回，
+ * 所以卡片上「已投」的状态主要靠这份记录；接口返回了就以接口为准。
+ */
+const VOTES_KEY = 'margin:votes';
+function localVotes(): Record<string, number[]> {
+  try { const v = JSON.parse(localStorage.getItem(VOTES_KEY) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+function rememberVote(id: string, votes: number[]): void {
+  try { const all = localVotes(); all[id] = votes; localStorage.setItem(VOTES_KEY, JSON.stringify(all)); } catch { /* 隐私模式 */ }
+}
+function withLocalVotes(info: VoteInfo): VoteInfo {
+  if (info.myVotes.length || !info.id) return info;
+  const saved = localVotes()[info.id];
+  if (!saved?.length) return info;
+  const mine = new Set(saved.map(Number));
+  return { ...info, myVotes: [...mine], options: info.options.map((o) => ({ ...o, mine: mine.has(o.idx) })) };
+}
+
+/** 带 dynamic_id 是 B 站网页的写法；platform / mobi_app 也照抄，让接口按网页端的结构返回 */
+export async function voteInfo(voteId: string, dynamicId?: string): Promise<VoteInfo> {
+  const data = await getJSON<{ vote_info: unknown }>('/x/vote/vote_info', { vote_id: voteId, platform: 'web', mobi_app: 'web', ...(dynamicId ? { dynamic_id: dynamicId } : {}) });
+  return withLocalVotes(normalizeVote(data.vote_info));
+}
+
+/** 提交投票：JSON 体 { vote_id, votes }，csrf 走查询串（接口不读 JSON 体里的 csrf）；响应的 vote_info 含最新票数 */
+export async function castVote(voteId: string, votes: number[]): Promise<VoteInfo> {
+  const data = await postJSON<{ vote_info: unknown }>('/x/vote/do_vote', { vote_id: voteId, votes });
+  const info = normalizeVote(data.vote_info);
+  rememberVote(voteId, info.myVotes.length ? info.myVotes : votes);
+  return withLocalVotes(info);
 }
 
 /** 与原生预约卡使用同一接口，状态和人数以服务器返回值为准。 */

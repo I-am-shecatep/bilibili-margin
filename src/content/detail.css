@@ -90,6 +90,32 @@ html.margin-detail .opus-module-copyright, html.margin-detail .opus-module-copyr
 html.margin-detail .opus-module-bottom { margin: 24px 56px 0 !important; padding: 20px 0 24px !important; border-top: 1px solid var(--m-line) !important; }
 html.margin-detail .opus-module-bottom__share, html.margin-detail .opus-module-bottom__feedback { font-size: 12px !important; color: var(--m-muted) !important; }
 
+/* 正文里的原生投票卡（类名来自 B 站 opus 页的 vote 组件，规则挂在 .eva3-card-wrapper.vote-card 下且大量 !important）：
+   选择器统一带 html.margin-detail .opus-detail .opus-module-content 保证特异性更高，和列表页的 .dy-vote 同一套表面 / 边线 / 强调色 */
+html.margin-detail .opus-detail .opus-module-content .vote-card-container { margin: 28px 0 !important; padding: 20px 24px !important; border: 1px solid var(--m-line) !important; border-radius: 16px !important; background: var(--m-surface) !important; box-shadow: var(--ring) !important; text-align: left !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-title { font-family: var(--m-serif) !important; font-size: 18px !important; font-weight: 600 !important; color: var(--m-ink) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-multi-tag { margin-right: 8px !important; padding: 2px 8px !important; border-radius: 999px !important; background: var(--m-chip) !important; border: 0 !important; color: var(--m-muted) !important; font: 500 11px/18px var(--m-mono) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-desc-text { font-size: 14px !important; color: var(--m-muted) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-option { border: 1px solid var(--m-line) !important; border-radius: 10px !important; background: var(--m-chip) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-option.clickable:hover { border-color: color-mix(in srgb, var(--m-ink) 28%, var(--m-line)) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-option.selected { border-color: var(--m-ink) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-option-progress-bg { background: color-mix(in srgb, var(--m-ink) 10%, transparent) !important; border-radius: 10px !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-option-progress-bg.highest-vote { background: color-mix(in srgb, var(--m-accent) 20%, transparent) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-option .vote-option-desc { color: var(--m-ink) !important; font-size: 14px !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-option-percentage { color: var(--m-muted) !important; font: 12px/1 var(--m-mono) !important; font-variant-numeric: tabular-nums; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-option-percentage.highest-vote { color: var(--m-accent) !important; font-weight: 600 !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-option-check-icon { color: var(--m-accent) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-option-checkbox svg circle { stroke: var(--m-line) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-option-checkbox.checked svg circle { fill: var(--m-ink) !important; stroke: var(--m-ink) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container :is(.vote-card-join-num, .vote-card-end-time, .vote-footer-option-text) { color: var(--m-muted) !important; font-size: 12px !important; font-variant-numeric: tabular-nums; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-status-tip { color: var(--m-accent) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-footer-option-icon { border-color: var(--m-line) !important; color: var(--m-muted) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-footer-checkbox:checked + .vote-footer-option-icon { background: var(--m-ink) !important; border-color: var(--m-ink) !important; color: var(--m-canvas) !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-submit-btn { height: 36px !important; padding: 0 20px !important; border: 0 !important; border-radius: 999px !important; background: var(--m-ink) !important; color: var(--m-canvas) !important; font: 500 14px/36px var(--m-sans) !important; cursor: pointer !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-submit-btn:hover { opacity: .88; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-submit-btn:disabled { opacity: .45; cursor: default !important; }
+html.margin-detail .opus-detail .opus-module-content .vote-card-container .vote-card-options-expand-btn { color: var(--m-muted) !important; }
+
 /* 评论 / 赞与转发 标签：衬线 + 底部细线 */
 html.margin-detail .bili-tabs__header { padding: 0 56px !important; border-bottom: 1px solid var(--m-line) !important; margin: 0 !important; }
 html.margin-detail .bili-tabs__nav { padding: 0 !important; }

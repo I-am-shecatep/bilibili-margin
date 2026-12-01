@@ -219,11 +219,12 @@ jobs:
         run: |
           SMOKE_OUT=smoke-artifacts/channel-theme node tests/channel-theme.mjs
           SMOKE_OUT=smoke-artifacts/channel-carousel node tests/channel-carousel.mjs
-      - name: Dynamic nested replies and live leaderboard contrast
+      - name: Dynamic nested replies, live leaderboard contrast and feed polls
         run: |
           SMOKE_OUT=smoke-artifacts/dynamic-replies node tests/dynamic-replies.mjs
           SMOKE_OUT=smoke-artifacts/live-rank-theme node tests/live-rank-theme.mjs
           SMOKE_OUT=smoke-artifacts/live-home-theme node tests/live-home-theme.mjs
+          SMOKE_OUT=smoke-artifacts/dyn-vote npm run test:dyn-vote
       - name: Native share button sizing
         run: npm run test:watch-share
         env:
