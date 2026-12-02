@@ -4,6 +4,24 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
+## [v0.7.8](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.8) · 2026-12-02 · Watch HD Split Layout, Space Fan Medal, Compact Window Header Auto-Hide, Gesturefy/Vimium Compatibility & Unified Card Controls
+
+### Added
+
+- Added an optional Watch-page **HD split layout** (Settings → Watch Page, off by default): full-height two-column independent scrolling with a sticky Comments / Related segmented bar on the right, configurable sidebar width (`360 / 400 / 440px`) and default tab, and automatic anchor restoration when switching to wide, web fullscreen, fullscreen, compact, music mode, or viewports below `1024px`.
+- Added **fan medal** badges to the Space profile header, rendering the active medal name, level, and gradient palette with a direct link to the creator's space.
+- Added a top-level **Search Header "Command" Button** toggle right under Settings → Search & Header (synced with Header Entries) plus a right-click **Hide "Command" Button** menu directly on the button.
+
+### Changed
+
+- Moved the homepage video card **"Followed" (`已关注`)** badge to the leading edge of the author row and restyled it as a bold, accent-tinted pill for instant scanability.
+- Unified cover overlay button positions across all card surfaces (**in-page play bottom-left, watch-later top-right, duration bottom-right**): updated Dynamic Feed, Space Dynamics, Header Dynamic detail popover, History timeline & dense grid, Space list view (also adding Watch Later), and exact-search cards while intentionally keeping native Bilibili search cards' play button at top-left to clear native bottom-left play counts.
+
+### Fixed
+
+- Fixed **Gesturefy** mouse gestures and **Vimium** keyboard navigation on takeover pages: replaced full-`body` hiding with extension-exempt child hiding, lowered takeover `z-index` below extension overlays, added a bidirectional scroll bridge for Vimium scrolling, suppressed MARGIN context menus after right-button drags (`> 8px`), and respected `defaultPrevented` on `/` and playback speed shortcuts.
+- Fixed the watch-page header obscuring video playback in compact / QQ Browser pop-out windows and Document PiP: compact viewports now automatically hide the fixed header and collapse top padding, reveal a compact single-row bar on top-edge hover, and restore automatically on desktop resize.
+
 ## [v0.7.7](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.7) · 2026-12-01 · In-Feed Polls, Reply Emotes & Likes, Command Button Toggle & Code Cleanup
 
 ### Added
