@@ -3,6 +3,7 @@ import { PLAY_HERE } from './card-play';
 import type { ContextMenu } from './context-menu';
 import { h, icon, ICONS } from '../dom';
 import { openVideoModal } from './video-modal';
+import { installRightDragGuard, isGestureContextMenu } from './gesture-guard';
 
 const CARDS = '.bili-video-card, #margin-search-exact-results > li';
 const BUTTON = 'margin-search-play';
@@ -44,8 +45,9 @@ export function mountSearchPlayButtons(menu: ContextMenu, signal: AbortSignal): 
     cards.forEach(attach);
   });
   observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+  installRightDragGuard();
   document.addEventListener('contextmenu', event => {
-    if (event.shiftKey || !(event.target instanceof Element)) return;
+    if (isGestureContextMenu(event) || event.shiftKey || !(event.target instanceof Element)) return;
     const card = event.target.closest(CARDS);
     const button = card?.querySelector<HTMLButtonElement>(`:scope > .${BUTTON}`);
     if (!card || !button || !currentVideo(card)) return;

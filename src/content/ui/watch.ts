@@ -1,12 +1,12 @@
 import { every } from '../sched';
 import type { Settings } from '../../shared/settings';
-import { loadSettings } from '../../shared/settings';
+import { loadSettings, saveSettings } from '../../shared/settings';
 import { h, icon, ICONS, guardTyping } from '../dom';
 import { toast } from './controls';
 import { addWatchLater } from '../api/search';
 import { resumeWatchLater } from '../api/watchlater-resume';
 import { createFavorites } from './favorites';
-import { createHeader, type Header, SITE_LINKS } from './header';
+import { createHeader, type Header, SEARCH_COMMAND_ENTRY, SITE_LINKS } from './header';
 import { attachPreview } from './preview';
 import { createSettingsPanel, type SettingsPanel } from './settings-panel';
 import type { Sheet } from './sheet';
@@ -32,6 +32,9 @@ import { FilterRuntime } from '../filter-runtime';
 import { openBili } from '../navigation';
 import { ThemeWriter } from './theme-writer';
 import { WatchHdrController } from './watch-hdr';
+import { isCompactWatchViewport } from './watch-compact';
+import { WatchHdController } from './watch-hd';
+import { installRightDragGuard, isGestureContextMenu } from './gesture-guard';
 import type { SkinKind } from '../routes';
 
 // IconMCP headphones, normalized from its 16-unit grid to the shared 24-unit wrapper.
@@ -66,6 +69,7 @@ export class WatchSkin {
   private media = matchMedia('(prefers-color-scheme: dark)');
   private themeWriter = new ThemeWriter();
   private hdr?: WatchHdrController;
+  private hd?: WatchHdController;
   private music: Promise<{ open: () => void }> | null = null;
 
   constructor(private settings: Settings, private kind: SkinKind = 'watch') {
@@ -98,7 +102,7 @@ export class WatchSkin {
     const later = createLaterDrawer(() => this.app, this.filter);
     const watchCmds: Command[] = isWatch ? [
       { id: 'w-top', title: '回到顶部', cat: '操作', icon: ICONS.top, run: () => scrollTo({ top: 0, behavior: 'smooth' }) },
-      { id: 'w-comments', title: '看评论', cat: '跳转', icon: ICONS.message, keys: ['评论'], run: () => document.querySelector('#commentapp, bili-comments, .comment-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+      { id: 'w-comments', title: '看评论', cat: '跳转', icon: ICONS.message, keys: ['评论'], run: () => { if (!this.hd?.showComments()) document.querySelector('#commentapp, bili-comments, .comment-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
       { id: 'w-web', title: '网页全屏', cat: '操作', icon: ICONS.image, keys: ['全屏'], run: () => clickSel('.bpx-player-ctrl-web') },
       { id: 'w-music', title: '听歌模式', cat: '操作', icon: LISTEN_ICON, keys: ['音乐', '歌词'], run: () => { void this.openMusic(); } },
       { id: 'w-wide', title: '宽屏模式', cat: '操作', icon: ICONS.image, keys: ['宽屏'], run: () => clickSel('.bpx-player-ctrl-wide') },
@@ -137,7 +141,7 @@ export class WatchSkin {
     const click = (sel: string) => (document.querySelector(sel) as HTMLElement | null)?.click();
     const quick = isWatch ? createFloatingMenu([
       { label: '回到顶部', en: 'Back to Top', run: () => scrollTo({ top: 0, behavior: 'smooth' }) },
-      { label: '看评论', en: 'Comments', run: () => document.querySelector('#commentapp, bili-comments, .comment-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+      { label: '看评论', en: 'Comments', run: () => { if (!this.hd?.showComments()) document.querySelector('#commentapp, bili-comments, .comment-container')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
       { label: '网页全屏', en: 'Web Fullscreen', run: () => click('.bpx-player-ctrl-web') },
       { label: '宽屏模式', en: 'Wide Mode', run: () => click('.bpx-player-ctrl-wide') },
       { label: 'HDR 增强', en: 'SDR → HDR', run: () => this.hdr?.toggle() },
@@ -153,6 +157,22 @@ export class WatchSkin {
     if (kind === 'search') {
       playback.addEventListener('abort', mountSearchControls(), { once: true });
       mountSearchPlayButtons(cm, playback);
+      const cmdBtn = this.head.el.querySelector<HTMLButtonElement>('.top-command');
+      if (cmdBtn) {
+        installRightDragGuard();
+        cmdBtn.addEventListener('contextmenu', (e) => {
+          if (isGestureContextMenu(e) || e.shiftKey) return;
+          e.preventDefault();
+          cm.show(e.clientX, e.clientY, [{
+            label: '隐藏「命令」按钮',
+            icon: ICONS.close,
+            run: () => {
+              void saveSettings({ headHide: [...new Set([...this.settings.headHide, SEARCH_COMMAND_ENTRY])] });
+              toast(this.app, '已隐藏「命令」按钮，可在「设置 → 搜索与顶栏」重新显示');
+            },
+          }], cmdBtn);
+        });
+      }
     }
     if (isWatch) { skinComments(); alignAuthorCard(); }
     const lg = filtersIn(root);
@@ -165,7 +185,8 @@ export class WatchSkin {
     this.media.addEventListener('change', () => this.applyTheme(false));
     // 搜索页没有播放器；普通视频、番剧、列表等换皮页都运行播放器相关设置
     if (kind !== 'search') this.watchScreen();
-    if (isWatch) { this.watchHeaderAutoHide(); this.ensureReplySeek(); startTriple(); podProgress(); startWatchCard(); }
+    if (isWatch || kind === 'live') this.watchHeaderAutoHide();
+    if (isWatch) { this.hd = new WatchHdController(settings); this.ensureReplySeek(); startTriple(); podProgress(); startWatchCard(); }
   }
 
   update(s: Settings): void {
@@ -179,10 +200,11 @@ export class WatchSkin {
     if (this.kind === 'watch') {
       this.syncPlayerCompatibility();
       this.hdr?.update(s);
+      this.hd?.update(s);
     }
     this.filter.update(s);
     if (prev.reduceMotion !== s.reduceMotion || prev.theme !== s.theme || JSON.stringify(prev.bg) !== JSON.stringify(s.bg)) this.applyTheme(false);
-    if (prev.webScroll !== s.webScroll || prev.wide !== s.wide || prev.autoWeb !== s.autoWeb) {
+    if (prev.webScroll !== s.webScroll || prev.wide !== s.wide || prev.autoWeb !== s.autoWeb || prev.watchHdLayout !== s.watchHdLayout) {
       this.autoDone = '';
       this.wideDone = '';
       this.screenSync?.();
@@ -348,6 +370,7 @@ export class WatchSkin {
       this.bg.hold('screen', hide && (!document.documentElement.classList.contains('margin-listening-bg') || full));
       document.documentElement.classList.toggle('margin-webscreen', hide);
       syncVideo?.();
+      this.hd?.sync();
       // 小窗只移动播放器本体，文档仍沿用进入小窗前的宽屏布局。
       wide(screen === 'wide' || (screen === 'mini' && de.classList.contains('margin-wide')));
     };
@@ -506,7 +529,7 @@ export class WatchSkin {
       }
     };
     document.addEventListener('keydown', (e) => {
-      if (!this.settings.speedKeys || e.ctrlKey || e.metaKey || e.altKey || e.repeat && e.key.toLowerCase() === 'z') return;
+      if (e.defaultPrevented || !this.settings.speedKeys || e.ctrlKey || e.metaKey || e.altKey || e.repeat && e.key.toLowerCase() === 'z') return;
       const k = e.key.toLowerCase();
       if (k !== 'x' && k !== 'c' && k !== 'z') return;
       const t = e.composedPath()[0] as HTMLElement | undefined;
@@ -578,7 +601,7 @@ export class WatchSkin {
         if ((screen === 'normal' || screen === 'wide') && !document.fullscreenElement) btn.click();
         return;
       }
-      if (!this.settings.wide || this.settings.autoWeb) return;
+      if (!this.settings.wide || this.settings.autoWeb || this.settings.watchHdLayout) return;
       if (bv === this.wideDone) return;
       const btn = wideBtn();
       if (!btn || !player()) return;
@@ -593,49 +616,126 @@ export class WatchSkin {
     sync();
   }
 
-  /** 可选顶栏下滚自动隐藏（#258）：下滚收起，上滚 / 回到顶部 / 移到顶缘 / 聚焦 / 抽屉打开时恢复 */
+  /** 顶栏自动隐藏（#258 下滚收起 + 小窗/弹出窗口自动识别隐藏）：移到顶缘 / 聚焦 / 抽屉打开时恢复 */
   private watchHeaderAutoHide(): void {
     const de = document.documentElement;
     const top = this.head.el;
+    const isWatch = this.kind === 'watch';
+    const pipMedia = matchMedia('(display-mode: picture-in-picture)');
     let hidden = false;
+    let compact = false;
     let hovering = false;
     let lastY = scrollY;
     let travel = 0;
-    const enabled = () => this.settings.watchHeaderHide && !this.settings.headerStatic;
+    const scrollHideEnabled = () => isWatch && this.settings.watchHeaderHide && !this.settings.headerStatic;
+    const canAutoHide = () => compact || scrollHideEnabled();
     const pinned = () =>
       hovering
       || top.matches(':focus-within')
       || this.app.classList.contains('sheeted')
       || !!this.app.querySelector('.cp[data-open="true"], .cm[data-state="open"], .dw:not([hidden]), .dp[data-open], .idcl-stage:not([hidden])');
     const setHidden = (next: boolean) => {
-      const want = next && enabled() && !pinned();
+      const want = next && canAutoHide() && !pinned();
       if (want === hidden) return;
       hidden = want;
       this.app.toggleAttribute('data-header-hidden', hidden);
       de.classList.toggle('margin-watch-header-hidden', hidden);
     };
+    const detectCompact = () => {
+      const playerEl = document.querySelector<HTMLElement>('.bpx-player-container, #bilibili-player, #playerWrap, #live-player, .live-player-mounter');
+      const rect = playerEl?.getBoundingClientRect();
+      const playerRect = rect && rect.width > 0 && rect.height > 0 ? { width: rect.width, height: rect.height, top: rect.top } : null;
+      return isCompactWatchViewport({ innerWidth, innerHeight, isPiP: pipMedia.matches, playerRect });
+    };
+    const syncCompact = () => {
+      const next = detectCompact();
+      if (next !== compact) {
+        compact = next;
+        de.classList.toggle('margin-watch-compact', compact);
+        this.app.toggleAttribute('data-compact-window', compact);
+        if (compact) setHidden(true);
+        else if (!scrollHideEnabled() || scrollY <= 24) setHidden(false);
+      } else if (compact && !pinned()) {
+        setHidden(true);
+      }
+    };
     const onScroll = () => {
       const y = scrollY;
       const dy = y - lastY;
       lastY = y;
-      if (!enabled() || y <= 24 || pinned()) { travel = 0; setHidden(false); return; }
+      if (compact) {
+        travel = 0;
+        if (!pinned()) setHidden(true);
+        return;
+      }
+      if (!scrollHideEnabled() || y <= 24 || pinned()) { travel = 0; setHidden(false); return; }
       if (!dy) return;
       travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;
       if (travel > 8 && y > 88) { setHidden(true); travel = 0; }
       else if (travel < -6) { setHidden(false); travel = 0; }
     };
     top.addEventListener('pointerenter', () => { hovering = true; setHidden(false); });
-    top.addEventListener('pointerleave', () => { hovering = false; });
+    top.addEventListener('pointerleave', (e) => {
+      hovering = false;
+      if (compact && e.clientY > 72 && !pinned()) setHidden(true);
+    });
     top.addEventListener('focusin', () => setHidden(false));
-    this.app.addEventListener('margin:sheet', () => { if (pinned()) setHidden(false); });
+    top.addEventListener('focusout', () => {
+      queueMicrotask(() => { if (compact && !pinned()) setHidden(true); });
+    });
+    this.app.addEventListener('margin:sheet', () => {
+      if (pinned()) setHidden(false);
+      else if (compact) queueMicrotask(() => { if (compact && !pinned()) setHidden(true); });
+    });
     addEventListener('scroll', onScroll, { passive: true });
+    // HD 分栏布局下整页不滚，改由左右独立滚动栏驱动顶栏下滚自动隐藏。
+    const paneLastY = new WeakMap<Element, number>();
+    document.addEventListener('scroll', (e) => {
+      if (!de.classList.contains('margin-watch-hd-active') || compact || !scrollHideEnabled()) return;
+      const target = e.target;
+      if (!(target instanceof HTMLElement) || !target.matches('.left-container, .right-container-inner, .right-container')) return;
+      const y = target.scrollTop;
+      const prevY = paneLastY.get(target) ?? y;
+      paneLastY.set(target, y);
+      const dy = y - prevY;
+      if (y <= 24 || pinned()) { travel = 0; setHidden(false); return; }
+      if (!dy) return;
+      travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;
+      if (travel > 8 && y > 88) { setHidden(true); travel = 0; }
+      else if (travel < -6) { setHidden(false); travel = 0; }
+    }, { capture: true, passive: true });
     addEventListener('pointermove', (e) => {
-      if (enabled() && e.clientY <= 14) setHidden(false);
+      if (!canAutoHide()) return;
+      if (e.clientY <= 14) setHidden(false);
+      else if (compact && !hovering && e.clientY > 84 && !pinned()) setHidden(true);
     }, { passive: true });
+    let resizeFrame = 0;
+    const scheduleCompact = () => {
+      if (resizeFrame) return;
+      resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; syncCompact(); });
+    };
+    addEventListener('resize', scheduleCompact, { passive: true });
+    pipMedia.addEventListener?.('change', scheduleCompact);
+    const playerRo = new ResizeObserver(scheduleCompact);
+    let observedPlayer: Element | null = null;
+    const observePlayer = () => {
+      const el = document.querySelector('.bpx-player-container, #bilibili-player, #playerWrap, #live-player, .live-player-mounter');
+      if (el === observedPlayer) return;
+      if (observedPlayer) playerRo.unobserve(observedPlayer);
+      observedPlayer = el;
+      if (el) playerRo.observe(el);
+      scheduleCompact();
+    };
+    new MutationObserver(() => {
+      if (!observedPlayer || !observedPlayer.isConnected) observePlayer();
+    }).observe(de, { childList: true, subtree: true });
+    observePlayer();
+    syncCompact();
     this.syncHeaderHide = () => {
       lastY = scrollY;
       travel = 0;
-      if (!enabled()) setHidden(false);
+      syncCompact();
+      if (!canAutoHide()) setHidden(false);
     };
   }
 }
@@ -649,7 +749,7 @@ function alignAuthorCard(): void {
   const ro = new ResizeObserver(schedule);
   const place = () => {
     frame = 0;
-    if (de.classList.contains('margin-wide') || de.classList.contains('margin-webscreen')) { de.style.removeProperty('--m-author-pad'); return; }
+    if (de.classList.contains('margin-wide') || de.classList.contains('margin-webscreen') || de.classList.contains('margin-watch-compact') || de.classList.contains('margin-watch-hd-active')) { de.style.removeProperty('--m-author-pad'); return; }
     // 原生吸顶也会移动左栏；滚动期间保留首屏间距，回到顶部再校准。
     if (scrollY > 1) return;
     // 浮动小窗会移动播放器本体；对齐它在文档中的占位，不能追随小窗的屏幕坐标。

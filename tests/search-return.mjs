@@ -74,6 +74,18 @@ try {
   assert.equal(await native.inputValue(), '独立搜索/');
   await toggleCommand();
   await command.waitFor();
+  // 右键「命令」按钮快捷隐藏，再通过顶层设置开关恢复
+  await command.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '隐藏「命令」按钮' }).click();
+  await command.waitFor({ state: 'hidden' });
+  await head.locator('.hd-settings').click();
+  await settings.getByRole('tab', { name: '搜索与顶栏', exact: true }).click();
+  const topToggle = settings.getByRole('switch', { name: '显示搜索页命令按钮', exact: true });
+  assert.equal(await topToggle.getAttribute('aria-checked'), 'false');
+  await topToggle.click();
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'hidden' });
+  await command.waitFor();
   await worker.evaluate(async () => { const k='margin:settings'; await chrome.storage.local.set({[k]:{...(await chrome.storage.local.get(k))[k],cmdK:false}}); });
   await page.waitForFunction(() => document.querySelector('#margin-watch-top').shadowRoot.querySelector('.top button[aria-haspopup="dialog"] kbd')?.textContent === '/');
   const intercepted = await command.evaluate(el => !el.dispatchEvent(new KeyboardEvent('keydown', {key:'k', ctrlKey:true, bubbles:true, composed:true, cancelable:true})));

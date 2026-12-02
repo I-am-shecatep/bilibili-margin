@@ -64,13 +64,14 @@ html.margin-skin body { background: var(--m-canvas) !important; color: var(--m-i
 html.margin-skin #biliMainHeader,
 html.margin-skin .bili-header.fixed-header { display: none !important; }
 #margin-watch-top { position: fixed; top: 0; left: 0; right: 0; z-index: 10000; height: 72px; pointer-events: none; }
-html.margin-header-static #margin-watch-top { position: absolute !important; top: 0; left: 0; right: 0; }
+html.margin-header-static:not(.margin-watch-compact) #margin-watch-top { position: absolute !important; top: 0; left: 0; right: 0; }
 /* 原生评论图片详情的 bili-popup 默认层级低于顶栏。 */
 html.margin-skin bili-popup { z-index: 10001 !important; }
 #margin-watch-top[hidden] { display: none !important; }
 html.margin-watch .video-container-v1, html.margin-watch .playlist-container { padding-top: 96px !important; }
-/* 「看评论」、#comment 锚点等滚动落点同样让出顶栏（72px + 24px 间距），否则评论标题和输入框会压在顶栏底下；网页全屏或顶栏自动收起后不再让位 */
-html.margin-watch:not(.margin-webscreen):not(.margin-watch-header-hidden):not(.margin-header-static) { scroll-padding-top: 96px; }
+html.margin-watch.margin-watch-compact .video-container-v1, html.margin-watch.margin-watch-compact .playlist-container { padding-top: 0 !important; }
+/* 「看评论」、#comment 锚点等滚动落点同样让出顶栏（72px + 24px 间距），否则评论标题和输入框会压在顶栏底下；网页全屏、小窗或顶栏自动收起后不再让位 */
+html.margin-watch:not(.margin-webscreen):not(.margin-watch-header-hidden):not(.margin-watch-compact):not(.margin-header-static) { scroll-padding-top: 96px; }
 html.margin-watch .follow-btn-inner { background:var(--margin-primary,var(--m-ink))!important;color:var(--margin-primary-fg,var(--m-canvas))!important; }
 
 /* 广告与推广：统一由 global.css 的 html.margin-ads-hide 控制（v0.47） */
@@ -603,3 +604,81 @@ html.margin-watch .m-hdr-fallback :is(video, bwp-video):not(bwp-video video) { f
 
 /* 旧版评论区（.reply-item）跟随「评论字号」（v0.50） */
 html.margin-skin .reply-item .reply-content, html.margin-skin .sub-reply-item .reply-content { font-size: var(--margin-cfs, 15px) !important; line-height: calc(var(--margin-cfs, 15px) + 9px) !important; }
+
+/* ── 播放页 HD 分栏布局（可选，左栏大屏播放、右栏独立滚动看评论 / 推荐）── */
+html.margin-watch.margin-watch-hd-active { --m-hd-top: 76px; }
+html.margin-watch.margin-watch-hd-active.margin-watch-header-hidden { --m-hd-top: 12px; }
+html.margin-watch.margin-watch-hd-active,
+html.margin-watch.margin-watch-hd-active body { height: 100dvh !important; overflow: hidden !important; }
+html.margin-watch.margin-watch-hd-active .video-container-v1 {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) var(--m-hd-width, 400px) !important;
+  gap: 20px !important;
+  width: 100% !important; max-width: none !important; min-width: 0 !important;
+  height: 100dvh !important; box-sizing: border-box !important;
+  margin: 0 !important; padding: var(--m-hd-top, 76px) 20px 0 20px !important;
+  overflow: hidden !important;
+  transition: padding-top .22s cubic-bezier(.23, 1, .32, 1);
+}
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container {
+  position: relative !important; top: auto !important;
+  width: auto !important; max-width: none !important; min-width: 0 !important;
+  height: 100% !important; box-sizing: border-box !important;
+  overflow-y: auto !important; overflow-x: hidden !important;
+  overscroll-behavior: contain; padding: 0 4px 32px 0 !important;
+  scrollbar-width: thin;
+}
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container .video-info-container { margin-bottom: 12px !important; }
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(h1.video-title, .video-info-title .video-title) { font-size: 20px !important; line-height: 1.35 !important; }
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(#playerWrap, #bilibili-player, .bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
+  width: 100% !important; max-width: 100% !important;
+}
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
+  height: auto !important;
+}
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) .bpx-player-video-area {
+  width: 100% !important; aspect-ratio: 16 / 9; height: auto !important; max-height: calc(100dvh - 220px);
+}
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container {
+  width: var(--m-hd-width, 400px) !important; min-width: 0 !important;
+  height: 100% !important; margin: 0 !important; padding: 0 !important;
+  box-sizing: border-box !important; display: flex !important; flex-direction: column !important;
+  overflow: hidden !important;
+}
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container > .right-container-inner,
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container:not(:has(.right-container-inner)) {
+  position: static !important; top: auto !important;
+  flex: 1 1 auto; min-height: 0; height: 100%; width: 100% !important; box-sizing: border-box;
+  overflow-y: auto !important; overflow-x: hidden !important;
+  overscroll-behavior: contain; padding: 0 4px 32px 0 !important;
+  scrollbar-width: thin;
+}
+html.margin-watch.margin-watch-hd-active #margin-hd-tabs {
+  position: sticky; top: 0; z-index: 6;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  padding: 4px; margin: 0 0 12px; border-radius: 14px;
+  background: var(--m-surface); border: 1px solid var(--m-line);
+  box-shadow: var(--sh-xs);
+}
+html.margin-watch.margin-watch-hd-active .m-hd-tab {
+  height: 32px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--m-muted); font: 500 13px/1 var(--m-sans); cursor: pointer;
+  transition: background-color .16s ease, color .16s ease;
+}
+html.margin-watch.margin-watch-hd-active .m-hd-tab:not([aria-selected="true"]):hover { color: var(--m-ink); background: var(--m-chip); }
+html.margin-watch.margin-watch-hd-active .m-hd-tab[aria-selected="true"] {
+  background: var(--m-ink); color: var(--m-canvas); font-weight: 600;
+}
+html.margin-watch.margin-watch-hd-active .m-hd-tab:focus-visible { outline: 2px solid var(--m-accent); outline-offset: 2px; }
+html.margin-watch.margin-watch-hd-active #margin-hd-comments-slot #commentapp { margin-top: 0 !important; padding: 16px !important; }
+html.margin-watch.margin-watch-hd-active[data-margin-hd-tab="comments"] .right-container-inner > :not(.up-panel-container):not(#margin-hd-tabs):not(#margin-hd-comments-slot),
+html.margin-watch.margin-watch-hd-active[data-margin-hd-tab="comments"] .right-container:not(:has(.right-container-inner)) > :not(.up-panel-container):not(#margin-hd-tabs):not(#margin-hd-comments-slot) {
+  display: none !important;
+}
+html.margin-watch.margin-watch-hd-active[data-margin-hd-tab="recommend"] #margin-hd-comments-slot { display: none !important; }
+html.margin-watch.margin-watch-hd-active.margin-reduce .video-container-v1,
+html.margin-watch.margin-watch-hd-active.margin-ui-still .video-container-v1 { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  html.margin-watch.margin-watch-hd-active .video-container-v1,
+  html.margin-watch.margin-watch-hd-active .m-hd-tab { transition: none; }
+}

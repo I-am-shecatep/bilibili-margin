@@ -20,7 +20,7 @@ function ensure() {
   if (built) return built;
   const host = document.createElement('div');
   host.id = 'margin-space-hooks';
-  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483000';
+  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:10020';
   const root = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = css + '\n.app > .dw { pointer-events: auto; }';

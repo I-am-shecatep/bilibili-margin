@@ -132,7 +132,7 @@ function searchField(onSearch?: OpenSearch): HTMLFormElement {
 
   search.dataset.tip = '搜索';
   if (!onSearch) addEventListener('keydown', (e) => {
-    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
     const typing = e.composedPath().some((n) => n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || (n instanceof HTMLElement && n.isContentEditable));
     if (!typing) { e.preventDefault(); input.focus(); }
   });

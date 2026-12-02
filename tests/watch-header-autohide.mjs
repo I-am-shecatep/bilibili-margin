@@ -153,6 +153,64 @@ try {
   assert.equal((await headerState(page)).searchClickable, true);
   results.push('turning the toggle off restores the header immediately');
 
+  // 小窗 / QQ 浏览器「弹出窗口」模式：即使未开启「顶栏下滚自动隐藏」且未滚动，顶栏也自动收起且移除顶部留白
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.setViewportSize({ width: 520, height: 320 });
+  await page.mouse.move(260, 180);
+  await page.waitForFunction(() => {
+    const de = document.documentElement;
+    const root = document.getElementById('margin-watch-top').shadowRoot;
+    return de.classList.contains('margin-watch-compact')
+      && de.classList.contains('margin-watch-header-hidden')
+      && root.querySelector('.app.wt').hasAttribute('data-header-hidden');
+  });
+  await page.waitForTimeout(260);
+  const compactHidden = await page.evaluate(() => {
+    const root = document.getElementById('margin-watch-top').shadowRoot;
+    const app = root.querySelector('.app.wt');
+    const top = root.querySelector('.top');
+    const search = root.querySelector('.search');
+    const sr = search.getBoundingClientRect();
+    const hit = root.elementFromPoint(Math.max(4, sr.left + sr.width / 2), 35);
+    const vc = document.querySelector('.video-container-v1');
+    return {
+      compactAttr: app.hasAttribute('data-compact-window'),
+      hiddenAttr: app.hasAttribute('data-header-hidden'),
+      topBottom: Math.round(top.getBoundingClientRect().bottom),
+      opacity: Number(getComputedStyle(top).opacity),
+      paddingTop: vc ? getComputedStyle(vc).paddingTop : null,
+      searchClickable: !!hit && (search === hit || search.contains(hit)),
+    };
+  });
+  assert.equal(compactHidden.compactAttr, true);
+  assert.equal(compactHidden.hiddenAttr, true);
+  assert.equal(compactHidden.paddingTop, '0px', 'compact popup window should remove 96px top gap');
+  assert(compactHidden.topBottom <= 0 && compactHidden.opacity === 0, JSON.stringify(compactHidden));
+  assert.equal(compactHidden.searchClickable, false);
+  await page.screenshot({ path: join(out, 'compact-hidden.png') });
+
+  // 移到顶缘临时呼出顶栏，移回视频区后再次自动隐藏
+  await page.mouse.move(260, 6);
+  await page.waitForTimeout(260);
+  const compactRevealed = await headerState(page);
+  assert.equal(compactRevealed.hiddenAttr, false);
+  assert.equal(compactRevealed.searchClickable, true);
+  await page.screenshot({ path: join(out, 'compact-revealed.png') });
+
+  await page.mouse.move(260, 200);
+  await page.waitForTimeout(260);
+  assert.equal((await headerState(page)).hiddenAttr, true, 'leaving top edge in compact window hides header again');
+
+  // 拉回正常桌面尺寸后自动恢复顶栏与顶部留白
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.waitForFunction(() => !document.documentElement.classList.contains('margin-watch-compact'));
+  await page.waitForTimeout(260);
+  const restoredDesktop = await headerState(page);
+  assert.equal(restoredDesktop.hiddenAttr, false);
+  assert.equal(restoredDesktop.searchClickable, true);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.video-container-v1')).paddingTop), '96px');
+  results.push('compact popup window auto-hides watch header, reveals on top edge, and restores on desktop resize');
+
   assert.deepEqual(errors, []);
   results.forEach((r) => console.log('PASS ' + r));
 } finally {
