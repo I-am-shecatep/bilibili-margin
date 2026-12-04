@@ -52,7 +52,7 @@ try {
         const s = getComputedStyle(e), p = getComputedStyle(e, '::before'), capsule = getComputedStyle(e.querySelector('.et'));
         return { background: s.backgroundImage, color: s.backgroundColor, backdrop: s.backdropFilter, before: p.content, capsuleBackdrop: capsule.backdropFilter, top: e.getBoundingClientRect().top };
       });
-      const screenshot = await page.screenshot({ path: join(out, `${name}-${theme}-${glass}.png`), clip: { x: 0, y: 0, width: 1440, height: 120 } });
+      const screenshot = await page.screenshot({ path: join(out, `${name}-${theme}-${glass}.png`) });
       const pixels = await page.evaluate(async base64 => {
         const image = new Image(); image.src = `data:image/png;base64,${base64}`; await image.decode();
         const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;
@@ -80,7 +80,10 @@ try {
   });
   const active = quick.locator('.et-btn:visible').nth(3);
   await active.hover();
-  await page.waitForTimeout(250);
+  await page.waitForFunction(button => {
+    const thumb = button.closest('.et').querySelector('.et-thumb');
+    return Math.abs(thumb.getBoundingClientRect().left - button.getBoundingClientRect().left) < 1;
+  }, await active.elementHandle(), { timeout: 3000 });
   const offsets = await quick.evaluate(el => {
     const rect = q => q.getBoundingClientRect();
     const board = rect(el.querySelector('.et-thumb'));
