@@ -46,9 +46,16 @@ export function refreshCardFollow(card: HTMLElement): void {
   void followStatus(video.mid).then(on => {
     if (on === undefined) return;
     const badge = author.querySelector('.card-followed');
-    if (on && !badge) author.append(h('span', { class: 'card-followed' }, icon(ICONS.check), '已关注'));
+    if (on && !badge) insertFollowedBadge(author);
     if (!on) badge?.remove();
   });
+}
+
+function insertFollowedBadge(author: HTMLElement): void {
+  const badge = h('span', { class: 'card-followed' }, icon(ICONS.check), '已关注');
+  const name = author.querySelector('.author-name');
+  if (name) author.insertBefore(badge, name);
+  else author.prepend(badge);
 }
 
 /** 发布时间独占一行，有时间戳时显示日期时间，否则沿用接口的原生日期文字。 */
@@ -64,7 +71,7 @@ function metaRow(v: Video, opts: CardOpts): HTMLElement {
   const parts: HTMLElement[] = [];
   if (!off('author')) {
     const author = h('a', { class: 'author', title: v.author, href: `https://space.bilibili.com/${v.mid}`, target: '_blank', rel: 'noopener' }, icon(ICONS.user), h('span', { class: 'author-name' }, v.author));
-    if (v.reason === '已关注') author.append(h('span', { class: 'card-followed' }, icon(ICONS.check), '已关注'));
+    if (v.reason === '已关注') insertFollowedBadge(author);
     parts.push(author);
   }
   if (!off('views') && !Number.isNaN(v.views)) {

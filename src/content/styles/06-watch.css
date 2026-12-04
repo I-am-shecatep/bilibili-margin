@@ -2,12 +2,21 @@
    顶栏整条透明，但它横贯全宽、层级最高：带子本身（宿主、.app.wt、.top）放行点击，
    否则两侧空白会遮住滚过下面的标题和评论（#258）；只有顶栏的直接控件和抽屉、悬浮菜单等其他子元素接收事件 */
 .app.wt { position: fixed; inset: 0 0 auto 0; height: 72px; overflow: visible; background: transparent; scrollbar-gutter: auto; pointer-events: none; }
-.app.wt.header-static { position: relative; inset: auto; }
+.app.wt.header-static:not([data-compact-window]) { position: relative; inset: auto; }
 /* 用 :where() 把特异性降到零：子元素自己声明的 pointer-events（如工具提示 .tt 的 none）始终优先 */
 :where(.app.wt > :not(.top), .app.wt .top > *) { pointer-events: auto; }
 .app.wt .top { position: relative; transition: transform .22s var(--ease-out), opacity .18s var(--ease-out); }
 .app.wt[data-header-hidden] .top:not(:focus-within) { transform: translateY(-100%); opacity: 0; }
 .app.wt[data-header-hidden] .top:not(:focus-within) > * { pointer-events: none; }
+.app.wt[data-compact-window] .fm[data-open="false"] { opacity: 0; pointer-events: none; }
+@media (max-width: 720px) {
+  .app.wt[data-compact-window] .top { display: flex; align-items: center; gap: 8px; padding-inline: 12px; }
+  .app.wt[data-compact-window] .brand, .app.wt[data-compact-window] .upload { display: none; }
+  .app.wt[data-compact-window] .search { flex: 1 1 120px; min-width: 110px; max-width: none; }
+  .app.wt[data-compact-window] .search kbd { display: none; }
+  .app.wt[data-compact-window] .acts { flex: 0 1 auto; min-width: 0; gap: 6px; margin-left: 0; }
+  .app.wt[data-compact-window] .et { min-width: 0; max-width: 180px; overflow-x: auto; scrollbar-width: none; }
+}
 .app.wt.margin-reduce .top, .app.wt.margin-ui-still .top { transition: none; }
 @media (prefers-reduced-motion: reduce) { .app.wt .top { transition: none; } }
 .app.wt .top:has(.et-labels) { display: flex; padding-inline: clamp(16px, 3vw, 64px); }

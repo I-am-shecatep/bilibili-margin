@@ -18,12 +18,13 @@ describe('settings row ownership', () => {
   });
 
   it('combines nested row resets into one partial patch and preserves unowned fields', () => {
-    const s: Settings = { ...DEFAULTS, homeHide: ['date', 'refresh', 'views'] };
+    const s: Settings = { ...DEFAULTS, homeHide: ['date', 'refresh', 'views'], headHide: ['投稿', '搜索页命令按钮'] };
+    expect(value(s, { headHide: ['搜索页命令按钮'] })).toEqual(['搜索页命令按钮']);
     expect(resetPreferences(s, [
-      { homeHide: ['date'] }, { homeHide: ['views'] }, { bg: 'pool' }, { bg: 'intensity' },
+      { homeHide: ['date'] }, { homeHide: ['views'] }, { headHide: ['搜索页命令按钮'] }, { bg: 'pool' }, { bg: 'intensity' },
       { filters: 'minViews' }, { filters: 'minDuration' }, 'hdrStrength',
     ])).toEqual({
-      homeHide: ['refresh'], bg: { pool: [], intensity: DEFAULTS.bg.intensity },
+      homeHide: ['refresh'], headHide: ['投稿'], bg: { pool: [], intensity: DEFAULTS.bg.intensity },
       filters: { minViews: 0, minDuration: 0 }, hdrStrength: DEFAULTS.hdrStrength,
     });
   });

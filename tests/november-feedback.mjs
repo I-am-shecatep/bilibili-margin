@@ -102,8 +102,30 @@ try {
  await worker.evaluate(()=>chrome.storage.local.get('margin:settings').then(s=>chrome.storage.local.set({'margin:settings':{...s['margin:settings'],weather:true,privacyExternal:false}})));
  await page.goto('https://www.bilibili.com/');await page.locator('#margin-root .wx-empty').waitFor();
  await check('101-real-follow-status-without-recommendation-hint',async()=>{
-  await page.locator('#margin-root .card .card-followed').first().waitFor();
+  const badge=page.locator('#margin-root .card .card-followed').first();
+  await badge.waitFor();
   assert(await page.locator('#margin-root .card .card-followed').count()>1);
+  const style=await badge.evaluate(el=>{
+   const author=el.closest('.author');
+   const name=author.querySelector('.author-name');
+   const cs=getComputedStyle(el);
+   const ncs=getComputedStyle(name);
+   return {
+    beforeName:el.compareDocumentPosition(name)&Node.DOCUMENT_POSITION_FOLLOWING,
+    xDelta:Math.abs(el.getBoundingClientRect().left-author.getBoundingClientRect().left),
+    weight:Number(cs.fontWeight),
+    bg:cs.backgroundColor,
+    radius:parseFloat(cs.borderTopLeftRadius),
+    color:cs.color,
+    nameColor:ncs.color,
+   };
+  });
+  assert(style.beforeName>0,'followed pill should sit before author name');
+  assert(style.xDelta<=2,`followed pill should anchor at left edge of author row: ${JSON.stringify(style)}`);
+  assert(style.weight>=600,`followed pill should be bold: ${JSON.stringify(style)}`);
+  assert(style.bg!=='rgba(0, 0, 0, 0)'&&style.bg!=='transparent',`followed pill needs tinted background: ${JSON.stringify(style)}`);
+  assert(style.radius>=10,`followed pill should be rounded capsule: ${JSON.stringify(style)}`);
+  assert.notEqual(style.color,style.nameColor,`followed pill color should stand out from author text: ${JSON.stringify(style)}`);
  });
  await check('128-weather-permission-explained-without-enabling-it',async()=>{
   await page.locator('#margin-root .wx-empty').getByRole('button',{name:'天气联网设置'}).click();

@@ -30,7 +30,7 @@
   --sans: var(--margin-sans, "Geist", "Margin Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif);
   --display: var(--margin-title, "Instrument Serif", "Margin Serif SC", Georgia, serif);
   --mono: var(--margin-mono, "Geist Mono", "Margin Sans SC", ui-monospace, SFMono-Regular, Menlo, monospace);
-  position: fixed; inset: 0; z-index: 2147483000; overflow-y: auto; overflow-x: hidden;
+  position: fixed; inset: 0; z-index: 10000; overflow-y: auto; overflow-x: hidden;
   background: var(--canvas); color: var(--ink); font: 14px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased; color-scheme: light; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
 }

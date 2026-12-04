@@ -378,13 +378,17 @@ export function createCommandPalette(commands: Command[]): Palette {
     if (!hotPrefsReady || n.hideHotSearch !== p.hideHotSearch) applyHideHot(n.hideHotSearch);
   });
   addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
     if (e.key === 'Escape' && el.dataset.open === 'true') { e.preventDefault(); close(); return; }
     if (isCommandShortcut(e)) { e.preventDefault(); el.dataset.open === 'true' ? close() : open(); return; }
-    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || el.dataset.open === 'true') return;
+  }, true);
+  // 单键 `/` 放冒泡阶段并尊重 defaultPrevented，避免抢在 Vimium 等键盘扩展的捕获监听前劫持查找键。
+  addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || el.dataset.open === 'true') return;
     const typing = e.composedPath().some((n) => n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || (n instanceof HTMLElement && n.isContentEditable));
     if (typing) return;
     e.preventDefault(); open();
-  }, true);
+  });
 
   return { el, open, close, isOpen: () => el.dataset.open === 'true' };
 }

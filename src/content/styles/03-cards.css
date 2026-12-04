@@ -4,8 +4,20 @@
 .card .meta > .author { display: inline-flex; flex-basis: 100%; align-items: center; gap: 6px; max-width: 100%; font-size: 14px; font-weight: 500; color: var(--ink); }
 .card .meta > .author + .dot { display: none; }
 .card .author-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-followed { display: inline-flex; flex: none; align-items: center; gap: 3px; font-size: 11px; font-weight: 400; color: var(--muted); }
-.card-followed svg { width: 12px; height: 12px; }
+.card .meta > .author:has(> .card-followed) > svg { display: none; }
+.card-followed {
+  display: inline-flex; flex: none; align-items: center; gap: 3px;
+  padding: 1px 7px 1px 6px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; line-height: 1.45; letter-spacing: .01em;
+  color: var(--accent-text); text-shadow: none;
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.app[data-theme="dark"] .card-followed {
+  background: color-mix(in srgb, var(--accent) 18%, var(--canvas));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.card-followed svg { width: 11px; height: 11px; flex: none; color: currentColor; stroke-width: 2.2; }
 /* 信息行的播放 / 弹幕改成「图标 + 数字」（详情页推荐卡同款）：图标不缩，比分数字淡一档 */
 .card .meta > .stat { display: inline-flex; align-items: center; gap: 4px; }
 .card .meta > .author > svg, .card .meta > .stat > svg { flex: none; width: 14px; height: 14px; color: var(--faint); }
@@ -92,7 +104,7 @@
 .fav-transfer-cancel:hover:not(:disabled) { background: var(--chip); color: var(--ink); }
 :is(.fav-select-trigger, .fav-transfer-ok, .fav-transfer-cancel):disabled { opacity: .5; cursor: default; }
 .fav-select-menu {
-  position: fixed; z-index: 2147483500; max-height: 240px; padding: 4px; overflow-y: auto;
+  position: fixed; z-index: 10055; max-height: 240px; padding: 4px; overflow-y: auto;
   scrollbar-width: thin; overscroll-behavior: contain; border-radius: 14px; border: 1px solid var(--line);
   background: var(--surface); background: color-mix(in srgb, var(--surface) 92%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);

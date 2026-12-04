@@ -7,10 +7,56 @@ import { getJSON, getWbi, https as toHttps } from './http';
 import { parseClock } from '../../shared/parse';
 import type { Video } from './feed';
 
+export interface SpaceMedal {
+  name: string;
+  level: number;
+  targetId: BiliId | '';
+  color: string;
+  colorEnd: string;
+  colorBorder: string;
+  guardLevel: number;
+  lit: boolean;
+}
+
 export interface SpaceInfo {
   mid: BiliId; name: string; face: string; sign: string; level: number;
   banner: string; official: string; vip: string; following: number; follower: number;
   likes: number; views: number; isFollowing: boolean; videoCount: number;
+  fansMedal?: SpaceMedal | null;
+}
+
+function medalHex(v: unknown): string {
+  if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 0xffffff) {
+    return `#${Math.round(v).toString(16).padStart(6, '0')}`;
+  }
+  if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim())) return v.trim();
+  return '';
+}
+
+/** 解析 B 站空间 acc/info 或 web-interface/card 返回的粉丝勋章；未佩戴或未展示时返回 null。 */
+export function parseSpaceMedal(raw: unknown): SpaceMedal | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const fm = raw as Record<string, unknown>;
+  if (fm.show === false || fm.wear === false) return null;
+  const m = (fm.medal && typeof fm.medal === 'object' ? fm.medal : null) as Record<string, unknown> | null;
+  if (!m) return null;
+  const name = String(m.medal_name ?? m.name ?? '').trim();
+  const level = Math.floor(Number(m.level) || 0);
+  if (!name || level <= 0) return null;
+  const base = medalHex(m.medal_color);
+  const color = medalHex(m.medal_color_start) || base || '#6889f1';
+  const colorEnd = medalHex(m.medal_color_end) || base || color;
+  const colorBorder = medalHex(m.medal_color_border) || colorEnd;
+  return {
+    name,
+    level,
+    targetId: positiveId(m.target_id) ?? '',
+    color,
+    colorEnd,
+    colorBorder,
+    guardLevel: Math.max(0, Math.floor(Number(m.guard_level) || 0)),
+    lit: m.light_status !== 0,
+  };
 }
 
 /** 直播状态独立加载，资料接口回退或统计请求较慢时也能显示开播入口。 */
@@ -45,13 +91,14 @@ export async function spaceInfo(mid: BiliId, onBasic?: (info: SpaceInfo) => void
   if (!acc?.name) {
     const c = card?.card;
     if (!c) throw new Error('资料接口暂时不可用');
-    acc = { name: c.name, face: c.face, sign: c.sign, level: c.level_info?.current_level, official: { title: c.Official?.title }, vip: c.vip, is_followed: card.following };
+    acc = { name: c.name, face: c.face, sign: c.sign, level: c.level_info?.current_level, official: { title: c.Official?.title }, vip: c.vip, fans_medal: c.fans_medal, is_followed: card.following };
   }
   const banner = acc.top_photo_v2?.l_img || acc.top_photo || card?.space?.l_img || card?.space?.s_img;
   const basic: SpaceInfo = {
     mid, name: acc.name, face: https(acc.face), sign: acc.sign ?? '', level: acc.level ?? 0,
     banner: https(banner),
     official: acc.official?.title ?? '', vip: acc.vip?.label?.text ?? '',
+    fansMedal: parseSpaceMedal(acc.fans_medal),
     following: 0, follower: 0, likes: 0, views: 0,
     isFollowing: !!acc.is_followed, videoCount: 0,
   };
