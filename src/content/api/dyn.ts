@@ -3,7 +3,7 @@ import { decimalId, positiveId, readJson, parseJson, type BiliId } from '../../s
 import { httpUrl } from '../../shared/url';
 import type { DynamicPicture } from './dynamic-publish';
 import { getJSON, postForm, postJSON } from './http';
-import { parseCountText, parseDurationText } from '../parse';
+import { parseCountText, parseDurationText } from '../../shared/parse';
 import type { Video } from './feed';
 
 /** 一条动态，抽成渲染需要的最小结构 */
