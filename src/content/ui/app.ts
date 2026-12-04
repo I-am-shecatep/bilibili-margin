@@ -36,6 +36,7 @@ import css from '../styles/index';
 import { mountUpdateNotice } from './update-notice';
 import { mountUpdateReminder } from './update-reminder';
 import { attachNavigationGlass } from './navigation-glass';
+import { attachTakeoverScrollBridge } from './scroll-bridge';
 
 type Tab = Settings['homeDefaultTab'];
 type Snap = { tab: Tab; items: Video[]; page: number; appIdx: BiliId; followOffset: string; done: boolean; batchStart: number };
@@ -392,6 +393,7 @@ export class MarginApp {
     mountCardPlayback(this.root, this.app, this.bg, resumeFeed);
     document.addEventListener('visibilitychange', resumeFeed);
     this.root.append(this.app);
+    attachTakeoverScrollBridge(this.app);
     this.applyOrder(this.settings.homeOrder);
     // 汇流背景的点线汇向首页搜索栏（搜索框隐藏时汇向屏幕中心）
     this.syncHide();

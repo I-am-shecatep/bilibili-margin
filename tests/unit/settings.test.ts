@@ -105,6 +105,15 @@ describe('settings 迁移（merge / loadSettings）', () => {
     expect(sanitizeSettings({ watchHeaderHide: true })?.watchHeaderHide).toBe(true);
     expect(sanitizeSettings({ watchHeaderHide: 'true' })?.watchHeaderHide).toBe(false);
   });
+  it('播放页 HD 分栏布局及右侧栏宽度 / 默认标签默认关闭并校验合法枚举', async () => {
+    expect(DEFAULTS).toMatchObject({ watchHdLayout: false, watchHdWidth: 400, watchHdTab: 'comments' });
+    await saveSettings({ watchHdLayout: true, watchHdWidth: 440, watchHdTab: 'recommend' });
+    expect(await loadSettings()).toMatchObject({ watchHdLayout: true, watchHdWidth: 440, watchHdTab: 'recommend' });
+    expect(sanitizeSettings({ watchHdLayout: true, watchHdWidth: 360, watchHdTab: 'recommend' }))
+      .toMatchObject({ watchHdLayout: true, watchHdWidth: 360, watchHdTab: 'recommend' });
+    expect(sanitizeSettings({ watchHdLayout: 'yes', watchHdWidth: 999, watchHdTab: 'other' }))
+      .toMatchObject({ watchHdLayout: false, watchHdWidth: 400, watchHdTab: 'comments' });
+  });
   it('静态顶栏默认关闭，可保存并且只接受布尔值', async () => {
     expect(DEFAULTS.headerStatic).toBe(false);
     for (const [stored, expected] of [[undefined, false], ['true', false], [false, false], [true, true]] as const) {

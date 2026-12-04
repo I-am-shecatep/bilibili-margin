@@ -1,7 +1,7 @@
 import { positiveId, type BiliId } from '../../shared/json';
 import type { Settings } from '../../shared/settings';
 import { invalidateFollowStatus } from '../api/follow-status';
-import { block, follow, followTags, setUserTags, userTags, spaceInfo, spaceLive, spaceRecent, spaceVideos, spaceCollections, spaceCollectionVideos, createSpaceSearch, type SpaceCollection, type SpaceInfo, type VideoKind, type VideoOrder } from '../api/space';
+import { block, follow, followTags, setUserTags, userTags, spaceInfo, spaceLive, spaceRecent, spaceVideos, spaceCollections, spaceCollectionVideos, createSpaceSearch, type SpaceCollection, type SpaceInfo, type SpaceMedal, type VideoKind, type VideoOrder } from '../api/space';
 import { deleteSpaceDynamic, spaceDynamics } from '../api/dyn';
 import { videoCard, skeleton } from './card';
 import { dynCard, dynData } from './dyn';
@@ -11,6 +11,7 @@ import type { Video } from '../api/feed';
 import { cardData } from './card';
 import { attachPreview } from './preview';
 import { cardPlayButton } from './card-play';
+import { laterButton } from './later-btn';
 import { PageShell } from './shell';
 import { csrf } from '../api/http';
 import { createFavorites } from './favorites';
@@ -355,7 +356,12 @@ export class SpaceApp {
         h('div', { class: 'sp-who' },
           h('div', { class: 'sp-kicker' },
             avatar,
-            h('div', { class: 'eyebrow' }, h('span', { class: 'en' }, 'Space'), h('span', { class: 'caps' }, `UID ${i.mid}`), h('span', { class: 'no' }, `LV${i.level}`), i.vip ? h('span', { class: 'sp-vip' }, i.vip) : null)),
+            h('div', { class: 'eyebrow' },
+              h('span', { class: 'en' }, 'Space'),
+              h('span', { class: 'caps' }, `UID ${i.mid}`),
+              h('span', { class: 'no' }, `LV${i.level}`),
+              i.vip ? h('span', { class: 'sp-vip' }, i.vip) : null,
+              i.fansMedal ? renderSpaceMedal(i.fansMedal) : null)),
           h('h1', {}, i.name),
           i.official ? h('p', { class: 'sp-official' }, i.official) : null,
           i.sign ? h('p', { class: 'sp-sign' }, i.sign) : null,
@@ -387,7 +393,7 @@ export class SpaceApp {
       h('div', { class: 'card-cover-wrap' }, h('a', { class: 'cover', href, ...ext, title: v.title },
         h('img', { src: v.cover ? `${v.cover}@320w_180h_1c.webp` : '', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }),
         v.duration ? h('span', { class: 'dur' }, fmtDuration(v.duration)) : null,
-        v.badge ? h('span', { class: 'tag-charge', title: v.badge }, v.badge) : null), cardPlayButton(v)),
+        v.badge ? h('span', { class: 'tag-charge', title: v.badge }, v.badge) : null), cardPlayButton(v), laterButton(v.bvid, v.aid)),
       h('a', { class: 'vr-title', href, ...ext }, v.title),
       h('span', { class: 'vr-note' }, h('span', {}, `${fmtCount(v.views)} 播放`), h('span', {}, fmtAgo(v.pubdate))),
       h('a', { class: 'vr-go', href, ...ext, 'aria-label': '打开' }, icon(ICONS.arrow)));
@@ -746,4 +752,21 @@ export class SpaceApp {
       if (gen === this.gen && !this.done && !this.loading && this.sentinel.getBoundingClientRect().top < innerHeight + 900) this.load();
     });
   }
+}
+
+function renderSpaceMedal(medal: SpaceMedal): HTMLElement {
+  const attrs: Record<string, string | boolean | undefined> = {
+    class: 'sp-medal',
+    title: `粉丝勋章：${medal.name} Lv.${medal.level}`,
+    'aria-label': `粉丝勋章 ${medal.name} ${medal.level} 级`,
+    style: `--mc:${medal.color};--mc2:${medal.colorEnd};--mcb:${medal.colorBorder}`,
+    'data-unlit': !medal.lit || undefined,
+  };
+  const body = [
+    h('span', { class: 'sp-medal-name' }, medal.name),
+    h('span', { class: 'sp-medal-lv' }, String(medal.level)),
+  ];
+  return medal.targetId
+    ? h('a', { ...attrs, href: `https://space.bilibili.com/${medal.targetId}`, target: '_blank', rel: 'noopener' }, ...body)
+    : h('span', attrs, ...body);
 }

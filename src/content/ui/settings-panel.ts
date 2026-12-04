@@ -226,6 +226,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const dfsS = segmented<string>([['14', '14'], ['16', '16'], ['18', '18'], ['20', '20']], String(s0.dynamicSize), (v) => save({ dynamicSize: Number(v) as 14 | 16 | 18 | 20 }));
   const feedAutoT = toggle(s0.feedAutoRefresh, '动态自动刷新', (v) => save({ feedAutoRefresh: v }));
   const cmdKT = toggle(s0.cmdK, 'Ctrl+K 打开命令面板', (v) => save({ cmdK: v }));
+  const searchCmdBtnT = toggle(!s0.headHide.includes(SEARCH_COMMAND_ENTRY), '显示搜索页命令按钮', (v) =>
+    save({ headHide: v ? get().headHide.filter((x) => x !== SEARCH_COMMAND_ENTRY) : [...new Set([...get().headHide, SEARCH_COMMAND_ENTRY])] }).then(paintHead));
   // 视频 CDN 节点（v0.47.2）：列表 + 延迟测速；选中后新打开的视频生效
   const CDNS: [string, string][] = [
     ['', 'B 站默认'],
@@ -281,6 +283,9 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const autoW = toggle(s0.autoWeb, '自动网页全屏', (v) => save({ autoWeb: v }));
   const webS = toggle(s0.webScroll, '网页全屏可滚动', (v) => save({ webScroll: v }));
   const watchHeaderHideT = toggle(s0.watchHeaderHide, '顶栏下滚自动隐藏', (v) => save({ watchHeaderHide: v }));
+  const watchHdLayoutT = toggle(s0.watchHdLayout, 'HD 分栏布局', (v) => save({ watchHdLayout: v }));
+  const watchHdWidthS = segmented<string>([['360', '360px'], ['400', '400px'], ['440', '440px']], String(s0.watchHdWidth), (v) => save({ watchHdWidth: Number(v) as Settings['watchHdWidth'] }));
+  const watchHdTabS = segmented<Settings['watchHdTab']>([['comments', '评论'], ['recommend', '相关推荐']], s0.watchHdTab, (v) => save({ watchHdTab: v }));
   const spdK = toggle(s0.speedKeys, '倍速快捷键', (v) => save({ speedKeys: v }));
   const treeT = toggle(s0.replyTree, '楼中楼对话树', (v) => save({ replyTree: v }));
   const msgT = toggle(s0.msgRemind, '消息提醒', (v) => save({ msgRemind: v }));
@@ -728,7 +733,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     block('搜索栏样式', '旧版保留原顶栏搜索框，新版原位展开搜索面板并轮播热搜', searchStyle),
     palSpeedRow,
     row('隐藏热搜', '关闭搜索框热搜轮播、搜索面板热搜词与动态页右侧热搜榜', hideHotT),
-    row('Ctrl+K 打开命令面板', '关闭后仍可按 / 打开。搜索页的「命令」按钮可在下方「顶栏入口」中隐藏', cmdKT),
+    row('Ctrl+K 打开命令面板', '关闭后仍可按 / 打开', cmdKT),
+    row('搜索页「命令」按钮', '在搜索页顶栏显示「命令 Ctrl K」按钮；隐藏后仍可用快捷键打开，也可右键该按钮快速隐藏', searchCmdBtnT),
     row('悬停指示', '指示条跟随鼠标移到的顶栏图标；关闭后跟随点击', hoverT),
     row('顶栏显示文字', '在快捷入口图标旁显示名称，默认关闭', labelsT),
     row('顶栏固定在页面顶部', '开启后顶栏停留在页面最上方随页面滚走，不再跟随滚动悬浮遮挡内容', headerStaticT),
@@ -738,7 +744,10 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
 
   sheet.section('playback', '播放页', '播放器、评论和弹幕。',
     playbackNote,
-    row('顶栏下滚自动隐藏', '播放页向下滚动时收起固定顶栏，向上滚动或鼠标移到顶部边缘时恢复', watchHeaderHideT),
+    row('顶栏下滚自动隐藏', '播放页向下滚动时收起固定顶栏，向上滚动或鼠标移到顶部边缘时恢复；小窗 / 弹出窗口会自动隐藏顶栏', watchHeaderHideT),
+    row('HD 分栏布局', '左栏大屏播放、右栏独立滚动查看评论或推荐（仅普通播放页且视口 ≥1024px 生效，开启后优先于自动宽屏）', watchHdLayoutT),
+    row('HD 右侧栏宽度', '调整 HD 分栏右侧评论 / 推荐区宽度', watchHdWidthS),
+    row('HD 右侧默认显示', '打开视频时右侧优先展示评论或相关推荐', watchHdTabS),
     row('播放器圆角', '关闭后保留完整矩形画面，其他卡片圆角不变', cornersT),
     row('RTX 视频增强兼容', '关闭播放器圆角裁剪与视频区遮罩，保证直通硬件叠加层以稳定触发 NVIDIA RTX 超分 / RTX HDR', rtxCompatT),
     row('SDR 转 HDR 增强', '通过 WebGPU Extended HDR 将 SDR 视频高光拓展至 HDR 屏幕（默认关闭，可在播放器栏按钮或按 Alt+H 一键切换）', hdrEnhanceT),
@@ -789,6 +798,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     [batchAutoSizeT, on(batchNavT)], [batchSizeIn, on(batchNavT), off(batchAutoSizeT)],
     [batchPrefetchT, on(batchNavT)], [batchRefreshT, on(batchNavT)],
     [watchHeaderHideT, off(headerStaticT)],
+    [watchHdWidthS, on(watchHdLayoutT)],
+    [watchHdTabS, on(watchHdLayoutT)],
     [sponsorT, on(externalT)],         // 小电视空降助手（background/sponsor）
     [updateInterval, on(externalT)],   // 更新提醒查 GitHub（background/update-reminder）
     // 「检查更新」按钮保持可点：外部服务关闭时点击会提示去隐私分类开启（reported-20261118 回归）
@@ -826,8 +837,9 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     [orderBox, 'homeOrder'], [batchNavT, 'batchNav'], [batchAutoSizeT, 'batchAutoSize'], [batchSizeIn, 'batchSize'],
     [batchPrefetchT, 'batchPrefetch'], [batchRefreshT, 'batchRefresh'], [tabRefreshT, 'tabRefresh'],
     [searchStyle, 'searchStyle'], [palSpeedIn, 'paletteSpeed'], [hideHotT, 'hideHotSearch'], [cmdKT, 'cmdK'],
+    [searchCmdBtnT, { headHide: [SEARCH_COMMAND_ENTRY] }],
     [hoverT, 'headHover'], [labelsT, 'headLabels'], [headerStaticT, 'headerStatic'], [headList, 'headHide', 'headOrder'],
-    [watchHeaderHideT, 'watchHeaderHide'], [cornersT, 'playerCorners'], [rtxCompatT, 'rtxCompat'], [hdrEnhanceT, 'hdrEnhance'],
+    [watchHeaderHideT, 'watchHeaderHide'], [watchHdLayoutT, 'watchHdLayout'], [watchHdWidthS, 'watchHdWidth'], [watchHdTabS, 'watchHdTab'], [cornersT, 'playerCorners'], [rtxCompatT, 'rtxCompat'], [hdrEnhanceT, 'hdrEnhance'],
     [hdrStrengthS, 'hdrStrength'], [cfsS, 'commentSize'], [wideT, 'wide'], [autoExtT, 'autoplayExt'], [autoW, 'autoWeb'],
     [webS, 'webScroll'], [spdK, 'speedKeys'], [treeT, 'replyTree'], [airT, 'danmakuAirborne'], [jumpT, 'danmakuJump'], [cdnList, 'cdn'],
     [kw, { filters: 'keywords' }], [ups, { filters: 'ups' }], [views, { filters: 'minViews' }], [dur, { filters: 'minDuration' }],
@@ -919,6 +931,9 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       autoW.setAttribute('aria-checked', String(s.autoWeb));
       webS.setAttribute('aria-checked', String(s.webScroll));
       watchHeaderHideT.setAttribute('aria-checked', String(s.watchHeaderHide));
+      watchHdLayoutT.setAttribute('aria-checked', String(s.watchHdLayout));
+      watchHdWidthS.set(String(s.watchHdWidth));
+      watchHdTabS.set(s.watchHdTab);
       spdK.setAttribute('aria-checked', String(s.speedKeys));
       treeT.setAttribute('aria-checked', String(s.replyTree));
       msgT.setAttribute('aria-checked', String(s.msgRemind));
@@ -941,6 +956,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       dfsS.set(String(s.dynamicSize));
       feedAutoT.setAttribute('aria-checked', String(s.feedAutoRefresh));
       cmdKT.setAttribute('aria-checked', String(s.cmdK));
+      searchCmdBtnT.setAttribute('aria-checked', String(!s.headHide.includes(SEARCH_COMMAND_ENTRY)));
       paintCdn(s);
       paintHead(s);
       if (!fontIn.matches(':focus')) fontIn.value = s.bodyFont;

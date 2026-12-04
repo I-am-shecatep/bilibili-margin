@@ -19,7 +19,11 @@ async function checkCardControls(card, charged = false) {
   await card.locator('.card-later[data-state="ok"]').waitFor();
   assert.equal(await later.getAttribute('aria-pressed'), 'true');
   const selectors = ['.card-play', '.card-later', '.dur', ...(charged ? ['.tag-charge'] : [])];
-  const boxes = await Promise.all(selectors.map(selector => card.locator(selector).boundingBox()));
+  const [cover, ...boxes] = await Promise.all([
+    card.locator('.cover, .dy-vcover').first().boundingBox(),
+    ...selectors.map(selector => card.locator(selector).boundingBox()),
+  ]);
+  assert.ok(cover && cover.width && cover.height, 'cover bounding box required');
   boxes.forEach((a, i) => {
     assert.ok(a && a.width && a.height, selectors[i]);
     for (let j = 0; j < i; j++) {
@@ -28,6 +32,11 @@ async function checkCardControls(card, charged = false) {
         `${selectors[i]} overlaps ${selectors[j]}`);
     }
   });
+  const [playBox, laterBox] = boxes;
+  assert.ok(playBox.x - cover.x <= 14 && (cover.y + cover.height) - (playBox.y + playBox.height) <= 14,
+    `play button should anchor at cover bottom-left: play=${JSON.stringify(playBox)} cover=${JSON.stringify(cover)}`);
+  assert.ok((cover.x + cover.width) - (laterBox.x + laterBox.width) <= 14 && laterBox.y - cover.y <= 14,
+    `watch-later button should anchor at cover top-right: later=${JSON.stringify(laterBox)} cover=${JSON.stringify(cover)}`);
   assert.equal(await card.locator('.card-play').evaluate(button => !!button.closest('a')), false);
 }
 

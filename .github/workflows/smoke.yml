@@ -278,6 +278,8 @@ jobs:
           SMOKE_OUT=smoke-artifacts/watch-scroll-padding node tests/watch-scroll-padding.mjs
           SMOKE_OUT=smoke-artifacts/watch-header-pointer-events node tests/watch-header-pointer-events.mjs
           SMOKE_OUT=smoke-artifacts/watch-header-autohide node tests/watch-header-autohide.mjs
+          SMOKE_OUT=smoke-artifacts/extension-compat node tests/extension-compat.mjs
+          SMOKE_OUT=smoke-artifacts/space-medal-and-watch-hd node tests/space-medal-and-watch-hd.mjs
           SMOKE_OUT=smoke-artifacts/issues-277-278-279 node tests/issues-277-278-279.mjs
       - name: Reported theme, overlay, automatic mode and authorization regressions
         run: |

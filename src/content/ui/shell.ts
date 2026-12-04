@@ -21,6 +21,7 @@ import { createCommandPalette } from './command-palette';
 import { createContextMenu } from './context-menu';
 import { bindCardMenu } from './card-menu';
 import { mountCardPlayback } from './card-play';
+import { attachTakeoverScrollBridge } from './scroll-bridge';
 import css from '../styles/index';
 import pagesCss from '../takeover.css?inline';
 
@@ -87,6 +88,7 @@ export class PageShell {
     mountCardPlayback(this.root, this.app, this.bg);
     bindCardMenu(this.app, cm, () => this.app, { onLater: () => later.open() });
     this.root.append(this.app);
+    attachTakeoverScrollBridge(this.app);
     mountUpdateNotice(this.app);
     mountUpdateReminder(this.app);
     const lg = filtersIn(this.root);

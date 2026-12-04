@@ -7,11 +7,14 @@ import { ICONS } from '../dom';
 import { openBili } from '../navigation';
 import { openVideoModal } from './video-modal';
 import { PLAY_HERE, playTargets } from './card-play';
+import { installRightDragGuard, isGestureContextMenu } from './gesture-guard';
 
 /** 视频卡片右键菜单：新标签打开、稍后再看、复制链接 / BV 号、UP 主空间、屏蔽 UP */
 export function bindCardMenu(container: HTMLElement, cm: ContextMenu, toastRoot: () => HTMLElement, opts: { onBlock?: (v: Video) => void; onLater?: () => void; onDislike?: (v: Video, card: HTMLElement) => void } = {}): void {
+  installRightDragGuard();
   function open(e: MouseEvent): void {
     if (e.defaultPrevented) return;
+    if (e.type === 'contextmenu' && isGestureContextMenu(e)) return;
     const trigger = (e.target as Element).closest<HTMLElement>('.card-more');
     if (e.type === 'click' ? !trigger : e.shiftKey) return;
     const card = (e.target as Element).closest<HTMLElement>('.card, .dy-media, .hi-media');

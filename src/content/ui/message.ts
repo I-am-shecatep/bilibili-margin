@@ -13,6 +13,7 @@ import { createMessageComposer } from './message-composer';
 import { dynReplyLike } from '../api/dyn';
 import { messageEmotes, replyEmotes, textEmotes } from '../api/msg';
 import { commentEmojiTools } from './comment-tools';
+import { installRightDragGuard, isGestureContextMenu } from './gesture-guard';
 
 const msgCardData = new WeakMap<Element, MsgCard>();
 
@@ -756,7 +757,8 @@ export class MessageApp {
             window.addEventListener('scroll', close, options);
             action.focus({ preventScroll: true });
           };
-          row.addEventListener('contextmenu', e => { if (canRecallMessage(m, this.me)) { e.preventDefault(); menu(e.clientX, e.clientY); } });
+          installRightDragGuard();
+          row.addEventListener('contextmenu', e => { if (!isGestureContextMenu(e) && canRecallMessage(m, this.me)) { e.preventDefault(); menu(e.clientX, e.clientY); } });
           row.addEventListener('keydown', e => {
             if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
             e.preventDefault(); const r = recall.getBoundingClientRect(); menu(r.left, r.bottom);

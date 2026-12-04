@@ -15,7 +15,18 @@ export function setGuard(on: boolean): void {
   try { localStorage.setItem(flag(), on ? '1' : '0'); } catch { /* 隐私模式 */ }
 }
 
+const EXT_PROTO = /^(?:chrome-extension|moz-extension|safari-web-extension|extension|edge):/i;
+const EXT_HINT = /vimium|gesturefy|crxmouse|smartup|surfingkeys|tridactyl|saka-key/i;
+
+export function isExtensionNode(el: Element): boolean {
+  if (el.hasAttribute('popover') || el.hasAttribute('data-margin-ext')) return true;
+  if (EXT_HINT.test(el.id) || (typeof el.className === 'string' && EXT_HINT.test(el.className))) return true;
+  const url = el.getAttribute('src') || el.getAttribute('href') || '';
+  return EXT_PROTO.test(url);
+}
+
 const kill = (n: Node) => {
+  if (!(n instanceof Element) || isExtensionNode(n)) return;
   if (n instanceof HTMLScriptElement) {
     if (n.type === 'application/json' || n.type === 'application/ld+json') return;
     n.type = 'javascript/margin-blocked';

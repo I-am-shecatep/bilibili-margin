@@ -160,11 +160,14 @@ html.margin-search .bili-video-card__stats { border-radius: 0 0 12px 12px !impor
 html.margin-search .bili-video-card__wrap { transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
 html.margin-search .bili-video-card:hover .bili-video-card__wrap { transform: translateY(-3px); }
 html.margin-search :is(.bili-video-card, #margin-search-exact-results > li):has(> .margin-search-play) { position: relative; }
+html.margin-search #margin-search-exact-results > li { container-type: inline-size; }
 html.margin-search .margin-search-play {
   position: absolute; left: 8px; top: 8px; z-index: 4; display: grid; place-items: center;
   width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; color: #fff; background: #17181ad9;
   cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s ease-out;
 }
+/* 精准搜索卡左下角无原站统计条，与首页统一放在封面左下角；原生 .bili-video-card 左下有播放数统计条，保留左上角避免遮挡 */
+html.margin-search #margin-search-exact-results > li > .margin-search-play { top: calc(56.25cqi - 36px); }
 html.margin-search .margin-search-play svg { width: 16px; height: 16px; }
 html.margin-search :is(.bili-video-card, #margin-search-exact-results > li):is(:hover, :focus-within) > .margin-search-play {
   opacity: 1; pointer-events: auto;

@@ -82,7 +82,15 @@ function startupSettings(): Promise<Settings> {
   return bootSettings;
 }
 
-const HIDE_CSS = 'html{background:#111!important;overflow:hidden!important}body{display:none!important}@media (prefers-color-scheme: light){html{background:#f5f4f1!important}}';
+// 保留 body 自身处于可渲染状态，只隐藏原站子节点并放行 [popover]/扩展浮层（兼容 Gesturefy / Vimium 等第三方扩展）。
+// 同时让 html 保持可滚动并隐藏滚动条，配合接管页 scroll-bridge 让 Vimium j/k/d/u/gg/G 正常滚动。
+const HIDE_CSS = [
+  'html{background:#111!important;overflow-x:hidden!important;overflow-y:auto!important;scrollbar-width:none!important}',
+  'html::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}',
+  'body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;background:transparent!important;overflow:visible!important}',
+  'body>:not([popover]):not([data-margin-ext]):not(canvas):not([id*="vimium" i]):not([class*="vimium" i]):not([id*="gesturefy" i]):not([class*="gesturefy" i]):not([id*="crxmouse" i]):not([class*="crxmouse" i]):not([id*="smartup" i]):not([class*="smartup" i]):not([id*="surfingkeys" i]):not([class*="surfingkeys" i]){display:none!important}',
+  '@media (prefers-color-scheme: light){html{background:#f5f4f1!important}}',
+].join('');
 
 /** 文档级全局 CSS：过滤标记、广告规则、减少动画；和换皮 CSS 分开注入 */
 const GLOBAL_CSS_ID = 'margin-global-css';
@@ -165,9 +173,11 @@ function skinStyle(kind: SkinKind | 'live-home', theme: string): HTMLStyleElemen
 function unskin(kind: SkinKind | 'live-home'): void {
   const de = document.documentElement;
   document.getElementById('margin-watch-css')?.remove();
-  de.classList.remove('margin-skin', `margin-${kind}`, 'margin-has-bg', 'margin-detail', 'margin-detail-narrow', 'margin-vote');
+  de.classList.remove('margin-skin', `margin-${kind}`, 'margin-has-bg', 'margin-detail', 'margin-detail-narrow', 'margin-vote', 'margin-watch-compact', 'margin-watch-header-hidden', 'margin-watch-hd-active');
   delete de.dataset.marginTheme;
   delete de.dataset.marginDetail;
+  delete de.dataset.marginHdTab;
+  de.style.removeProperty('--m-hd-width');
 }
 
 /** 直播首页保留原生导航和布局，只同步主题样式，无需加载播放页界面模块。 */
@@ -267,7 +277,7 @@ function backPill(): void {
     b.type = 'button';
     b.textContent = '回到映间';
     b.title = '刚才切回了 B 站原版，点这里换回映间';
-    b.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:2147483000;height:32px;padding:0 14px;border:0;border-radius:16px;'
+    b.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:10000;height:32px;padding:0 14px;border:0;border-radius:16px;'
       + 'background:#17181a;color:#fff;font:500 13px/32px system-ui,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer;'
       + 'box-shadow:0 0 0 1px rgb(255 255 255/.12),0 4px 12px rgb(0 0 0/.18);opacity:.88;transition:opacity .15s';
     b.onmouseenter = () => { b.style.opacity = '1'; };
@@ -383,7 +393,7 @@ async function guarded<T>(name: string, mount: () => Promise<T>, restore: () => 
   } catch (e) {
     console.error('[MARGIN] 页面模块挂载失败，这一页回到 B 站原版：', name, e);
     document.dispatchEvent(new Event('margin:page-dispose'));
-    for (const id of ['margin-root', 'margin-watch-top', 'margin-bg']) document.getElementById(id)?.remove();
+    for (const id of ['margin-root', 'margin-watch-top', 'margin-bg', 'margin-scroll-spacer']) document.getElementById(id)?.remove();
     try { restore(); } catch { /* ignore */ }
     return null;
   }
