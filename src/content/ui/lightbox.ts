@@ -46,11 +46,17 @@ export function openLightbox(sources: string[], start: number, root: Node): void
     if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); go(i - 1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); go(i + 1); }
   };
+  const wheel = (e: WheelEvent) => {
+    if (e.ctrlKey) return;
+    if (thumbs && e.composedPath().includes(thumbs) && thumbs.scrollWidth > thumbs.clientWidth && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+  };
   function close(): void {
     if (closed) return;
     closed = true;
     cancelAnimationFrame(frame);
     removeEventListener('keydown', key, true);
+    el.removeEventListener('wheel', wheel);
     el.inert = true;
     el.removeAttribute('data-open');
     releaseFocus();
@@ -58,6 +64,7 @@ export function openLightbox(sources: string[], start: number, root: Node): void
     cur = null;
   }
   el.addEventListener('click', (e) => { if (e.target === el || (e.target as HTMLElement).classList.contains('lb-stage')) close(); });
+  el.addEventListener('wheel', wheel, { passive: false });
   addEventListener('keydown', key, true);
   const host = root instanceof ShadowRoot ? root : document.body;
   (host.querySelector('.app') ?? host).append(el);
