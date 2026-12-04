@@ -4,6 +4,27 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
+## [v0.7.9](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.9) · 2026-12-05
+
+### Added
+
+- Added Steam Scene live wallpaper rendering for Wallpaper Engine scenes in supported browsers. Windows users can opt in to a script that updates unpacked installations.
+
+### Changed
+
+- Updated the Kora liquid-glass interface and the watch-page command palette's frosted background. Restored the hanging ID card's rounded corners and transparent backdrop.
+
+### Fixed
+
+- Reply notifications now show grouped comment counts and omit duplicate notifications at page boundaries. Fixed emoji previews in replies.
+- Restored native video aspect-ratio settings. Fixed overlapping player controls, small titles and unclickable Comments and Related tabs in the HD split layout.
+- Fixed weather card dismissal with network access disabled, background scrolling in the image viewer and a blank player when returning to the top of the watch page.
+- Preserved prefixed view counts when ranking videos in the dynamic feed.
+
+### Security
+
+- Updated the DOMPurify HTML sanitizer to 3.5.1.
+
 ## [v0.7.8](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.8) · 2026-12-02 · Watch HD Split Layout, Space Fan Medal, Compact Window Header Auto-Hide, Gesturefy/Vimium Compatibility & Unified Card Controls
 
 ### Added

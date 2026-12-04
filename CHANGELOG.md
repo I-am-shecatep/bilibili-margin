@@ -4,6 +4,27 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.9](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.9) · 2026-12-05
+
+### 新增
+
+- 支持在兼容浏览器中渲染 Wallpaper Engine 的 Steam Scene 动态壁纸。Windows 用户可使用可选更新脚本升级已解压的扩展。
+
+### 改进
+
+- 更新 Kora 液态玻璃界面和播放页命令面板的磨砂效果，修正悬挂身份卡的圆角与透明背景。
+
+### 修复
+
+- 「回复我的」显示聚合通知中的评论条数，翻页时去除重复通知，并修复回复表情预览。
+- 恢复播放页原生画面比例设置，修复 HD 分栏下互动栏与播放器重叠、标题偏小及评论和相关推荐页签无法点击的问题。
+- 修复关闭天气联网后无法收起天气卡、查看大图时滚轮带动背景页面，以及播放页返回顶部时画面短暂空白的问题。
+- 修复解析带前缀的播放量时动态视频排序异常的问题。
+
+### 安全
+
+- 将用于过滤 HTML 的 DOMPurify 升级到 3.5.1。
+
 ## [v0.7.8](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.8) · 2026-12-02 · 播放页 HD 分栏、空间粉丝勋章、小窗顶栏隐藏、手势/键盘扩展兼容与卡片操作统一
 
 ### 新增
