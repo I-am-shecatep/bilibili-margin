@@ -118,16 +118,25 @@ try {
     const movedBack = se.scrollTop === before;
     const overflowY = getComputedStyle(se).overflowY;
 
+    const waitSynced = async (read, target) => {
+      const deadline = performance.now() + 600;
+      while (Math.abs(read() - target) > 4 && performance.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 16));
+      }
+      // 落稳后再观察一拍，确认双向同步无震荡回弹
+      await new Promise((r) => setTimeout(r, 80));
+    };
+
     // 模拟 Vimium j/d 滚动 document.scrollingElement
     se.scrollBy({ top: 320, behavior: 'instant' });
-    await new Promise((r) => setTimeout(r, 80));
+    await waitSynced(() => app.scrollTop, 320);
     const appAfterWindowScroll = Math.round(app.scrollTop);
 
     // 模拟用户滚轮/内部代码直接滚动 .app，并检查双向同步无震荡回弹
     const maxApp = Math.max(0, app.scrollHeight - app.clientHeight);
     const targetApp = Math.min(620, maxApp);
     app.scrollTop = targetApp;
-    await new Promise((r) => setTimeout(r, 80));
+    await waitSynced(() => se.scrollTop, targetApp);
     const htmlAfterAppScroll = Math.round(se.scrollTop);
     const appStable = Math.round(app.scrollTop);
 
@@ -154,8 +163,19 @@ try {
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
 
+  // Linux/macOS Chromium 会在右键按下时立即派发原生 contextmenu（早于鼠标移动），
+  // 真实手势扩展（如 Gesturefy）会在按下阶段 preventDefault 以便画轨迹；仅在按下瞬间屏蔽该早发事件，
+  // 拖动结束后的 contextmenu 保持未 preventDefault，继续实测 gesture-guard 的拖动拦截。
+  await page.evaluate(() => {
+    window.__suppressPressMenu = (e) => { if (e.isTrusted) e.preventDefault(); };
+    window.addEventListener('contextmenu', window.__suppressPressMenu, true);
+  });
   await page.mouse.move(cx, cy);
   await page.mouse.down({ button: 'right' });
+  await page.evaluate(() => {
+    window.removeEventListener('contextmenu', window.__suppressPressMenu, true);
+    delete window.__suppressPressMenu;
+  });
   await page.mouse.move(cx + 48, cy + 12, { steps: 6 });
   await page.mouse.up({ button: 'right' });
   await page.evaluate(({ x, y }) => {
