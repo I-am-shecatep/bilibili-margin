@@ -87,7 +87,8 @@ try {
     const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
-    video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+    video.style.cssText = 'display:block;width:100%;height:100%';
+    if (width / height !== 16 / 9) video.style.objectFit = 'contain';
     wrap.append(video);
     for (const previous of wrap.querySelectorAll('video')) if (previous !== video) previous.remove();
     video.srcObject = canvas.captureStream(10);
@@ -103,6 +104,10 @@ try {
   assert.equal(await exactFit.getAttribute('data-margin-exact-fit'), '1');
   assert.deepEqual(await area.evaluate(el => [el.clientWidth, el.clientHeight]), [932, 525]);
   assert.equal(await fitStyle(), 'cover');
+  await player.locator('video').evaluate(video => { video.style.objectFit = 'fill'; video.style.width = '75%'; });
+  assert.equal(await fitStyle(), 'fill');
+  assert(Math.abs(await player.locator('video').evaluate(v => v.clientWidth / v.parentElement.clientWidth) - .75) < .01);
+  await player.locator('video').evaluate(video => { video.style.objectFit = 'contain'; video.style.width = '100%'; });
   await player.evaluate(el => { el.dataset.screen = 'full'; });
   await exactFit.waitFor({ state: 'detached' });
   assert.equal(await fitStyle(), 'contain');

@@ -12,6 +12,7 @@ import { targetOfMsgCard } from '../filter-targets';
 import { createMessageComposer } from './message-composer';
 import { dynReplyLike } from '../api/dyn';
 import { messageEmotes, replyEmotes, textEmotes } from '../api/msg';
+import { createMessageEditor } from './message-editor';
 import { commentEmojiTools } from './comment-tools';
 import { installRightDragGuard, isGestureContextMenu } from './gesture-guard';
 
@@ -429,11 +430,14 @@ export class MessageApp {
 
   private openReply(target: ReplyTarget, name: string | undefined, main: HTMLElement, acts: HTMLElement, button: HTMLButtonElement): void {
     const placeholder = name ? `回复 @${name}` : '写下回复';
-    const input = h('textarea', { class: 'ms-reply-in', rows: 2, maxlength: 1000, placeholder, 'aria-label': placeholder });
     const error = h('p', { class: 'ms-reply-err', role: 'status', hidden: true });
     const cancel = h('button', { class: 'ms-act ghost', type: 'button' }, '取消');
     const send = h('button', { class: 'ms-act', type: 'submit' }, '发送');
-    const picker = commentEmojiTools(input, text => { error.textContent = text; error.hidden = false; }, this.loadReplyPacks);
+    const say = (text: string) => { error.textContent = text; error.hidden = false; };
+    const editor = createMessageEditor(placeholder, say, 1000);
+    const input = editor.el;
+    input.classList.add('ms-reply-in');
+    const picker = commentEmojiTools(editor, say, this.loadReplyPacks);
     const box = h('form', { class: 'ms-reply-box' }, input, picker.panel, error, h('div', { class: 'ms-reply-foot' }, picker.emoji, cancel, send));
     let sending = false;
     const close = () => {
@@ -443,7 +447,8 @@ export class MessageApp {
     };
     const setSending = (value: boolean) => {
       sending = value;
-      input.disabled = picker.emoji.disabled = button.disabled = cancel.disabled = send.disabled = value;
+      editor.disabled(value);
+      picker.emoji.disabled = button.disabled = cancel.disabled = send.disabled = value;
       if (value) picker.close();
       send.textContent = value ? '发送中…' : '发送';
     };
@@ -463,8 +468,8 @@ export class MessageApp {
       error.hidden = true;
       setSending(true);
       try {
-        const sent = await replyNotice(target, input.value);
-        input.value = '';
+        const sent = await replyNotice(target, editor.value());
+        editor.clear();
         main.append(h('p', { class: 'ms-replied' }, '我回复：', this.replyText(sent.message)));
         toast(this.shell.app, '回复已发送');
         setSending(false);

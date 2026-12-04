@@ -14,7 +14,7 @@ export function messageDraftText(node: Node): string {
   return text;
 }
 
-export function createMessageEditor(placeholder: string, say: (text: string) => void) {
+export function createMessageEditor(placeholder: string, say: (text: string) => void, limit = 500) {
   const el = h('div', { class: 'wh-input', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true',
     'aria-label': placeholder, 'data-placeholder': placeholder, spellcheck: 'false' });
   const known = new Map<string, MessageEmote>();
@@ -86,8 +86,8 @@ export function createMessageEditor(placeholder: string, say: (text: string) => 
     restoring = true; el.dispatchEvent(new Event('input', { bubbles: true })); restoring = false;
   };
   const insert = (text: string, emote?: MessageEmote) => {
-    const range = offsets(), available = 500 - value().length + range.end - range.start;
-    if (text.length > available) { say('消息不能超过 500 字'); if (emote) return; text = text.slice(0, Math.max(0, available)); }
+    const range = offsets(), available = limit - value().length + range.end - range.start;
+    if (text.length > available) { say(`消息不能超过 ${limit} 字`); if (emote) return; text = text.slice(0, Math.max(0, available)); }
     if (!text && range.start === range.end) return;
     beforeEdit(); el.focus();
     if (!saved || !el.contains(saved.startContainer) || !el.contains(saved.endContainer)) placeEnd();
@@ -108,12 +108,12 @@ export function createMessageEditor(placeholder: string, say: (text: string) => 
     if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') { e.preventDefault(); insert('\n'); return; }
     if (e.inputType === 'insertText' && e.data) {
       const range = offsets();
-      if (value().length - range.end + range.start + e.data.length > 500) { e.preventDefault(); say('消息不能超过 500 字'); }
+      if (value().length - range.end + range.start + e.data.length > limit) { e.preventDefault(); say(`消息不能超过 ${limit} 字`); }
     }
   });
   el.addEventListener('input', () => {
-    if (!composing && value().length > 500) {
-      const text = value().slice(0, 500); el.replaceChildren(...fragment(text).childNodes); placeEnd(); say('消息不能超过 500 字');
+    if (!composing && value().length > limit) {
+      const text = value().slice(0, limit); el.replaceChildren(...fragment(text).childNodes); placeEnd(); say(`消息不能超过 ${limit} 字`);
     }
     if (!value() && !el.querySelector('img')) { el.replaceChildren(); saved = null; }
     remember();

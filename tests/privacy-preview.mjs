@@ -102,6 +102,10 @@ try {
     await page.getByRole('switch', { name: '允许外部辅助服务', exact: true }).click();
     await page.locator('#margin-root .wx-empty').filter({ hasText: '天气联网已关闭' }).waitFor();
     const before = externalRequests.length;
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: '隐藏天气卡片' }).click();
+    await page.locator('#margin-root .wx').waitFor({ state: 'detached' });
+    await popup.waitForFunction(() => chrome.storage.local.get('margin:settings').then(data => data['margin:settings'].weather === false));
     await popup.reload();
     await page.waitForTimeout(250);
     assert.equal(externalRequests.length, before);
