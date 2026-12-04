@@ -92,7 +92,10 @@ it('shows the Scene poster before WebGL, reuses the frame, and falls back to the
     getElementById: () => stage, referrer: origin, hidden: false,
     createElement: (tag: string) => tag === 'iframe' ? new IframeStub() : new ElementStub(),
   }));
-  vi.stubGlobal('chrome', { runtime: { getURL: (path: string) => path } });
+  vi.stubGlobal('chrome', { runtime: {
+    getURL: (path: string) => path,
+    getManifest: () => ({ sandbox: { pages: ['wallpaper-sandbox.html'] } }),
+  } });
   vi.stubGlobal('BroadcastChannel', undefined);
   vi.stubGlobal('HTMLVideoElement', VideoStub);
   vi.stubGlobal('HTMLIFrameElement', IframeStub);

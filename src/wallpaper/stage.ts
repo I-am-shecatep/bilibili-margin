@@ -612,7 +612,8 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
 
     const blob = rec?.blob && (!rec.blob.type || rec.blob.type === 'application/octet-stream') && meta.mime
       ? rec.blob.slice(0, rec.blob.size, meta.mime) : rec?.blob;
-    if (!isVideo && meta.hasScenePkg && rec?.scenePkg?.size && !failedWebglIds.has(meta.id)) {
+    if (!isVideo && meta.hasScenePkg && rec?.scenePkg?.size && !failedWebglIds.has(meta.id)
+      && chrome.runtime.getManifest().sandbox?.pages?.includes('wallpaper-sandbox.html')) {
       loadScene(run, meta, rec.scenePkg, blob, rec.projectJson);
       return;
     }
