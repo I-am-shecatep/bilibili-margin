@@ -286,7 +286,8 @@
 .idcl-card:active { cursor: grabbing; }
 .idcl-card :is(a, button) { cursor: pointer; }
 .idcl-flipper { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
-.idcl-face { position: absolute; inset: 0; border-radius: 18px; padding: 16px 16px 14px; display: flex; flex-direction: column; backface-visibility: hidden; color: var(--idcl-card-ink);
+/* 3D 翻面使用普通圆角，正反面的阴影和高光跟随同一轮廓。 */
+.idcl-face { position: absolute; inset: 0; border-radius: 18px; corner-shape: round; padding: 16px 16px 14px; display: flex; flex-direction: column; backface-visibility: hidden; color: var(--idcl-card-ink);
   box-shadow: 0 32px 60px -16px rgba(0,0,0,.6), 0 10px 20px -8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.65), inset 0 0 0 1px rgba(0,0,0,.05); }
 .idcl-face::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: linear-gradient(180deg, rgba(255,255,255,.55) 0%, transparent 24%), radial-gradient(rgba(0,0,0,.07) 1px, transparent 1.3px) 0 0/3px 3px; mix-blend-mode: multiply; opacity: .6; }
