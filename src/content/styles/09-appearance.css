@@ -34,14 +34,14 @@
     0 1px 1px rgb(0 0 0 / .12);
 }
 @media(prefers-reduced-transparency:reduce) {
-  .app[data-glass="soft"] :is(.idcl-card,.gf-menu,.dp,.search,.et,.ts-c,.hd-settings) { backdrop-filter:none!important;background:var(--surface); }
+  .app[data-glass="soft"] :is(.gf-menu,.dp,.search,.et,.ts-c,.hd-settings) { backdrop-filter:none!important;background:var(--surface); }
 }
 
 .app[data-glass="flat"] {
   --sh-xs:0 0 transparent;--sh-sm:0 0 transparent;--sh-md:0 0 transparent;--sh-lg:0 0 transparent;
 }
 .app[data-glass="flat"] *, .app[data-glass="flat"] *::before, .app[data-glass="flat"] *::after { backdrop-filter:none!important; }
-.app[data-glass="flat"] :is(.search,.et,.ts-c,.hd-settings,.hero-search,.sheet,.idcl-card,.cp-panel,.gf-menu,.dp,.wx,.bar.stuck .tabs,.bar.stuck .refresh,.bar.stuck .rank-link,.bar.stuck .batch-bar,.bar.stuck .classic-sources) {
+.app[data-glass="flat"] :is(.search,.et,.ts-c,.hd-settings,.hero-search,.sheet,.cp-panel,.gf-menu,.dp,.wx,.bar.stuck .tabs,.bar.stuck .refresh,.bar.stuck .rank-link,.bar.stuck .batch-bar,.bar.stuck .classic-sources) {
   background:var(--surface);box-shadow:var(--ring);
 }
 .app[data-glass="flat"] :is(.upload,.hs-btn,.sp-msave,.sp-follow:not(.on),.wh-send,.fd-post,.dy-send,.ms-act:not(.ghost),.data-acts .primary) {

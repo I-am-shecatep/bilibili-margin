@@ -379,12 +379,12 @@
   box-shadow: var(--kora-rim), var(--kora-shadow);
 }
 
-.app:is([data-glass="liquid"], [data-glass="soft"]) :is(.dp, .gf-menu, .idcl-card, .vm-controls) {
+.app:is([data-glass="liquid"], [data-glass="soft"]) :is(.dp, .gf-menu, .vm-controls) {
   background: var(--kora-pop-bg);
   backdrop-filter: blur(var(--kora-panel-blur)) saturate(var(--kora-panel-sat));
   box-shadow: var(--kora-rim), var(--ring), var(--sh-md);
 }
-.app:is([data-glass="liquid"], [data-glass="soft"])[data-theme="dark"] :is(.dp, .gf-menu, .idcl-card, .vm-controls) {
+.app:is([data-glass="liquid"], [data-glass="soft"])[data-theme="dark"] :is(.dp, .gf-menu, .vm-controls) {
   box-shadow: var(--kora-rim), var(--kora-panel-shadow);
 }
 
@@ -661,7 +661,7 @@
   .app .top [data-material]:not(.upload),
   .app .top .top-command,
   .app .hero-search,
-  .app :is(.cp-panel, .cm, .sheet.stg, .update-layer .sheet, .fp-card, .wx, .dp, .gf-menu, .idcl-card, .vm-controls, .home-exit, .page-back-top, .sr-pct, .fm-fill, .toast, .tt, .fav-select-menu, .vm-layer[data-state="minimized"] .vm-panel) { background: var(--surface) !important; backdrop-filter: none !important; text-shadow: none; }
+  .app :is(.cp-panel, .cm, .sheet.stg, .update-layer .sheet, .fp-card, .wx, .dp, .gf-menu, .vm-controls, .home-exit, .page-back-top, .sr-pct, .fm-fill, .toast, .tt, .fav-select-menu, .vm-layer[data-state="minimized"] .vm-panel) { background: var(--surface) !important; backdrop-filter: none !important; text-shadow: none; }
   .app .lg-ripples { display: none; }
   .app .top .upload[data-material],
   .app :is(.hs-btn, .sp-msave, .sp-follow:not(.on), .wh-send, .fd-post, .dy-send, .ms-act:not(.ghost), .data-acts .primary) { background: var(--margin-primary, var(--ink)) !important; color: var(--margin-primary-fg, var(--canvas)); backdrop-filter: none !important; }
