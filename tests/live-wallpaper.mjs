@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { installMocks } from './mocks.mjs';
+
+const ext = resolve(process.env.SMOKE_EXT || 'dist');
+const out = resolve(process.env.SMOKE_OUT || 'tests/artifacts/live-wallpaper');
+mkdirSync(out, { recursive: true });
+
+// 生成一个 2 秒 640x360 VP9-in-MP4（开源 Chromium 无专有编码器也能原生硬解，且为标准 ftyp MP4）
+const fixtureDir = mkdtempSync(join(tmpdir(), 'margin-wp-fixture-'));
+const sampleMp4 = join(fixtureDir, 'sample-live-wallpaper.mp4');
+execFileSync('ffmpeg', [
+  '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24:duration=2,hue=H=2*PI*t/2',
+  '-c:v', 'libvpx-vp9', '-b:v', '400k', '-deadline', 'realtime', '-cpu-used', '8',
+  '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', sampleMp4,
+], { stdio: 'ignore' });
+
+function concatBytes(...parts) {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const res = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { res.set(p, off); off += p.length; }
+  return res;
+}
+const i32 = (v) => { const b = new Uint8Array(4); new DataView(b.buffer).setInt32(0, v, true); return b; };
+const u32 = (v) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v, true); return b; };
+const sizedStr = (s) => { const r = new TextEncoder().encode(s); return concatBytes(i32(r.length), r); };
+const nstr = (s) => concatBytes(new TextEncoder().encode(s), new Uint8Array([0]));
+
+const mp4Bytes = new Uint8Array(readFileSync(sampleMp4));
+const tex = concatBytes(
+  nstr('TEXV0005'), nstr('TEXI0001'),
+  i32(0), i32(0x20), i32(640), i32(360), i32(640), i32(360), u32(0),
+  nstr('TEXB0004'), i32(1), i32(-1), i32(1), i32(1), i32(640), i32(360),
+  i32(0), i32(0), i32(mp4Bytes.length), mp4Bytes,
+);
+const pkgBytes = concatBytes(
+  sizedStr('PKGV0002'), i32(1),
+  sizedStr('materials/scene_bg.tex'), u32(0), u32(tex.length),
+  tex,
+);
+const steamRoot = join(fixtureDir, '431960');
+const steamItem = join(steamRoot, '2876797752');
+mkdirSync(steamItem, { recursive: true });
+writeFileSync(join(steamItem, 'project.json'), JSON.stringify({
+  title: 'Steam 测试动态场景',
+  type: 'scene',
+  file: 'scene.json',
+  workshopid: '2876797752',
+  schemecolor: '0.15 0.55 0.92',
+}));
+writeFileSync(join(steamItem, 'scene.pkg'), pkgBytes);
+
+const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'margin-live-wp-')), {
+  channel: 'chromium',
+  headless: true,
+  viewport: { width: 1440, height: 960 },
+  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+});
+
+const errors = [];
+try {
+  await installMocks(ctx);
+  const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const extId = new URL(worker.url()).host;
+  await worker.evaluate(() => chrome.storage.local.set({
+    'margin:settings': { intro: false, theme: 'dark', bg: { mode: 'off', intensity: 0.65 }, weather: false, footprint: false },
+  }));
+
+  const page = ctx.pages()[0];
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  // 1) 打开动态壁纸库，上传本地 MP4 并核验实时预览与缩略图
+  await page.goto(`chrome-extension://${extId}/wallpaper.html`);
+  await page.locator('#fileInput').setInputFiles(sampleMp4);
+  await page.locator('#libGrid .wcard').first().waitFor();
+  assert.match(await page.locator('#libGrid .wcard .wtitle').first().textContent(), /sample-live-wallpaper/);
+  assert.equal(await page.locator('#libGrid .wcard').first().getAttribute('data-active'), 'true');
+  // 核验视频自动截取的缩略图真实可见（非全透明空白 WebP）
+  await page.locator('#libGrid .wcard .wthumb img').first().waitFor();
+  const thumbOpaque = await page.locator('#libGrid .wcard .wthumb img').first().evaluate((img) => {
+    if (!img.complete || !img.naturalWidth || !img.naturalHeight) return false;
+    const c = document.createElement('canvas');
+    c.width = 16; c.height = 16;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, 16, 16);
+    const data = ctx.getImageData(0, 0, 16, 16).data;
+    let nonZeroRgb = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] >= 128 && (data[i] + data[i + 1] + data[i + 2]) > 0) nonZeroRgb++;
+    }
+    return nonZeroRgb > 32;
+  });
+  assert.equal(thumbOpaque, true, 'video thumbnail must render real decoded pixels');
+  // 核验页内 stage iframe 的 <video> 正在硬解播放
+  const stageInManager = page.frameLocator('#stageFrame');
+  await stageInManager.locator('video').first().waitFor();
+  await page.waitForFunction(() => {
+    const f = document.querySelector('#stageFrame');
+    const v = f?.contentDocument?.querySelector('video');
+    return !!v && v.readyState >= 2 && v.videoWidth === 640 && !v.paused;
+  });
+  console.log('PASS manager imports local MP4 and plays live in zero-copy stage iframe');
+
+  // 2) 通过文件夹扫描导入 Steam 431960 scene.pkg（内嵌 TEXB0004 MP4），验证解包与提取
+  await page.locator('#dirInput').setInputFiles(steamRoot);
+  await page.locator('#scanSection .wcard').first().waitFor();
+  assert.match(await page.locator('#scanSection .wcard .wtitle').first().textContent(), /Steam 测试动态场景/);
+  await page.locator('#scanSection .wcard button', { hasText: '导入并使用' }).first().click();
+  await page.locator('#libGrid .wcard').nth(1).waitFor();
+  const activeCard = page.locator('#libGrid .wcard[data-active="true"]');
+  assert.match(await activeCard.locator('.wbadge').textContent(), /Scene 视频/);
+  console.log('PASS Steam 431960 directory scan unpacks scene.pkg TEXB0004 embedded MP4');
+
+  // 3) 开启模糊度 8px、适配 contain、倍速 1.25x、开启随壁纸取色
+  await page.locator('[role="radiogroup"][aria-label="画面适配"] [role="radio"]', { hasText: '完整显示' }).click();
+  await page.locator('[role="radiogroup"][aria-label="播放速度"] [role="radio"]', { hasText: '1.25×' }).click();
+  await page.locator('[role="radiogroup"][aria-label="壁纸动态取色"] [role="radio"]', { hasText: '联动主题色' }).click();
+  await page.locator('input[type="range"][aria-label="背景模糊度"]').evaluate((el) => {
+    el.value = '8';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(out, 'manager-dark.png') });
+  // 也抓取浅色纸面主题截图做视觉核验，拍完切回暗色继续原有用例
+  await page.locator('#themeToggleBtn').click();
+  await page.waitForTimeout(220);
+  await page.screenshot({ path: join(out, 'manager-light.png') });
+  await page.locator('#themeToggleBtn').click();
+  await page.waitForTimeout(220);
+
+  // 375px 移动端零横向溢出检查
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForTimeout(150);
+  const overflow375 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow375 <= 1, `manager 375px horizontal overflow: ${overflow375}`);
+  await page.screenshot({ path: join(out, 'manager-375.png') });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  console.log('PASS manager controls, dynamic accent, and 375px zero-overflow layout');
+
+  // 4) 打开 B 站首页，验证零拷贝 stage iframe 挂载、模糊/倍速/取色生效、减少动画暂停
+  await page.goto('https://www.bilibili.com/');
+  const root = page.locator('#margin-root');
+  await root.locator('.bg[data-mode="wallpaper"] iframe.bg-wall').waitFor();
+  const bgFrame = page.frames().find((f) => f.url().endsWith('/wallpaper-stage.html'));
+  assert.ok(bgFrame, 'expected wallpaper-stage.html frame on Bilibili home');
+  await bgFrame.waitForFunction(() => {
+    const v = document.querySelector('video');
+    return !!v && v.readyState >= 2 && v.videoWidth === 640 && !v.paused && Math.abs(v.playbackRate - 1.25) < 0.01;
+  });
+  const stageStyle = await bgFrame.evaluate(() => {
+    const s = getComputedStyle(document.querySelector('video'));
+    return { filter: s.filter, objectFit: s.objectFit };
+  });
+  assert.match(stageStyle.filter, /blur\(8px\)/);
+  assert.equal(stageStyle.objectFit, 'contain');
+
+  const accentPrimary = await page.evaluate(() => document.documentElement.style.getPropertyValue('--margin-primary'));
+  assert.match(accentPrimary, /^#[0-9a-f]{6}$/i, `expected extracted wallpaper accent, got ${accentPrimary}`);
+  await page.screenshot({ path: join(out, 'home-wallpaper-dark.png') });
+  console.log(`PASS Bilibili Home mounts zero-copy wallpaper stage (blur=8px, fit=contain, rate=1.25x, accent=${accentPrimary})`);
+
+  // 5) 验证设置面板显示「动态壁纸」和「随壁纸」与摘要计数
+  await root.locator('.hd-settings').click();
+  const dlg = page.getByRole('dialog', { name: '设置', exact: true });
+  await dlg.getByRole('tab', { name: '外观', exact: true }).click();
+  await dlg.locator('.sd-head').filter({ hasText: '动态壁纸与 Steam 431960' }).waitFor();
+  assert.match(await dlg.locator('.sd-head').filter({ hasText: '动态壁纸与 Steam 431960' }).textContent(), /2 项/);
+  await page.keyboard.press('Escape');
+
+  // 6) 开启减少动画后壁纸视频立即暂停
+  await worker.evaluate(async () => {
+    const k = 'margin:settings';
+    const cur = (await chrome.storage.local.get(k))[k];
+    await chrome.storage.local.set({ [k]: { ...cur, reduceMotion: true } });
+  });
+  await bgFrame.waitForFunction(() => document.querySelector('video')?.paused === true);
+  console.log('PASS reducedMotion immediately pauses wallpaper video');
+
+  assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+  console.log('ALL LIVE WALLPAPER E2E CHECKS PASSED');
+} finally {
+  await ctx.close();
+}

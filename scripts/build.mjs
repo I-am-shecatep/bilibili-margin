@@ -16,6 +16,26 @@ const radiusPlugin = {
   },
 };
 
+// 修复 webwallgl@3.1.1 在 Chrome MV3 sandbox（不透明源）里的两处上游边界缺陷：
+// 1. resolveMountConfig 白名单漏透传 bake: o.bake（types.d.ts 已声明且 mountScene 已消费）；
+// 2. defaultBakeCache 里 `typeof caches` 在不透明源直接抛 SecurityError，需用 try/catch 探测。
+const webwallglSandboxPlugin = {
+  name: 'margin-webwallgl-sandbox',
+  transform(code, id) {
+    if (!id.replace(/\\/g, '/').includes('/node_modules/webwallgl/')) return null;
+    let out = code;
+    out = out.replace(
+      'localAssets: o.localAssets',
+      'localAssets: o.localAssets, bake: o.bake',
+    );
+    out = out.replace(
+      'const hasCacheApi = typeof caches !== "undefined";',
+      'const hasCacheApi = (() => { try { return typeof caches !== "undefined"; } catch { return false; } })();',
+    );
+    return out === code ? null : { code: out, map: null };
+  },
+};
+
 const manifest = JSON.parse(await readFile('public/manifest.json', 'utf8'));
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 const changelog = await readFile('CHANGELOG.md', 'utf8');
@@ -23,13 +43,16 @@ const changelogEn = await readFile('CHANGELOG.en.md', 'utf8');
 const { zhGroups } = validateRelease({ manifest, pkg, changelogZh: changelog, changelogEn });
 const define = { __MARGIN_RELEASE_NOTES__: JSON.stringify(zhGroups) };
 
-// 经典脚本（IIFE）：内容脚本入口、弹窗、后台 service worker
+// 经典脚本（IIFE）：内容脚本入口、弹窗、后台 service worker、动态壁纸页
 const entries = [
   { name: 'content', entry: 'src/content/main.ts' },
   { name: 'modalFrame', entry: 'src/content/modal-frame.ts' },
   { name: 'popup', entry: 'src/popup/popup.ts' },
   { name: 'background', entry: 'src/background/sw.ts' },
   { name: 'autoplayExt', entry: 'src/content/autoplay-ext.ts' },
+  { name: 'wallpaperStage', entry: 'src/wallpaper/stage.ts' },
+  { name: 'wallpaperManager', entry: 'src/wallpaper/manager.ts' },
+  { name: 'wallpaperSandbox', entry: 'src/wallpaper/scene-sandbox.ts' },
 ];
 // 按路由动态 import 的页面模块（ES，共享代码自动拆成 pages/chunk-*.js）
 const PAGES = ['home', 'watch', 'space', 'message', 'history', 'feed', 'detail', 'space-hooks', 'danmaku-jump', 'danmaku-airborne', 'channel-carousel', 'search-exact'];
@@ -42,7 +65,7 @@ for (const { name, entry } of entries) {
     configFile: false, define,
     publicDir: false,
     logLevel: 'warn',
-    plugins: [wgslVitePlugin({ minify: { whitespace: true } }), radiusPlugin],
+    plugins: [wgslVitePlugin({ minify: { whitespace: true } }), radiusPlugin, webwallglSandboxPlugin],
     build: {
       outDir: 'dist',
       emptyOutDir: false,

@@ -20,12 +20,14 @@ export function createScrollRuler(backTop?: HTMLButtonElement): HTMLElement {
   let y = 0, v = 0, target = 0, raf = 0, last = 0, idle = 0;
   // 可滚动高度缓存起来：滚动事件里读 scrollHeight 会在 B 站页面还在变的时候强制布局（v0.44 性能）
   let max = 0;
+  let bodyFrame = 0;
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
   const measure = () => { max = document.documentElement.scrollHeight - innerHeight; };
   const ro = new ResizeObserver(() => measure());
-  const watchBody = () => { if (document.body) ro.observe(document.body); else requestAnimationFrame(watchBody); };
+  const watchBody = () => { if (document.body) ro.observe(document.body); else bodyFrame = requestAnimationFrame(watchBody); };
   watchBody();
-  addEventListener('resize', measure, { passive: true });
-  const progress = () => (max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0);
+  addEventListener('resize', measure, { passive: true, signal });
   let litAt = -99;
   const tick = (t: number) => {
     let dt = Math.min(0.05, (t - last) / 1000); last = t;
@@ -39,32 +41,44 @@ export function createScrollRuler(backTop?: HTMLButtonElement): HTMLElement {
     if (Math.abs(y - target) < 0.05 && Math.abs(v) < 0.05) { raf = 0; return; }
     raf = requestAnimationFrame(tick);
   };
-  const update = () => {
+  const update = (top: number) => {
     // 搜索结果可溢出固定高度的 body；列表增长时 body 的 ResizeObserver 不一定触发。
     if (backTop) {
       measure();
-      const hidden = scrollY < innerHeight;
+      const hidden = top < innerHeight;
       if (backTop.hidden !== hidden) backTop.hidden = hidden;
     }
-    const p = progress();
+    const p = max > 0 ? Math.min(1, Math.max(0, top / max)) : 0;
     target = p * H;
     const label = `${Math.round(p * 100)}%`;
     if (pct.textContent !== label) pct.textContent = label;
     if (reducedMotion()) { y = target; v = 0; }
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
   };
-  const hideIdle = () => { idle = 0; if (!el.matches(':hover')) el.dataset.on = 'false'; };
+  let hideAt = 0;
+  const hideIdle = () => {
+    const remaining = hideAt - performance.now();
+    if (remaining > 0) { idle = window.setTimeout(hideIdle, remaining); return; }
+    idle = 0;
+    if (!el.matches(':hover')) el.dataset.on = 'false';
+  };
   const show = () => {
-    el.dataset.on = 'true';
-    clearTimeout(idle);
-    idle = window.setTimeout(hideIdle, 1400);
+    if (el.dataset.on !== 'true') el.dataset.on = 'true';
+    hideAt = performance.now() + 1400;
+    if (!idle) idle = window.setTimeout(hideIdle, 1400);
   };
   // 滚动事件里不读 scrollY（会强制布局），合并到下一帧再读（v0.44）
   let pend = 0;
-  const onScroll = () => { pend = 0; if (scrollY < 40) { el.dataset.on = 'false'; update(); return; } update(); if (el.dataset.on !== 'true' || !idle) show(); else { clearTimeout(idle); idle = window.setTimeout(hideIdle, 1400); } };
-  addEventListener('scroll', () => { if (!pend) pend = requestAnimationFrame(onScroll); }, { passive: true });
-  el.addEventListener('pointerenter', () => { clearTimeout(idle); el.dataset.on = 'true'; });
-  el.addEventListener('pointerleave', () => show());
+  const onScroll = () => {
+    pend = 0;
+    const top = scrollY;
+    update(top);
+    if (top >= 40) show();
+    else if (el.dataset.on !== 'false') el.dataset.on = 'false';
+  };
+  addEventListener('scroll', () => { if (!pend) pend = requestAnimationFrame(onScroll); }, { passive: true, signal });
+  el.addEventListener('pointerenter', () => { clearTimeout(idle); idle = 0; el.dataset.on = 'true'; }, { signal });
+  el.addEventListener('pointerleave', show, { signal });
   // 点刻度跳过去；按住上下拖动连续滚动（v0.47，评论区：刻度条只能单点不能拖）
   const at = (clientY: number, r: DOMRect) => Math.min(1, Math.max(0, (clientY - r.top) / r.height));
   let drag: DOMRect | null = null, moved = false;
@@ -75,12 +89,12 @@ export function createScrollRuler(backTop?: HTMLButtonElement): HTMLElement {
     track.setPointerCapture(e.pointerId);
     el.dataset.drag = 'true';
     e.preventDefault();
-  });
+  }, { signal });
   track.addEventListener('pointermove', (e) => {
     if (!drag) return;
     moved = true;
     scrollTo({ top: at(e.clientY, drag) * max, behavior: 'instant' as ScrollBehavior });
-  });
+  }, { signal });
   const end = (e: PointerEvent) => {
     if (!drag) return;
     const r = drag; drag = null;
@@ -88,8 +102,16 @@ export function createScrollRuler(backTop?: HTMLButtonElement): HTMLElement {
     if (!moved) scrollTo({ top: at(e.clientY, r) * max, behavior: reducedMotion() ? 'auto' : 'smooth' });
     show();
   };
-  track.addEventListener('pointerup', end);
-  track.addEventListener('pointercancel', (e) => { drag = null; delete el.dataset.drag; void e; });
-  update();
+  track.addEventListener('pointerup', end, { signal });
+  track.addEventListener('pointercancel', () => { drag = null; delete el.dataset.drag; }, { signal });
+  document.addEventListener('margin:page-dispose', () => {
+    lifetime.abort();
+    ro.disconnect();
+    cancelAnimationFrame(bodyFrame);
+    cancelAnimationFrame(pend);
+    cancelAnimationFrame(raf);
+    clearTimeout(idle);
+  }, { once: true });
+  update(scrollY);
   return el;
 }

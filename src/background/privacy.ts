@@ -3,14 +3,18 @@ import { cleanHistory, SEARCH_HISTORY_KEY, type HistoryMessage } from '../shared
 import { APP_AUTH_KEY } from '../shared/app-feed';
 import { trustedBiliOrigin } from '../shared/url';
 
+const TRUSTED_EXT_PAGES = new Set(['/popup.html', '/wallpaper.html']);
+
 export function trustedSender(sender: chrome.runtime.MessageSender, extensionId: string): boolean {
   if (sender.id !== extensionId || !sender.url) return false;
   if (typeof sender.frameId === 'number' && sender.frameId > 0) return false;
   try {
     const url = new URL(sender.url);
     if (url.username || url.password) return false;
-    if (url.protocol === 'chrome-extension:') return url.host === extensionId && url.pathname === '/popup.html';
-    if (url.protocol === 'moz-extension:') return sender.url === chrome.runtime.getURL('popup.html');
+    if (url.protocol === 'chrome-extension:') return url.host === extensionId && TRUSTED_EXT_PAGES.has(url.pathname);
+    if (url.protocol === 'moz-extension:') {
+      return sender.url === chrome.runtime.getURL('popup.html') || sender.url === chrome.runtime.getURL('wallpaper.html');
+    }
     return url.protocol === 'https:' && trustedBiliOrigin(url.origin);
   } catch { return false; }
 }

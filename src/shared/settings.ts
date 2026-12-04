@@ -1,4 +1,6 @@
 import { BATCH_DEFAULT, clampBatchSize } from './batch';
+import { isGlassPreset, type GlassPreset } from './glass';
+import { clampWallpaperBlur, clampWallpaperRate, isWallpaperFit, isWallpaperRotate, type WallpaperFit, type WallpaperRotate } from './wallpaper';
 
 export type Theme = 'auto' | 'light' | 'dark';
 export type ClassicSource = 'follow' | 'like' | 'coin' | 'fav';
@@ -13,7 +15,7 @@ export const REDESIGN_PAGES = ['home', 'feed', 'live', 'watch'] as const;
 export type RedesignPage = typeof REDESIGN_PAGES[number];
 export const REDESIGN_LABELS: Record<RedesignPage, string> = { home: '首页', feed: '动态', live: '直播', watch: '播放页' };
 export type ShaderId = 'aurora' | 'silk' | 'mesh' | 'grain' | 'ice' | 'veil' | 'smoke' | 'neuro' | 'flow' | 'rays' | 'blend' | 'flux' | 'gate';
-export type BgMode = 'random' | 'fixed' | 'image' | 'off';
+export type BgMode = 'random' | 'fixed' | 'image' | 'wallpaper' | 'off';
 
 /** 首页可以隐藏的部件（v0.43）：首页顶部的搜索框、日期栏、换一批按钮，以及卡片上的各项信息 */
 export type HomeBit = 'search' | 'date' | 'refresh' | 'author' | 'views' | 'danmaku' | 'ago' | 'dur' | 'reason' | 'modalPlay';
@@ -54,13 +56,25 @@ export interface Background {
   intensity: number;
   /** 随机模式只在这些里面挑（v0.48，评论区 K-aloy：有些样式太花，想禁掉一部分）；空 = 全部 */
   pool?: ShaderId[];
+  /** 当前动态壁纸 ID（存储在扩展源 IndexedDB）；空串表示自动取壁纸库首张 */
+  wallpaperId?: string;
+  /** 背景模糊度（px）：0–24，作用于动态壁纸与自定义图片 */
+  blur?: number;
+  /** 动态壁纸画面适配：cover 铺满裁切 / contain 完整显示 */
+  fit?: WallpaperFit;
+  /** 动态壁纸播放倍速：0.5 / 0.75 / 1 / 1.25 / 1.5 */
+  rate?: number;
+  /** 多壁纸轮播策略：off 关闭 / visit 每次进页随机 / 5m / 15m / 30m */
+  rotate?: WallpaperRotate;
 }
 
 export interface Settings {
   enabled: boolean;
   theme: Theme;
-  accent: 'classic' | 'blue' | 'pink';
+  accent: 'classic' | 'blue' | 'pink' | 'wallpaper';
   glass: 'soft' | 'liquid' | 'flat';
+  /** 液态玻璃光学预设（仅 glass === 'liquid' 时生效）：Apple 极清 / 强折射棱镜 / 轻磨砂水滴 */
+  glassPreset: GlassPreset;
   hoverPreview: boolean;
   /** 重新设计视频播放页（保留 B 站原生播放器与评论） */
   watch: boolean;
@@ -210,6 +224,7 @@ export const DEFAULTS: Settings = {
   theme: 'auto',
   accent: 'classic',
   glass: 'soft',
+  glassPreset: 'clear',
   hoverPreview: true,
   watch: true,
   pageOff: [],
@@ -279,7 +294,7 @@ export const DEFAULTS: Settings = {
   commentSize: 14,
   headHover: true,
   filters: { keywords: [], ups: [], minViews: 0, minDuration: 0 },
-  bg: { mode: 'random', shader: 'aurora', intensity: 0.6 },
+  bg: { mode: 'random', shader: 'aurora', intensity: 0.6, wallpaperId: '', blur: 0, fit: 'cover', rate: 1, rotate: 'off' },
 };
 
 /** 字体名只留字母、数字、中日韩文字、空格和 - _ .，最长 64 个字：会拼进 CSS font-family，不能带引号分号 */
@@ -313,12 +328,21 @@ function merge(raw: (Partial<Settings> & { autoUpdate?: unknown; palette?: unkno
     ...r,
     pageOff: Array.isArray(r.pageOff) ? REDESIGN_PAGES.filter(p => r.pageOff!.includes(p)) : [],
     filters: { ...DEFAULTS.filters, ...(r.filters ?? {}) },
-    bg: { ...DEFAULTS.bg, ...(r.bg ?? {}) },
+    bg: {
+      ...DEFAULTS.bg,
+      ...(r.bg ?? {}),
+      wallpaperId: typeof r.bg?.wallpaperId === 'string' ? r.bg.wallpaperId.slice(0, 120) : '',
+      blur: clampWallpaperBlur(r.bg?.blur),
+      fit: isWallpaperFit(r.bg?.fit) ? r.bg.fit : 'cover',
+      rate: clampWallpaperRate(r.bg?.rate),
+      rotate: isWallpaperRotate(r.bg?.rotate) ? r.bg.rotate : 'off',
+    },
     homeHide: Array.isArray(r.homeHide) ? HOME_BITS.filter((b) => r.homeHide!.includes(b)) : [],
     titleFont: r.titleFont === 'sans' ? 'sans' : 'serif',
     theme: r.theme === 'light' || r.theme === 'dark' ? r.theme : 'auto',
-    accent: r.accent === 'blue' || r.accent === 'pink' ? r.accent : 'classic',
+    accent: r.accent === 'blue' || r.accent === 'pink' || r.accent === 'wallpaper' ? r.accent : 'classic',
     glass: r.glass === 'liquid' || r.glass === 'flat' ? r.glass : 'soft',
+    glassPreset: isGlassPreset(r.glassPreset) ? r.glassPreset : 'clear',
     favColumns: r.favColumns === 2 || r.favColumns === 4 ? r.favColumns : 3,
     monoNum: r.monoNum !== false,
     headHide: strList(r.headHide),
@@ -432,8 +456,9 @@ export function sanitizeSettings(raw: unknown): Settings | null {
   if (typeof r.privacyExternal === 'boolean') out.privacyExternal = r.privacyExternal;
   if ((UPDATE_INTERVALS as readonly number[]).includes(r.updateInterval as number)) out.updateInterval = r.updateInterval as number;
   if (typeof r.searchHistory === 'boolean') out.searchHistory = r.searchHistory;
-  if (r.accent === 'classic' || r.accent === 'blue' || r.accent === 'pink') out.accent = r.accent;
+  if (r.accent === 'classic' || r.accent === 'blue' || r.accent === 'pink' || r.accent === 'wallpaper') out.accent = r.accent;
   if (r.glass === 'soft' || r.glass === 'liquid' || r.glass === 'flat') out.glass = r.glass;
+  if (isGlassPreset(r.glassPreset)) out.glassPreset = r.glassPreset;
   if (typeof r.uiEffects === 'boolean') out.uiEffects = r.uiEffects;
   if (typeof r.dynamicVideoOnly === 'boolean') out.dynamicVideoOnly = r.dynamicVideoOnly;
   if (r.favColumns === 2 || r.favColumns === 3 || r.favColumns === 4) out.favColumns = r.favColumns;
@@ -491,10 +516,15 @@ export function sanitizeSettings(raw: unknown): Settings | null {
   const b = (r.bg && typeof r.bg === 'object' ? r.bg : {}) as Record<string, unknown>;
   const SHADERS: ShaderId[] = ['aurora', 'silk', 'mesh', 'grain', 'ice', 'veil', 'smoke', 'neuro', 'flow', 'rays', 'blend', 'flux', 'gate'];
   out.bg = {
-    mode: (['random', 'fixed', 'image', 'off'] as BgMode[]).includes(b.mode as BgMode) ? (b.mode as BgMode) : DEFAULTS.bg.mode,
+    mode: (['random', 'fixed', 'image', 'wallpaper', 'off'] as BgMode[]).includes(b.mode as BgMode) ? (b.mode as BgMode) : DEFAULTS.bg.mode,
     shader: SHADERS.includes(b.shader as ShaderId) ? (b.shader as ShaderId) : DEFAULTS.bg.shader,
     intensity: num(b.intensity, 1) ?? DEFAULTS.bg.intensity,
     pool: Array.isArray(b.pool) ? SHADERS.filter((x) => (b.pool as unknown[]).includes(x)) : [],
+    wallpaperId: typeof b.wallpaperId === 'string' ? b.wallpaperId.slice(0, 120) : '',
+    blur: clampWallpaperBlur(b.blur),
+    fit: isWallpaperFit(b.fit) ? b.fit : 'cover',
+    rate: clampWallpaperRate(b.rate),
+    rotate: isWallpaperRotate(b.rotate) ? b.rotate : 'off',
   };
   return merge(out);
 }

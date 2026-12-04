@@ -330,7 +330,7 @@ for (const theme of THEMES) {
       await page.waitForFunction(()=>getComputedStyle(document.getElementById('margin-root').shadowRoot.querySelector('.upload')).backgroundColor==='rgb(0, 125, 168)');
       if(await page.locator('#margin-root .main .hs-btn').evaluate(e=>getComputedStyle(e).backgroundColor)!=='rgb(0, 125, 168)')miss.push('search CTA did not follow accent');
       if(await page.locator('#margin-root .main .hero-search').evaluate(e=>getComputedStyle(e).borderRadius)!=='28px')miss.push('accent changed classic search shape');
-      await panel.getByRole('radio',{name:'液态折射',exact:true}).click();
+      await panel.getByRole('radio',{name:'Apple 极清',exact:true}).click();
       await page.waitForFunction(()=>document.getElementById('margin-root').shadowRoot.querySelector('.et').style.backdropFilter.includes('url('));
       if(!await maps())miss.push('liquid selection did not enable refraction');
       await panel.getByRole('radio',{name:'柔和磨砂',exact:true}).click();

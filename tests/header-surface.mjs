@@ -48,6 +48,7 @@ try {
       });
       if (name === 'watch') await page.evaluate(() => { document.body.style.minHeight = '2000px'; scrollTo(0, 240); });
       await page.waitForTimeout(250);
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
       const styles = await header.evaluate(e => {
         const s = getComputedStyle(e), p = getComputedStyle(e, '::before'), capsule = getComputedStyle(e.querySelector('.et'));
         return { background: s.backgroundImage, color: s.backgroundColor, backdrop: s.backdropFilter, before: p.content, capsuleBackdrop: capsule.backdropFilter, top: e.getBoundingClientRect().top };

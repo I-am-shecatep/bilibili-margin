@@ -1,4 +1,5 @@
 /* card extras */
+.card { contain: layout style; }
 .card.still { animation: none; }
 .card .meta { flex-wrap: wrap; gap: 4px 6px; white-space: normal; }
 .card .meta > .author { display: inline-flex; flex-basis: 100%; align-items: center; gap: 6px; max-width: 100%; font-size: 14px; font-weight: 500; color: var(--ink); }

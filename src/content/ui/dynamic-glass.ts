@@ -1,17 +1,29 @@
-// The supplied GlassEffect is restricted to a masked rim. Keep the center
-// undistorted and use a small displacement that stays constant on long cards.
+import dynamicMap from '../assets/glass-dynamic.png?inline';
+
+// Kora Squircle-Dome Snell SDF 边缘折射滤镜：
+// 用一次性烘焙的物理圆角倒角位移贴图取代随机 feTurbulence 噪点，
+// 保持动态转发/评论卡片中心 100% 清晰无畸变，仅在倒角边缘呈现干净玻璃弯折。
 const NS = 'http://www.w3.org/2000/svg';
+
 export function addDynamicGlassFilter(svg: SVGSVGElement): void {
   const node = (name: string, attrs: Record<string, string>) => {
     const el = document.createElementNS(NS, name);
     for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
     return el;
   };
-  const filter = node('filter', { id: 'lg-dynamic', x: '0%', y: '0%', width: '100%', height: '100%', filterUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB' });
+  const filter = node('filter', {
+    id: 'lg-dynamic',
+    x: '0%',
+    y: '0%',
+    width: '100%',
+    height: '100%',
+    filterUnits: 'objectBoundingBox',
+    'color-interpolation-filters': 'sRGB',
+  });
+  // Lossless pixels from koraLensData(256, 128, 18, 12), shared by every panel.
   filter.append(
-    node('feTurbulence', { type: 'fractalNoise', baseFrequency: '0.001 0.005', numOctaves: '1', seed: '17', result: 'turbulence' }),
-    node('feGaussianBlur', { in: 'turbulence', stdDeviation: '3', result: 'softMap' }),
-    node('feDisplacementMap', { in: 'SourceGraphic', in2: 'softMap', scale: '6', xChannelSelector: 'R', yChannelSelector: 'G' }),
+    node('feImage', { result: 'snellMap', x: '0', y: '0', width: '100%', height: '100%', preserveAspectRatio: 'none', href: dynamicMap }),
+    node('feDisplacementMap', { in: 'SourceGraphic', in2: 'snellMap', scale: '14', xChannelSelector: 'R', yChannelSelector: 'G' }),
   );
   svg.append(filter);
 }

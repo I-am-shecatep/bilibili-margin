@@ -24,7 +24,7 @@ import { attachPreview } from './preview';
 import { attachRecommendationFeedback } from './recommendation-feedback';
 import { createSettingsPanel, type SettingsPanel } from './settings-panel';
 import type { Sheet } from './sheet';
-import { attachGlass, filtersIn } from './liquid-glass';
+import { filtersIn } from './liquid-glass';
 import { createCommandPalette } from './command-palette';
 import { createContextMenu } from './context-menu';
 import { bindCardMenu } from './card-menu';
@@ -115,7 +115,7 @@ export class MarginApp {
 
   update(s: Settings): void {
     s = this.themeWriter.sync(s);
-    if (this.app) this.app.dataset.glass = s.glass;
+    if (this.app) { this.app.dataset.glass = s.glass; this.app.dataset.glassPreset = s.glassPreset; }
     this.app.classList.toggle('margin-ui-still', !s.uiEffects);
     const prev = this.settings;
     this.settings = s;
@@ -287,6 +287,7 @@ export class MarginApp {
       { id: 'fav', title: '打开收藏夹', cat: '操作', icon: ICONS.fav, keys: ['收藏'], run: () => this.fav.open() },
       { id: 'foot', title: '看足迹', desc: '一年的 B 站热力图', cat: '跳转', icon: ICONS.heat, keys: ['热力图', '足迹'], run: () => this.showFoot() },
       { id: 'theme', title: '切换亮色 / 暗色', cat: '操作', icon: ICONS.moon, keys: ['主题', '夜间', 'dark', 'light'], run: () => this.toggleTheme() },
+      { id: 'wallpaper-studio', title: '打开动态壁纸库', desc: '管理本地视频与 Steam 431960 动态壁纸', cat: '操作', icon: ICONS.play, keys: ['壁纸', '动态壁纸', '背景', 'wallpaper', 'steam', '431960'], run: () => { void chrome.runtime.sendMessage({ margin: 'open-wallpaper-manager' }); } },
       { id: 'settings', title: '打开设置', cat: '操作', icon: ICONS.gear, keys: ['背景', '过滤', '屏蔽'], run: () => this.panel.sheet.open() },
       { id: 'top', title: '回到顶部', cat: '操作', icon: ICONS.top, run: () => this.app.scrollTo({ top: 0, behavior: 'smooth' }) },
       { id: 'later', title: '稍后再看', cat: '跳转', icon: ICONS.later, keys: ['watchlater'], run: () => later.open() },
@@ -371,7 +372,7 @@ export class MarginApp {
       ['feed', [this.grid, this.status, this.sentinel]],
       ['footer', [footer]],
     ]);
-    this.app = h('div', { class: 'app home', 'data-glass':this.settings.glass },
+    this.app = h('div', { class: 'app home', 'data-glass': this.settings.glass, 'data-glass-preset': this.settings.glassPreset },
       this.bg.el,
       header,
       main,
@@ -408,22 +409,28 @@ export class MarginApp {
         .catch((e) => { console.error('[MARGIN] intro', e); cover.remove(); setIntroActive(false); });
     }
     let scrollT = 0;
+    let heroFrame = 0;
+    let heroNearTop = true;
     this.app.addEventListener('scroll', () => {
-      this.syncHeroAway();
+      if (heroNearTop && !heroFrame) {
+        heroFrame = requestAnimationFrame(() => {
+          heroFrame = 0;
+          this.syncHeroAway();
+        });
+      }
       this.bg.redraw();
-      if (!scrollT) this.app.classList.add('scrolling');
+      if (!scrollT) this.bg.cap(30);
       clearTimeout(scrollT);
       scrollT = window.setTimeout(() => {
-        scrollT = 0; this.app.classList.remove('scrolling');
-        // 滚过首屏后背景基本被卡片盖住，30 帧就够
+        scrollT = 0;
+        // 滚过首屏后背景基本被卡片盖住，30 帧就够；回到首屏恢复满帧
         this.bg.cap(this.app.scrollTop > innerHeight * 0.8 ? 30 : 0);
         this.fillIfShort();
       }, 160);
     }, { passive: true });
     const lg = filtersIn(this.root);
     attachNavigationGlass(head, lg);
-    attachGlass(tabs, lg); attachGlass(refresh, lg); attachGlass(this.backBtn, lg); attachGlass(rank, lg); attachGlass(this.batchBar, lg);
-    attachGlass(classicSources, lg);
+    void tabs; void refresh; void rank; void classicSources;
     bindCardMenu(this.grid, cm, () => this.app, { onBlock: (x) => this.blockUp(x), onLater: () => later.open(), onDislike: (x, el) => this.nope(x, el) });
     const favGrid = this.fav.el.querySelector('.fav-grid') as HTMLElement | null;
     if (favGrid) bindCardMenu(favGrid, cm, () => this.app, { onLater: () => later.open() });
@@ -434,8 +441,11 @@ export class MarginApp {
       if (e.boundingClientRect.bottom <= top) bar.classList.add('stuck');
       else if (e.boundingClientRect.top >= top) bar.classList.remove('stuck');
     }, { root: this.app, rootMargin: '-72px 0px 0px 0px', threshold: [0, 1] }).observe(barMark);
-    // 大搜索框进入顶栏前交接，避免透过透明顶栏看到两个搜索框。
-    new IntersectionObserver(() => this.syncHeroAway(), {
+    // 大搜索框进入顶栏前交接，避免透过透明顶栏看到两个搜索框；滚出首屏后跳过逐帧几何读取。
+    new IntersectionObserver(([e]) => {
+      heroNearTop = !!e?.isIntersecting;
+      this.syncHeroAway();
+    }, {
       root: this.app, rootMargin: '-72px 0px 0px 0px', threshold: [0, 0.25, 0.5, 0.75, 1],
     }).observe(hero);
     hero.addEventListener('focusout', () => requestAnimationFrame(() => this.syncHeroAway()));

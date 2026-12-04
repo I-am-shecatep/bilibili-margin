@@ -92,12 +92,20 @@ export function setupQuad(gl: WebGLRenderingContext): void {
 /** 设置面板里的色块：用一张离屏画布把每款着色器真实渲染成缩略图。
  *  编译 11 个着色器很贵，所以只在面板真的打开时才画，并缓存到 localStorage，之后的页面直接复用。 */
 const THUMB_KEY = 'margin:thumbs:v2';
-const thumbCache = new Map<string, string>(Object.entries((() => { try { return JSON.parse(localStorage.getItem(THUMB_KEY) || '{}') as Record<string, string>; } catch { return {}; } })()));
+let storedThumbs: Map<string, string> | undefined;
+function thumbnails(): Map<string, string> {
+  if (!storedThumbs) {
+    try { storedThumbs = new Map(Object.entries(JSON.parse(localStorage.getItem(THUMB_KEY) || '{}'))); }
+    catch { storedThumbs = new Map(); }
+  }
+  return storedThumbs;
+}
 let thumbGl: WebGLRenderingContext | null = null;
 let thumbCanvas: HTMLCanvasElement | null = null;
 let saveTimer = 0;
-export function cachedThumb(id: ShaderId, theme: 'light' | 'dark'): string | null { return thumbCache.get(`${id}:${theme}`) ?? null; }
+export function cachedThumb(id: ShaderId, theme: 'light' | 'dark'): string | null { return thumbnails().get(`${id}:${theme}`) ?? null; }
 export function shaderThumb(id: ShaderId, theme: 'light' | 'dark'): string | null {
+  const thumbCache = thumbnails();
   const key = `${id}:${theme}`;
   if (thumbCache.has(key)) return thumbCache.get(key)!;
   if (id === 'gate') { const u = gateThumb(theme); thumbCache.set(key, u); return u; }

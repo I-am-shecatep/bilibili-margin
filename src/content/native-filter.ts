@@ -81,6 +81,8 @@ export function startNativeFilter(kind: NativeKind, settings: Settings): () => v
   const filter = new FilterRuntime(settings);
   let marked = new Set<HTMLElement>();
   let scanT = 0;
+  let active = false;
+  let routeTimer = 0;
   let href = location.href;
   /** 本次页面生命周期内已经请求过标签的 bvid，避免失败后反复扫描打接口 */
   const requested = new Set<string>();
@@ -92,34 +94,35 @@ export function startNativeFilter(kind: NativeKind, settings: Settings): () => v
 
   const scan = () => {
     scanT = 0;
-    if (!current.enabled || !hasFilters(current)) { clearMarks(); return; }
 
     // 同一张卡可能同时命中内外层选择器：只处理最外层
     const found = new Map<HTMLElement, NativeRule>();
     for (const rule of RULES[kind]) {
       for (const root of document.querySelectorAll(rule.root)) {
+        if (root.parentElement?.closest(rule.root)) continue;
         for (const el of root.querySelectorAll<HTMLElement>(rule.item)) {
           if (!found.has(el)) found.set(el, rule);
         }
       }
     }
-    const all = [...found.keys()];
-    const top = all.filter((el) => !all.some((other) => other !== el && other.contains(el)));
     const next = new Set<HTMLElement>();
 
-    for (const el of top) {
+    for (const [el, rule] of found) {
+      let parent = el.parentElement;
+      while (parent && !found.has(parent)) parent = parent.parentElement;
+      if (parent) continue;
       if (el.closest('#margin-root, #margin-watch-top, #margin-bg, #margin-aside')) continue;
-      const target = targetOfNative(el, found.get(el)!);
+      const target = targetOfNative(el, rule);
       if (!target) continue;
       // 关键词也要能命中视频标签：缺标签时补拉一次，回来后再扫描并标记
-      if (current.filters.keywords.length && target.bvid && !cachedTags(target.bvid) && !requested.has(target.bvid)) {
+      if (current.filters.keywords.length && target.bvid && !target.tags && !requested.has(target.bvid)) {
         requested.add(target.bvid);
         void ensureTags(target.bvid).then(() => schedule());
       }
       if (filter.allows(target)) {
         if (el.getAttribute('data-margin-filtered') === 'native') el.removeAttribute('data-margin-filtered');
       } else {
-        el.setAttribute('data-margin-filtered', 'native');
+        if (el.getAttribute('data-margin-filtered') !== 'native') el.setAttribute('data-margin-filtered', 'native');
         next.add(el);
       }
     }
@@ -129,43 +132,58 @@ export function startNativeFilter(kind: NativeKind, settings: Settings): () => v
     marked = next;
   };
 
-  const schedule = () => { if (!scanT) scanT = window.setTimeout(scan, 140); };
+  const schedule = () => { if (active && !scanT) scanT = window.setTimeout(scan, 140); };
   const checkRoute = () => {
     if (location.href === href) return;
     href = location.href;
-    if (current.enabled && hasFilters(current)) schedule();
+    schedule();
   };
 
   const rootSelector = RULES[kind].map((rule) => rule.root).join(', ');
   const observer = new MutationObserver((records) => {
-    // 没有过滤条件时完全不扫描，避免评论/弹幕持续变化时空转
-    if (!current.enabled || !hasFilters(current)) return;
+    if (scanT) return; // The scheduled scan covers the final state of this batch too.
     // 只看 childList：自己写 data-margin-filtered 属于 attributes，观察它会造成死循环
     // 评论、弹幕等区域更新不影响视频过滤；同时覆盖列表的延迟挂载与整块替换。
     const changed = records.some((r) =>
       r.target instanceof Element && r.target.closest(rootSelector) ||
       [...r.addedNodes, ...r.removedNodes].some((node) =>
-        node instanceof Element && (node.matches(rootSelector) || node.querySelector(rootSelector))));
+        node instanceof Element && (node.matches(rootSelector) || (node.firstElementChild && node.querySelector(rootSelector)))));
     if (changed) schedule();
   });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  addEventListener('popstate', checkRoute);
-  addEventListener('hashchange', checkRoute);
-  const timer = window.setInterval(checkRoute, 1500);
-
-  onSettingsChange((next) => {
-    current = next;
-    filter.update(next);
-    schedule();
-  });
-  schedule();
-
-  return () => {
+  const stopWatching = () => {
+    active = false;
     observer.disconnect();
-    clearTimeout(scanT);
-    clearInterval(timer);
+    clearTimeout(scanT); scanT = 0;
+    clearInterval(routeTimer);
     removeEventListener('popstate', checkRoute);
     removeEventListener('hashchange', checkRoute);
     clearMarks();
   };
+  const syncWatching = () => {
+    const enabled = current.enabled && hasFilters(current);
+    if (enabled && !active) {
+      active = true;
+      href = location.href;
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      addEventListener('popstate', checkRoute);
+      addEventListener('hashchange', checkRoute);
+      routeTimer = window.setInterval(checkRoute, 1500);
+    } else if (!enabled && active) stopWatching();
+    schedule();
+  };
+
+  const unsubscribe = onSettingsChange((next) => {
+    const enabledChanged = next.enabled !== current.enabled;
+    current = next;
+    if (filter.update(next) || enabledChanged) syncWatching();
+  });
+  syncWatching();
+
+  const dispose = () => {
+    unsubscribe();
+    stopWatching();
+    document.removeEventListener('margin:page-dispose', dispose);
+  };
+  document.addEventListener('margin:page-dispose', dispose, { once: true });
+  return dispose;
 }
