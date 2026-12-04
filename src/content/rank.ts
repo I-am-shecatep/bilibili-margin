@@ -1,5 +1,5 @@
 import type { BiliId } from '../shared/json';
-import { parseClock, parseCount } from '../shared/parse';
+import { parseClock, parseCountText } from '../shared/parse';
 /**
  * X 式重排（v0.48 实验，用户：x 式的推流方式）。思路照 X 开源推荐的三段：
  *   召回：B 站给的推荐（网页或 App）+ 关注的人 48 小时内的新稿（站内 / in-network）；
@@ -69,7 +69,7 @@ function loadFresh(): Promise<void> {
     const cut = Date.now() / 1000 - 48 * 3600;
     fresh = r.list.filter((d) => d.video?.bvid && d.ts >= cut).map((d) => ({
       bvid: d.video!.bvid, cid: 0, title: d.video!.title, cover: d.video!.cover, duration: parseClock(d.video!.dur),
-      author: d.author, mid: d.mid, face: d.face, views: parseCount(d.video!.play), danmaku: 0, pubdate: d.ts, reason: '关注 · 新稿',
+      author: d.author, mid: d.mid, face: d.face, views: parseCountText(d.video!.play) ?? 0, danmaku: 0, pubdate: d.ts, reason: '关注 · 新稿',
     }));
   }).catch(() => { fresh = []; });
   return freshP;
