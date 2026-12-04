@@ -63,6 +63,15 @@
 
 更新手动安装版时，将新版解压到原来的文件夹，在扩展管理页点击**重新加载**，再刷新 B 站。详细变化见[更新日志](CHANGELOG.md)。
 
+**Windows 文件夹版自动更新（可选）**。把 [Update-MarginUnpacked.ps1](scripts/Update-MarginUnpacked.ps1) 单独保存到扩展目录之外，在 Windows PowerShell 5.1 中运行，将示例路径换成已加载的扩展文件夹。
+
+```powershell
+.\Update-MarginUnpacked.ps1 -ExtensionDir 'D:\Extensions\margin' -CheckOnly
+.\Update-MarginUnpacked.ps1 -ExtensionDir 'D:\Extensions\margin'
+```
+
+加 `-InstallTask` 可为当前用户创建每三天中午检查一次的计划任务。请保留脚本路径，可在任务计划程序中删除对应的 `MARGIN update` 任务。脚本核对官方 Release 的 SHA-256，遇到新增权限会暂停，原因记录在扩展目录旁的 `margin-update-*.log`。成功后在浏览器中重新加载扩展。原文件保存在同级的 `margin.backup-旧版本号`（前缀随目录名变化），确认新版可用后可自行清理。如替换时意外断电，可将备份目录改回原名恢复。
+
 **Firefox（140 及以上）**：从 [Firefox 附加组件商店安装](https://addons.mozilla.org/en-US/firefox/addon/%E6%98%A0%E9%97%B4-margin/)（推荐，可长期使用并自动更新）。备用方式：下载 [`margin-firefox.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin-firefox.zip)（直链，始终是最新版），打开 `about:debugging#/runtime/this-firefox`，点击**临时载入附加组件**，选择这个 zip；临时载入的扩展在重启 Firefox 后会被移除。
 
 其他 Chromium 内核浏览器（Brave、Opera、Vivaldi、Arc 等）可以按 Chrome 的步骤安装，但未逐一测试。Safari 暂不支持。
