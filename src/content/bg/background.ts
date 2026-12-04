@@ -31,6 +31,7 @@ export class BackgroundLayer {
   private wallScroll: AbortController | null = null;
   private scrollPaused = false;
   private scrollTimer = 0;
+  private lastWallPlayback = '';
   private gl: WebGLRenderingContext | null = null;
   private prog: ShaderProgram | null = null;
   private raf = 0;
@@ -445,13 +446,19 @@ export class BackgroundLayer {
   }
 
   private sendWallConfig(): void {
-    if (this.cfg?.mode !== 'wallpaper') return;
-    this.postToWall({ margin: 'wp-config', config: this.wallConfig() });
+    if (this.cfg?.mode !== 'wallpaper' || !this.wallReady) return;
+    const config = this.wallConfig();
+    this.lastWallPlayback = `${config.paused}:${config.reducedMotion}:${config.fpsCap ?? ''}`;
+    this.postToWall({ margin: 'wp-config', config });
   }
 
   private sendWallPause(): void {
-    if (this.cfg?.mode !== 'wallpaper') return;
-    this.postToWall({ margin: 'wp-pause', ...this.wallPlaybackConfig() });
+    if (this.cfg?.mode !== 'wallpaper' || !this.wallReady) return;
+    const next = this.wallPlaybackConfig();
+    const key = `${next.paused}:${next.reducedMotion}:${next.fpsCap ?? ''}`;
+    if (key === this.lastWallPlayback) return;
+    this.lastWallPlayback = key;
+    this.postToWall({ margin: 'wp-pause', ...next });
   }
 
   private onWallMessage = (event: MessageEvent<StageToParentMessage>): void => {
@@ -460,6 +467,7 @@ export class BackgroundLayer {
     if (!data || typeof data !== 'object') return;
     if (data.margin === 'wp-ready') {
       this.wallReady = true;
+      this.lastWallPlayback = '';
       this.sendWallConfig();
     } else if (data.margin === 'wp-state') {
       if (this.cfg?.mode === 'wallpaper') {
@@ -479,6 +487,7 @@ export class BackgroundLayer {
     try { this.wallOrigin = new URL(stageUrl).origin; }
     catch { this.el.dataset.mode = 'off'; return; }
     this.wallReady = false;
+    this.lastWallPlayback = '';
     const frame = document.createElement('iframe');
     frame.className = 'bg-wall';
     frame.setAttribute('aria-hidden', 'true');
@@ -487,6 +496,7 @@ export class BackgroundLayer {
     frame.addEventListener('load', () => {
       if (this.wall !== frame) return;
       this.wallReady = true;
+      this.lastWallPlayback = '';
       this.sendWallConfig();
     });
     frame.src = stageUrl;
@@ -537,6 +547,7 @@ export class BackgroundLayer {
     clearTimeout(this.scrollTimer);
     this.scrollTimer = 0;
     this.scrollPaused = false;
+    this.lastWallPlayback = '';
     if (!this.wall) return;
     this.wall.remove();
     this.wall = null;

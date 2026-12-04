@@ -451,8 +451,8 @@ html.margin-watch .bpx-player-sending-area::before { display: none !important; }
 /* v0.41.0 一张卡片（21st Post Card / shadcnui-blocks card-06）：播放器 + 互动条 + 简介 + 标签共用一块表面；
    底板 .m-wcard 由 ui/watch-card.ts 对齐。播放器贴卡片顶边，下面的内容内缩 20px */
 html.margin-watch :is(.left-container, .playlist-container--left) { position: relative; isolation: isolate; }
-/* 原生音乐详情和滚动小窗会伸到右栏；提升所属层，保留卡片底板的隔离。 */
-html.margin-watch :is(.left-container, .playlist-container--left):is(:has(#bgm-entry[style*="z-index"]), :has(.bpx-player-container[data-screen="mini"])) { z-index: 2; }
+/* 原生音乐详情和滚动小窗会伸到右栏；由 watch.ts 同步 .margin-left-raise 提升所属层，避免 :has([style*=...]) 触发整页样式重算。 */
+html.margin-watch :is(.left-container, .playlist-container--left).margin-left-raise { z-index: 2 !important; }
 html.margin-watch #bgm-entry #musicApp { border-radius: 20px !important; }
 html.margin-watch #bgm-entry .mainWarp { border-radius: 0 !important; }
 html.margin-watch .m-wcard {
@@ -555,10 +555,10 @@ html.margin-skin[data-margin-glass="flat"] :is(.search-input-wrap,.up-panel-cont
 html.margin-ui-still :is(.mt-ring,.mt-spark,.mt-tag) { display:none!important; }
 
 /* 网页全屏 / 全屏：B 站把播放器 fixed 铺满，但 .left-container 的 isolation 会把它困在自己的层里，
-   右栏（UP 卡、推荐）就盖到播放器上面。全屏时撤掉隔离和卡片底板，顶栏等浮层也让开 */
-html.margin-watch :is(.left-container, .playlist-container--left):has(.bpx-player-container:is([data-screen="web"], [data-screen="full"])) { isolation: auto; }
-html.margin-watch :is(.left-container, .playlist-container--left):has(.bpx-player-container:is([data-screen="web"], [data-screen="full"])) > .m-wcard { display: none; }
-html.margin-watch:has(.bpx-player-container[data-screen="web"]) #margin-watch-top { display: none; }
+   右栏（UP 卡、推荐）就盖到播放器上面。全屏时由 watch.ts 挂上 html.margin-webscreen 撤掉隔离和卡片底板，避免 html:has(...) 触发整页样式重算。 */
+html.margin-watch.margin-webscreen :is(.left-container, .playlist-container--left) { isolation: auto; }
+html.margin-watch.margin-webscreen :is(.left-container, .playlist-container--left) > .m-wcard { display: none; }
+html.margin-watch.margin-webscreen #margin-watch-top { display: none; }
 
 /* v0.43 网页全屏可滚动：解除 B 站给 body 的 position:fixed，
    播放器改为 absolute 贴在文档顶端（坐标由 JS 写入），页面照常滚动，评论接在播放器下面 */

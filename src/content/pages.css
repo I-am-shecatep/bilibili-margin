@@ -132,10 +132,10 @@ html.margin-search .search-input-wrap .search-input-el { order: 2; }
 html.margin-search .search-input-wrap .clear-icon { order: 3; position: static !important; inset: auto !important; transform: none !important; flex: none; width: 28px !important; height: 28px !important; padding: 6px; margin: 0 !important; border-radius: 999px; box-sizing: border-box; background: var(--m-chip); fill: var(--m-muted) !important; color: var(--m-muted) !important; cursor: pointer; transition: background-color .15s, fill .15s; }
 html.margin-search .search-input-wrap .clear-icon path { fill: currentColor !important; }
 html.margin-search .search-input-wrap .clear-icon:hover { color: var(--m-ink) !important; background: color-mix(in srgb, var(--m-ink) 12%, transparent); }
-/* 聚焦压暗：输入时结果区暗下去，只留搜索框和联想 */
+/* 聚焦压暗：输入时结果区暗下去，只留搜索框和联想；由 search-controls.ts 同步状态类，避免 html:has(...) 影响全局样式失效集 */
 html.margin-search body::after { content: ""; position: fixed; inset: 0; z-index: 39; pointer-events: none; opacity: 0; background: rgb(20 20 22 / .16); transition: opacity .3s cubic-bezier(.23, 1, .32, 1); }
 html.margin-search[data-margin-theme="dark"] body::after { background: rgb(0 0 0 / .34); }
-html.margin-search:has(.search-input-wrap:focus-within) body::after { opacity: 1; }
+html.margin-search.margin-search-focus body::after { opacity: 1; }
 
 /* 21st segmented controls: native category/sort nodes, compact optical surfaces. */
 html.margin-search .search-line { display: none !important; }
@@ -207,14 +207,14 @@ html.margin-search .search-conditions .i_button_more {
 }
 html.margin-search .search-conditions .i_button_more:hover { --ms-hi: .84; --ms-lo: .36; }
 html.margin-search .search-conditions .i_button_more:active { transform: scale(.97); }
-html.margin-search .search-conditions:has(.more-conditions:not([hidden]):not([style*="display: none"])) .i_button_more {
+html.margin-search .search-conditions.margin-more-open .i_button_more {
   --ms-fill: calc(var(--ms-alpha) + .06); --ms-hi: .82; --ms-lo: .36;
 }
-html.margin-search[data-margin-theme="dark"] .search-conditions:has(.more-conditions:not([hidden]):not([style*="display: none"])) .i_button_more {
+html.margin-search[data-margin-theme="dark"] .search-conditions.margin-more-open .i_button_more {
   --ms-hi: .54; --ms-lo: .24;
 }
 html.margin-search .search-conditions .i_button_more svg { transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
-html.margin-search .search-conditions:has(.more-conditions:not([hidden]):not([style*="display: none"])) .i_button_more svg { transform: rotate(180deg); }
+html.margin-search .search-conditions.margin-more-open .i_button_more svg { transform: rotate(180deg); }
 html.margin-search .vui_tabs--nav-item:not(.vui_tabs--nav-item-active) .vui_tabs--nav-link:hover,
 html.margin-search .search-condition-row .vui_button:not(.vui_button--active, .date-trigger):hover { background-color: color-mix(in srgb, var(--ms-ink) 6%, transparent) !important; }
 html.margin-search :is(.vui_tabs--nav-item-active .vui_tabs--nav-link, .search-conditions .vui_button--active):hover { background: transparent !important; }

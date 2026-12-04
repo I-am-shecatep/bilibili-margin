@@ -29,8 +29,29 @@ export function mountSearchControls(): () => void {
   const filters = glassFilters(); document.documentElement.append(filters);
   const groups = new Map<HTMLElement, () => void>();
   const tracks = new Set<HTMLElement>();
+  const conditionObservers = new Map<HTMLElement, MutationObserver>();
   let zeroBadges = new Set<Element>();
   let frame = 0;
+  const focusEvents = new AbortController();
+  const syncFocus = () => {
+    const active = document.activeElement;
+    document.documentElement.classList.toggle('margin-search-focus', !!(active instanceof Element && active.closest('.search-input-wrap')));
+  };
+  document.addEventListener('focusin', syncFocus, { signal: focusEvents.signal });
+  document.addEventListener('focusout', () => queueMicrotask(syncFocus), { signal: focusEvents.signal });
+  syncFocus();
+  const syncMoreOpen = (cond: HTMLElement) => {
+    const more = cond.querySelector<HTMLElement>('.more-conditions');
+    const open = !!more && !more.hidden && !(more.getAttribute('style') ?? '').includes('display: none');
+    cond.classList.toggle('margin-more-open', open);
+  };
+  const bindConditions = (cond: HTMLElement) => {
+    if (conditionObservers.has(cond)) return;
+    const obs = new MutationObserver(() => syncMoreOpen(cond));
+    obs.observe(cond, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style'] });
+    conditionObservers.set(cond, obs);
+    syncMoreOpen(cond);
+  };
   const align = () => {
     frame = 0;
     const current = new Set([...document.querySelectorAll('.search-tabs .vui_tabs--nav-num')]
@@ -72,15 +93,25 @@ export function mountSearchControls(): () => void {
     });
   };
   document.querySelectorAll<HTMLElement>(SELECTOR).forEach(bind);
+  document.querySelectorAll<HTMLElement>('.search-conditions').forEach(bindConditions);
   const additions = new MutationObserver(records => {
     for (const [el, release] of groups) if (!el.isConnected) { release(); groups.delete(el); schedule(); }
+    for (const [cond, obs] of conditionObservers) if (!cond.isConnected) { obs.disconnect(); conditionObservers.delete(cond); }
     for (const r of records) for (const node of r.addedNodes) if (node instanceof HTMLElement) {
       if (node.matches(SELECTOR)) bind(node);
-      node.querySelectorAll<HTMLElement>(SELECTOR).forEach(bind);
+      if (node.matches('.search-conditions')) bindConditions(node);
+      if (node.firstElementChild) {
+        node.querySelectorAll<HTMLElement>(SELECTOR).forEach(bind);
+        node.querySelectorAll<HTMLElement>('.search-conditions').forEach(bindConditions);
+      }
     }
   });
   additions.observe(document.documentElement, { childList: true, subtree: true });
   return () => {
+    focusEvents.abort();
+    document.documentElement.classList.remove('margin-search-focus');
+    for (const [cond, obs] of conditionObservers) { obs.disconnect(); cond.classList.remove('margin-more-open'); }
+    conditionObservers.clear();
     additions.disconnect(); sizes.disconnect(); cancelAnimationFrame(frame);
     for (const badge of zeroBadges) badge.removeAttribute('data-margin-zero');
     zeroBadges.clear();
