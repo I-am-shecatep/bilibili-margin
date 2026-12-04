@@ -165,12 +165,20 @@ try {
     await input.press('ArrowDown');
     assert.equal(await list.getByRole('option').nth(1).getAttribute('aria-selected'), 'true');
     await dialog.evaluate(async el => { await Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)); });
+    const panelBackdrop = await dialog.evaluate(el => getComputedStyle(el).backdropFilter);
     const palette = await frameDeltas(page, {
       search: ['.cp-list', .75, .70], selected: ['.cp-list [aria-selected="true"]', .75, .5],
       commands: ['.cp-side', .14, .75], outside: ['#playerWrap', .08, .60],
     });
-    const name = `palette-${theme}-${glass}`, ok = Math.max(palette.search, palette.selected, palette.commands) <= 8 && palette.outside >= 64;
-    results.push({ name, ok, palette }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify(palette)}`);
+    const maxDelta = Math.max(palette.search, palette.selected, palette.commands);
+    const minDelta = Math.min(palette.search, palette.selected, palette.commands);
+    // Flat keeps the watch command palette strictly opaque; Kora soft/liquid keep frosted glass
+    // that stays visibly translucent while damping extreme black/white player cuts well below the scrim.
+    const ok = palette.outside >= 64 && (glass === 'flat'
+      ? maxDelta <= 8 && panelBackdrop === 'none'
+      : /blur\(/.test(panelBackdrop) && minDelta >= 16 && maxDelta <= Math.round(palette.outside * 0.6) && palette.selected <= palette.search);
+    const name = `palette-${theme}-${glass}`;
+    results.push({ name, ok, palette, panelBackdrop }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify({ ...palette, panelBackdrop })}`);
     await input.press('Tab');
     assert(await dialog.getByRole('listbox', { name: '命令' }).getByRole('option', { selected: true }).isVisible());
     await input.press('Escape'); await dialog.waitFor({ state: 'hidden' });
