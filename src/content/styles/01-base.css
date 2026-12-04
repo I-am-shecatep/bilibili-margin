@@ -1,6 +1,8 @@
 :host { all: initial; }
-/* 接管页宿主固定在视口，防止 scroll-bridge 同步 html.scrollTop 时 Chromium 合成层把 Shadow DOM 内的 .app 瞬时带偏 */
+/* 接管页宿主固定在视口，防止 scroll-bridge 同步 html.scrollTop 时 Chromium 合成层把 Shadow DOM 内的 .app 瞬时带偏；
+ * 内部 .app 改用 absolute 贴满宿主，避免嵌套 fixed + 吸顶 backdrop-filter 触发 Chromium 合成器掉帧 */
 :host(#margin-root) { position: fixed; inset: 0; z-index: 10000; }
+:host(#margin-root) .app { position: absolute; }
 /* 动效规范（v0.21）：UI 反馈用强 ease-out（起步快、收尾稳），弹性只给滑块/胶囊这类「被拨动」的东西；
  * 时长 150ms 颜色/悬停 · 200ms 小位移 · 300ms 面板/卡片 · 400ms 大块进出；不用 ease-in 做进入 */
 :host, .app { --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-in-out: cubic-bezier(.77, 0, .175, 1); --ease-spring: cubic-bezier(.34, 1.36, .5, 1); }

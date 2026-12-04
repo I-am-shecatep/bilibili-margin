@@ -3,7 +3,7 @@
 .bar .eyebrow { max-height: 20px; overflow: hidden; transition: opacity .2s var(--ease-out); }
 .bar .tabs, .bar .refresh, .bar .rank-link, .bar .batch-bar, .bar .classic-sources { backdrop-filter: none; }
 .bar.stuck, .app:not([data-bg="off"]) .bar.stuck {
-  padding-top: 12px; padding-bottom: 0; margin-bottom: 12px; background: none; backdrop-filter: none; border-bottom-color: transparent; pointer-events: none;
+  padding-top: 12px; padding-bottom: 0; background: none; backdrop-filter: none; border-bottom-color: transparent; pointer-events: none;
 }
 .bar.stuck .eyebrow { max-height: 0; opacity: 0; margin-bottom: 0; }
 .bar.stuck .bar-row > * { pointer-events: auto; }

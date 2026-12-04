@@ -147,6 +147,11 @@
   backdrop-filter: blur(var(--kora-panel-blur)) saturate(var(--kora-panel-sat));
   box-shadow: var(--kora-rim), inset 1.5px 1.5px 2px -1px var(--kora-sub), var(--kora-panel-shadow);
 }
+/* 播放页命令面板覆盖在动态视频帧之上，保持实底防止画面切换穿透搜索结果 */
+.app.wt:is([data-glass="liquid"], [data-glass="soft"]) .cp-panel {
+  background: var(--surface);
+  backdrop-filter: none;
+}
 .app:is([data-glass="liquid"], [data-glass="soft"]) .cp-morph-shadow {
   box-shadow: var(--kora-panel-shadow);
 }
@@ -653,7 +658,8 @@
   .app .toast,
   .app .tt,
   .app .vm-layer[data-state="minimized"] .vm-panel,
-  .app .bar.stuck :is(.tabs, .refresh, .rank-link, .batch-bar, .classic-sources) { background: var(--surface) !important; backdrop-filter: none !important; box-shadow: none; outline: 1px solid currentColor; text-shadow: none; }
+  .app .bar.stuck :is(.tabs, .refresh, .rank-link, .batch-bar, .classic-sources) { background: var(--surface) !important; backdrop-filter: none !important; box-shadow: none !important; outline: 1px solid currentColor !important; text-shadow: none; }
+  .app .top :is(.search, .et, .ts-c, .hd-settings, .upload, .top-command):focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px; }
   .app .lg-ripples { display: none; }
   .top .et-btn:is(:focus-visible, :hover, [data-selected]) { outline: 2px solid currentColor; outline-offset: -2px; }
 }

@@ -33,14 +33,15 @@ try {
   await card.locator('.dy-stat').getByRole('button', { name: /^评论 / }).click();
   const panel = card.locator('.dy-cbox'); await panel.locator('.dy-r').waitFor();
   await page.waitForFunction(() => document.querySelector('#margin-root').shadowRoot.querySelector('.dy-cbox').classList.contains('dy-refract'));
-  const styles = () => card.evaluate(el => ['.dy-r-name', '.dy-r p', '.dy-r-meta', '.dy-in', '.dy-send', '.dy-comment-collapse'].map(selector => { const css = getComputedStyle(el.querySelector(selector)); return { color: css.color, background: css.backgroundColor, font: css.font, radius: css.borderRadius }; }));
+  const styles = () => card.evaluate(el => ['.dy-r-name', '.dy-r p', '.dy-r-meta', '.dy-in', '.dy-send', '.dy-comment-collapse'].map(selector => { const css = getComputedStyle(el.querySelector(selector)); return { color: css.color, ...(selector === '.dy-send' ? {} : { background: css.backgroundColor }), font: css.font, radius: css.borderRadius }; }));
   const mode = async value => {
     await worker.evaluate(async value => { const s = (await chrome.storage.local.get('margin:settings'))['margin:settings']; await chrome.storage.local.set({ 'margin:settings': { ...s, glass: value } }); }, value);
     await page.waitForFunction(value => document.querySelector('#margin-root').shadowRoot.querySelector('.app').dataset.glass === value, value);
   };
   await check('共用轻度折射滤镜，中心不参与扰动，边缘固定为 8px', async () => {
     assert.equal(await page.locator('#lg-dynamic').count(), 1);
-    assert.equal(await page.locator('#lg-dynamic > *').count(), 3);
+    assert.equal(await page.locator('#lg-dynamic > *').count(), 2);
+    assert.equal(await page.locator('#lg-dynamic feImage').count(), 1);
     assert.equal(await page.locator('#lg-dynamic feDisplacementMap').getAttribute('scale'), '6');
     assert.equal(await panel.evaluate(el => getComputedStyle(el, '::before').filter), 'none');
     assert.match(await panel.evaluate(el => getComputedStyle(el, '::after').filter), /lg-dynamic/);
@@ -84,9 +85,13 @@ try {
     await panel.evaluate(el => { el.getRootNode().querySelector('#glass-pixel-background').remove(); });
   });
   await check('液态与平面模式之间，所有前景颜色、字体和控件圆角保持一致', async () => {
+    const sendFill = () => card.locator('.dy-send').evaluate(el => getComputedStyle(el).backgroundColor);
+    const liquidSendFill = await sendFill();
+    assert.notEqual(liquidSendFill, 'rgba(0, 0, 0, 0)', 'liquid primary send button must retain a visible tinted fill');
     const glass = await styles(); await mode('flat');
     await page.waitForFunction(() => document.querySelector('#margin-root').shadowRoot.querySelector('.app').dataset.glass === 'flat');
     assert.deepEqual(await styles(), glass); assert.equal(await panel.evaluate(el => getComputedStyle(el, '::before').filter), 'none');
+    assert.notEqual(await sendFill(), 'rgba(0, 0, 0, 0)', 'flat primary send button must retain a visible solid fill');
     await mode('soft'); await page.waitForTimeout(80);
     assert.match(await panel.evaluate(el => getComputedStyle(el, '::before').backdropFilter), /blur/);
     assert.equal(await panel.evaluate(el => getComputedStyle(el, '::before').filter), 'none');

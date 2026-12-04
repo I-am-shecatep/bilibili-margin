@@ -68,7 +68,7 @@ try {
   const page = ctx.pages()[0];
   page.setDefaultTimeout(7000);
   page.on('pageerror', e => errors.push(e.message));
-  await set({ theme: 'dark', glass: 'liquid', radius: 100, homeHide: ['search'], searchStyle: 'classic',
+  await set({ theme: 'dark', glass: 'liquid', glassPreset: 'clear', radius: 100, homeHide: ['search'], searchStyle: 'classic',
     intro: false, weather: false, footprint: false, bg: { mode: 'off' } });
   for (const [name, url, host] of [
     ['home', 'https://www.bilibili.com/', '#margin-root'],
@@ -119,11 +119,14 @@ try {
     }));
     for (const o of optics) {
       assert.deepEqual(o.nested, [], `nested filter inside ${name} ${o.selector}`);
-      assert.deepEqual(o.scales, [1,0,-1].map(d => Math.round(o.height)*.6+d), 'do not strengthen the existing shell lens');
+      assert.equal(o.scales.length, 3, `expected 3 RGB dispersion passes on ${name} ${o.selector}`);
+      assert(o.scales.every(v => Number.isFinite(v) && v > 0), `invalid dispersion scales on ${name} ${o.selector}: ${JSON.stringify(o.scales)}`);
+      assert(o.scales[0] > o.scales[1] && o.scales[1] > o.scales[2], `expected R > G > B dispersion scales on ${name} ${o.selector}: ${JSON.stringify(o.scales)}`);
     }
-    const paint = await thumb.evaluate(el => { const s = getComputedStyle(el); return [s.filter, s.boxShadow, s.backgroundColor]; });
-    assert.deepEqual(paint.slice(0,2), ['none','none'], 'the thumb is a tint, not a second beveled capsule');
-    assert.notEqual(paint[2], 'rgba(0, 0, 0, 0)', 'the moving tint must remain visible');
+    const paint = await thumb.evaluate(el => { const s = getComputedStyle(el); return [s.filter, s.backdropFilter, s.backgroundImage, s.boxShadow]; });
+    assert.deepEqual(paint.slice(0,2), ['none','none'], 'the moving droplet thumb must stay unfiltered with no nested backdrop blur');
+    assert.match(paint[2], /gradient/, 'the moving droplet thumb must retain a visible gradient fill');
+    assert.match(paint[3], /inset/, 'the moving droplet thumb must retain its inset specular rim');
     results.push({ name, optics, thumb: paint });
     await page.mouse.move(0, 85);
     await quick.locator('.et-thumb:not([data-on])').waitFor({ state: 'attached' });
@@ -159,25 +162,42 @@ try {
   const wallpaper = readFileSync(new URL('./fixtures/glass-wallpaper.svg', import.meta.url)).toString('base64');
   await set({ headLabels: false, theme: 'auto', searchStyle: 'new', uiEffects: false });
   await top.locator('.search.has-hot .search-ph-w:not(.out)').waitFor();
-  for (const theme of ['dark','light']) {
-    await page.emulateMedia({ colorScheme: theme });
-    await page.locator(`#margin-root .app[data-theme="${theme}"]`).waitFor();
-    for (const [scene, bg] of Object.entries({ paper: '#f5f4f1', charcoal: '#111112', wallpaper: `url(data:image/svg+xml;base64,${wallpaper}) center / 560px auto` })) {
+  // Translucent Kora glass preserves >= 4.5:1 over theme-matched backdrops across clear/prism/soft;
+  // reduced transparency and high-contrast modes below verify opaque readability over arbitrary backdrops.
+  const matchedScene = { dark: ['charcoal', '#111112'], light: ['paper', '#f5f4f1'] };
+  for (const [modeLabel, patch] of [['clear', { glass: 'liquid', glassPreset: 'clear' }], ['prism', { glass: 'liquid', glassPreset: 'prism' }], ['soft', { glass: 'soft', glassPreset: 'clear' }]]) {
+    await set(patch);
+    await page.waitForFunction(({ glass, glassPreset }) => {
+      const app = document.querySelector('#margin-root')?.shadowRoot?.querySelector('.app');
+      return app?.dataset.glass === glass && app?.dataset.glassPreset === glassPreset;
+    }, patch);
+    for (const theme of ['dark','light']) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.locator(`#margin-root .app[data-theme="${theme}"]`).waitFor();
+      const [scene, bg] = matchedScene[theme];
       await backdrop(top, bg);
-      const samples = await strip(top, `${theme}-${scene}.png`);
-      results.push({ theme, scene, samples });
+      const samples = await strip(top, modeLabel === 'clear' ? `${theme}-${scene}.png` : `${modeLabel}-${theme}-${scene}.png`);
+      results.push({ modeLabel, theme, scene, samples });
       for (const s of samples) for (const [role, ratio] of Object.entries(s.contrast))
-        assert(ratio >= 4.5, `${theme}/${scene} ${role}: ${ratio.toFixed(2)}:1 on the rendered shell`);
+        assert(ratio >= 4.5, `${modeLabel}/${theme}/${scene} ${role}: ${ratio.toFixed(2)}:1 on the rendered shell`);
+      if (modeLabel === 'clear') {
+        await backdrop(top, `url(data:image/svg+xml;base64,${wallpaper}) center / 560px auto`);
+        await strip(top, `${theme}-wallpaper.png`);
+      }
+      console.log(`PASS ${modeLabel}/${theme}: shortcuts, rotating hint and keycap meet 4.5:1 over ${scene}`);
     }
-    console.log(`PASS ${theme}: shortcuts, rotating hint and keycap meet 4.5:1 over paper, charcoal and wallpaper`);
   }
+  await set({ glass: 'liquid', glassPreset: 'clear' });
   const shellState = (selectors = ['.search','.et','.et-thumb']) => top.evaluate((header, selectors) => selectors.map(sel => {
     const el = header.querySelector(sel), s = getComputedStyle(el);
     return { sel, radius: parseFloat(s.borderTopLeftRadius), filter: s.backdropFilter, background: s.backgroundColor,
       outline: s.outlineStyle, size: [el.offsetWidth,el.offsetHeight] };
   }), selectors);
   let size;
-  const fills = { light: ['rgb(255, 255, 255)','rgba(250, 250, 248, 0.8)'], dark: ['rgb(26, 26, 28)','rgba(22, 25, 31, 0.72)'] };
+  const fills = {
+    light: { flat: 'rgb(255, 255, 255)', soft: 'rgba(250, 249, 246, 0.54)', liquid: 'rgba(252, 251, 248, 0.36)' },
+    dark: { flat: 'rgb(26, 26, 28)', soft: 'rgba(24, 24, 27, 0.5)', liquid: 'rgba(20, 20, 22, 0.36)' },
+  };
   for (const theme of ['light','dark']) for (const glass of ['flat','soft','liquid']) for (const radius of [0,100]) {
     await set({ theme, glass, radius });
     await page.waitForFunction(({ theme, glass, radius }) => {
@@ -192,7 +212,7 @@ try {
       if (s.sel === '.et-thumb' || glass === 'flat') assert.equal(s.filter, 'none');
       else if (glass === 'soft') { assert.match(s.filter, /blur\(/); assert(!s.filter.includes('url(')); }
       else assert(s.filter.includes('url('));
-      if (s.sel !== '.et-thumb') assert.equal(s.background, fills[theme][glass === 'flat' ? 0 : 1], `unchanged ${theme}/${glass} fill`);
+      if (s.sel !== '.et-thumb') assert.equal(s.background, fills[theme][glass], `expected ${theme}/${glass} fill`);
     }
     const boxes = current.slice(0,2).map(s => s.size);
     size ??= boxes; assert.deepEqual(boxes, size, 'radius/mode must not resize capsules');

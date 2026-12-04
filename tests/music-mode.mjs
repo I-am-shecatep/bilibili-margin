@@ -30,7 +30,7 @@ try {
     <div class="bpx-player-container" data-screen="normal"><div class="bpx-player-video-wrap"><video id="native-video" src="/tone.wav" controls></video></div><div class="bpx-player-row-dm-wrap"><span class="bili-danmaku-x-dm">保留原生弹幕</span></div></div></div></div>
     <button id="native-play">原生播放</button><script>window.nativeVideo=document.querySelector('video');window.nativeFrame=document.querySelector('.bpx-player-container');window.nativeParent=nativeFrame.parentElement;window.nativeDM=document.querySelector('.bpx-player-row-dm-wrap');document.querySelector('#native-play').onclick=()=>nativeVideo.play();</script></body></html>` }));
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
-  await worker.evaluate(() => chrome.storage.local.set({ 'margin:settings': { intro: false, theme: 'dark', bg: { mode: 'fixed', shader: 'ice', intensity: .8 }, weather: false, footprint: false, wide: false, autoWeb: false } }));
+  await worker.evaluate(() => chrome.storage.local.set({ 'margin:settings': { intro: false, theme: 'dark', glass: 'liquid', bg: { mode: 'fixed', shader: 'ice', intensity: .8 }, weather: false, footprint: false, wide: false, autoWeb: false } }));
   const page = await context.newPage(); page.setDefaultTimeout(6000); page.on('pageerror', error => errors.push(error.message));
   await page.goto('https://www.bilibili.com/video/BV1mock00001/');
   const entry = page.locator('#margin-watch-top').getByRole('button', { name: '听歌', exact: true });
@@ -61,8 +61,13 @@ try {
   await entry.click();
   const panel = page.locator('#margin-music');
   const activeGlassFilters = () => panel.locator('filter').evaluateAll(filters => filters.filter(filter => /^lg-\d+$/.test(filter.id)).length);
+  const waitForGlassFilters = expected => page.waitForFunction(expected => {
+    const filters = document.querySelector('#margin-music')?.shadowRoot?.querySelectorAll('filter') ?? [];
+    return [...filters].filter(filter => /^lg-\d+$/.test(filter.id)).length === expected;
+  }, expected);
   await panel.getByRole('tab', { name: '视频视图', exact: true }).waitFor({ timeout: 3000 });
   await panel.getByRole('tab', { name: '聆听视图', exact: true }).waitFor();
+  await waitForGlassFilters(2);
   assert.equal(await activeGlassFilters(), 2, 'dock and view indicator each own one glass filter');
   assert.equal(await panel.locator('.mm-grid').count(), 0);
   assert(requests.some(u => u.endsWith('/pages/' + chunk)));
@@ -211,6 +216,7 @@ try {
   if (ordinaryBefore !== null && ordinaryAfter > ordinaryBefore) assert((await shaderTime('#margin-bg')) > resumed);
   assert.notEqual(await page.locator('.bpx-player-container').evaluate(el => getComputedStyle(el).position), 'fixed');
   await entry.click(); assert(await page.evaluate(() => nativeVideo.paused));
+  await waitForGlassFilters(2);
   assert.equal(await activeGlassFilters(), 2, 'reopening does not accumulate glass filters');
   await panel.getByRole('button', { name: '播放', exact: true }).click();
   await panel.getByText('原生视频与弹幕 · 实时音频频谱', { exact: true }).waitFor();

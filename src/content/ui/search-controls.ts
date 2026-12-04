@@ -34,6 +34,7 @@ export function mountSearchControls(): () => void {
   let frame = 0;
   const focusEvents = new AbortController();
   const syncFocus = () => {
+    if (focusEvents.signal.aborted) return;
     const active = document.activeElement;
     document.documentElement.classList.toggle('margin-search-focus', !!(active instanceof Element && active.closest('.search-input-wrap')));
   };

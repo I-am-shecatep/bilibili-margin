@@ -20,10 +20,12 @@ export function addDynamicGlassFilter(svg: SVGSVGElement): void {
     filterUnits: 'objectBoundingBox',
     'color-interpolation-filters': 'sRGB',
   });
-  // Lossless pixels from koraLensData(256, 128, 18, 12), shared by every panel.
+  // Lossless straight-edge Snell SDF bevel from koraLensData(256, 128, 0, 4):
+  // opaque everywhere (no alpha=0 corner spikes under premultiplied feImage) and strictly neutral inside the rim,
+  // with scale 6 (±3px) so the 8px masked rim never bleeds displaced pixels into the content interior.
   filter.append(
     node('feImage', { result: 'snellMap', x: '0', y: '0', width: '100%', height: '100%', preserveAspectRatio: 'none', href: dynamicMap }),
-    node('feDisplacementMap', { in: 'SourceGraphic', in2: 'snellMap', scale: '14', xChannelSelector: 'R', yChannelSelector: 'G' }),
+    node('feDisplacementMap', { in: 'SourceGraphic', in2: 'snellMap', scale: '6', xChannelSelector: 'R', yChannelSelector: 'G' }),
   );
   svg.append(filter);
 }

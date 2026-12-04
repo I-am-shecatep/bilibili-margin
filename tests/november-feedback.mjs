@@ -140,8 +140,8 @@ try {
    const idle=await paint();
    assert.equal(idle.header,'rgba(0, 0, 0, 0)',url);
    assert.equal(idle.outline,'none',`${url}: the idle dark capsule must not have a perimeter outline`);
-   assert.match(idle.rim,/0px 1px 0px 0px inset/,`${url}: missing upper rim`);
-   assert.match(idle.rim,/0px -1px 0px 0px inset/,`${url}: missing lower rim`);
+   assert.match(idle.rim,/1px 1px 0px -0\.25px inset/,`${url}: missing upper rim`);
+   assert.match(idle.rim,/-1px -1px 0px -0\.25px inset/,`${url}: missing lower rim`);
    try {
     await page.emulateMedia({contrast:'more'});
     const contrast=await paint();
