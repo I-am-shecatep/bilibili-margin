@@ -3,7 +3,7 @@ import type { LaterItem } from './api/search';
 import type { HistItem } from './api/history';
 import type { Dyn } from './api/dyn';
 import type { MsgCard } from './api/msg';
-import { parseCountText, parseDurationText } from './parse';
+import { parseCountText, parseDurationText } from '../shared/parse';
 import { cachedTags, bvidFromHref } from './tags';
 import type { FilterTarget } from './filter';
 

@@ -1,7 +1,7 @@
 import { onSettingsChange, type Settings } from '../shared/settings';
 import { FilterRuntime } from './filter-runtime';
 import type { FilterTarget } from './filter';
-import { parseCountText, parseDurationText } from './parse';
+import { parseCountText, parseDurationText } from '../shared/parse';
 import { cachedTags, ensureTags } from './tags';
 import type { SkinKind } from './routes';
 
