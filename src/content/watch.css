@@ -115,8 +115,8 @@ html.margin-watch .bpx-player-container[data-screen="wide"] .bpx-player-video-ar
 html.margin-watch :is(.bpx-player-video-area, .bpx-player-video-perch, .bpx-player-video-wrap) {
   box-sizing: border-box; min-width: 0; min-height: 0; padding: 0 !important; border: 0 !important; outline: 0 !important;
 }
-html.margin-watch :is(.bpx-player-video-perch, .bpx-player-video-wrap) { width: 100%; height: 100%; }
-html.margin-watch .bpx-player-video-area[data-margin-exact-fit="1"] .bpx-player-video-wrap :is(video, bwp-video):not([style*="object-fit"]) {
+:where(html.margin-watch) :where(.bpx-player-video-perch, .bpx-player-video-wrap) { width: 100%; height: 100%; }
+:where(html.margin-watch .bpx-player-video-area[data-margin-exact-fit="1"] .bpx-player-video-wrap) :where(video, bwp-video) {
   object-fit: cover;
 }
 html.margin-watch:is(.margin-rtx-compat, .margin-player-square) :is(
