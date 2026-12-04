@@ -7,7 +7,7 @@ import { createCityPicker } from './city-picker';
 import { WEATHER_SKIES, WEATHER_SKY_LAYERS, moonAge, weatherScene, glyphSvg, SKY_PITCH, FRAME } from './dotsky';
 import { onMotionChange, reducedMotion } from '../motion';
 import { PrivacyBlocked } from '../../shared/privacy';
-import { onSettingsChange } from '../../shared/settings';
+import { onSettingsChange, saveSettings } from '../../shared/settings';
 
 /**
  * 首页天气卡：21st「Weather Widget」（vijayksingh）的横版排法——
@@ -183,6 +183,7 @@ export function createWeather(onPrivacy?: () => void) {
         el.replaceChildren(h('div', { class: 'wx-empty' }, h('p', {}, '天气联网已关闭'),
           h('p', {}, '天气查询需要允许外部辅助服务，国内城市可离线选择'),
           choose,
+          h('button', { type: 'button', class: 'ghost small', onclick: () => void saveSettings({ weather: false }) }, '隐藏天气卡片'),
           onPrivacy ? h('button', { type: 'button', class: 'ghost small', onclick: onPrivacy }, '天气联网设置') : null));
         return;
       }
