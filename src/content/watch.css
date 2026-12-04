@@ -659,6 +659,8 @@ html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container:
   overscroll-behavior: contain; padding: 0 4px 32px 0 !important;
   scrollbar-width: thin;
 }
+/* Native watch pages disable hit testing on the right rail and opt individual panels back in. */
+html.margin-watch.margin-watch-hd-active :is(#margin-hd-tabs, #margin-hd-comments-slot) { pointer-events: auto; }
 html.margin-watch.margin-watch-hd-active #margin-hd-tabs {
   position: sticky; top: 0; z-index: 6;
   display: grid; grid-template-columns: 1fr 1fr; gap: 4px;

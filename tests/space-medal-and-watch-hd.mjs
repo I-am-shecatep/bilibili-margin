@@ -107,6 +107,7 @@ try {
   // 补充真实高度的评论区与 UP 卡片以便测试独立滚动与视觉呈现
   const enrichWatch = () => page.evaluate(() => {
     const right = document.querySelector('.right-container');
+    if (right) right.style.pointerEvents = 'none';
     if (right && !right.querySelector('.up-panel-container')) {
       const up = document.createElement('div');
       up.className = 'up-panel-container';
