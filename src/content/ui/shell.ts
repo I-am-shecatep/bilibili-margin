@@ -55,6 +55,7 @@ export class PageShell {
     const hist = createHistoryDrawer();
     const cm = createContextMenu();
     const palette = createCommandPalette([
+      { id: 'wallpaper-studio', title: '打开动态壁纸库', desc: '管理本地视频与 Steam 431960 动态壁纸', cat: '操作', icon: ICONS.play, keys: ['壁纸', '动态壁纸', '背景', 'wallpaper', 'steam', '431960'], run: () => { void chrome.runtime.sendMessage({ margin: 'open-wallpaper-manager' }); } },
       { id: 'page-settings', title: '设置', cat: '操作', icon: ICONS.gear, run: () => this.panel.sheet.open() },
       { id: 'page-favorites', title: '收藏夹', cat: '跳转', icon: ICONS.fav, run: () => fav.open() },
       { id: 'page-later', title: '稍后再看', cat: '跳转', icon: ICONS.later, run: () => later.open() },
@@ -78,7 +79,7 @@ export class PageShell {
     this.sunMoon = this.head.sunMoon;
     this.main = h('main', { class: `main tk tk-${kind}` });
     const exit = h('button', { class: 'ghost small', type: 'button', onclick: () => { sessionStorage.setItem('margin:off', '1'); location.reload(); } }, '本次回到 B 站原版');
-    this.app = h('div', { class: 'app','data-glass':settings.glass },
+    this.app = h('div', { class: 'app', 'data-glass': settings.glass, 'data-glass-preset': settings.glassPreset },
       this.bg.el, this.head.el, this.main,
       h('button', { type: 'button', class: 'page-back-top', 'aria-label': '返回顶部', onclick: () => this.app.scrollTo({ top: 0, behavior: this.settings.reduceMotion ? 'instant' : 'smooth' }) }, icon(ICONS.arrowUp)),
       h('footer', { class: 'foot tk-foot' }, exit, h('span', {}, '映间 MARGIN · 非 B 站官方')),
@@ -103,6 +104,7 @@ export class PageShell {
   update(s: Settings): void {
     s = this.themeWriter.sync(s);
     this.app.dataset.glass = s.glass;
+    this.app.dataset.glassPreset = s.glassPreset;
     this.app.classList.toggle('margin-ui-still', !s.uiEffects);
     const prev = this.settings;
     this.settings = s;

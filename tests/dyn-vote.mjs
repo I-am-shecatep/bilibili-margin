@@ -162,11 +162,16 @@ try {
     await box.waitFor();
     const style = () => box.evaluate((el) => {
       const cs = getComputedStyle(el), opt = el.querySelector('.vote-card-option'), title = el.querySelector('.vote-card-title');
-      return { bg: cs.backgroundColor, radius: cs.borderRadius, opt: getComputedStyle(opt).backgroundColor, optBorder: getComputedStyle(opt).borderColor, title: getComputedStyle(title).color, titleFont: getComputedStyle(title).fontFamily };
+      const token = document.createElement('span');
+      token.style.cssText = 'background-color:var(--m-chip);border:1px solid var(--m-line)';
+      el.append(token);
+      const expectedChip = getComputedStyle(token).backgroundColor, expectedLine = getComputedStyle(token).borderColor;
+      token.remove();
+      return { expectedChip, expectedLine, bg: cs.backgroundColor, radius: cs.borderRadius, opt: getComputedStyle(opt).backgroundColor, optBorder: getComputedStyle(opt).borderColor, title: getComputedStyle(title).color, titleFont: getComputedStyle(title).fontFamily };
     });
     const dark = await style();
     assert.equal(dark.bg, 'rgb(26, 26, 28)'); assert.equal(dark.radius, '16px');
-    assert.equal(dark.opt, 'rgba(255, 255, 255, 0.06)'); assert.equal(dark.optBorder, 'rgba(255, 255, 255, 0.08)');
+    assert.equal(dark.opt, dark.expectedChip); assert.equal(dark.optBorder, dark.expectedLine);
     assert.equal(dark.title, 'rgb(237, 237, 238)'); assert(dark.titleFont.includes('Serif'));
     await box.scrollIntoViewIfNeeded(); await page.locator('#margin-aside').waitFor({ state: 'attached' }).catch(() => {});
     await page.screenshot({ path: join(out, 'opus-vote-dark.png') });

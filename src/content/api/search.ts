@@ -15,10 +15,15 @@ export async function suggest(term: string, signal?: AbortSignal): Promise<Sugge
 /* 热搜（v0.40.0）：改用 B 站顶栏同款的 wbi 签名接口 /x/web-interface/wbi/search/square（带 platform=web，登录后与原生顶栏一致），
  * 失败再退回旧的未签名接口；缓存 5 分钟，长时间开着的首页再次打开搜索时会刷新，不再一直显示打开页面时的那一批 */
 let hotCache: Promise<Hot[]> | null = null;
+let hotValue: Hot[] | null = null;
 let hotAt = 0;
 const HOT_TTL = 5 * 60_000;
 type TrendResp = { trending?: { list?: { keyword: string; show_name: string }[] } };
 const toHot = (b: TrendResp | undefined) => (b?.trending?.list ?? []).map((x) => ({ keyword: x.keyword, name: x.show_name || x.keyword }));
+/** 同步读取尚未过期的热搜缓存（零网络请求，避免首次打开命令面板在形变第 1 帧二次重排） */
+export function peekHotSearch(): Hot[] | null {
+  return hotValue && Date.now() - hotAt < HOT_TTL ? hotValue : null;
+}
 export function hotSearch(): Promise<Hot[]> {
   if (hotCache && Date.now() - hotAt < HOT_TTL) return hotCache;
   hotAt = Date.now();
@@ -27,6 +32,7 @@ export function hotSearch(): Promise<Hot[]> {
     .then((l) => (l.length ? l : Promise.reject(new Error('empty'))))
     .catch(() => fetch('https://api.bilibili.com/x/web-interface/search/square?limit=10', { credentials: 'include' })
       .then((r) => readJson(r)).then((b) => toHot(b?.data)))
+    .then((l) => { if (l.length) hotValue = l; return l; })
     .catch(() => { hotCache = null; return []; });
   return hotCache;
 }

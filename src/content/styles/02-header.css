@@ -37,8 +37,8 @@
 .app.wt[data-kind="search"] .brand { margin-inline-end: auto; }
 .app.wt[data-kind="search"] .top .acts { min-width: 0; margin-left: 0; }
 .top-command {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 44px; min-height: 44px; padding: 0 12px;
-  border: 1px solid var(--line); border-radius: calc(12px * var(--margin-rk, 1)); background: var(--surface); color: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 44px; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink);
   font: 500 13px/1 var(--sans); white-space: nowrap; transition: border-color .15s, color .15s;
 }
 .top-command kbd { padding: 3px 5px; border-radius: calc(4px * var(--margin-rk, 1)); background: var(--chip); color: var(--muted); font: 11px/1 var(--mono); }
@@ -81,8 +81,8 @@
 .app:not([data-bg="off"]) .top { background: color-mix(in srgb, var(--canvas) 55%, transparent); }
 .eyebrow { display: flex; align-items: baseline; gap: 20px; font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-bottom: 16px; }
 .eyebrow .caps, .eyebrow .no { letter-spacing: .16em; }
-/* 装饰性英文眉标：Instrument Serif 斜体，和等宽小注一大一小 */
-.eyebrow .en { font: italic 400 18px/1 var(--display); letter-spacing: .01em; text-transform: none; color: var(--accent); }
+/* 英文眉标：克制等宽大写，与中文小注保持同一冷静编辑部气质 */
+.eyebrow .en { font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
 .bar-row { display: flex; align-items: center; justify-content: space-between; }
 .tabs { display: flex; gap: 28px; }
 .tab { position: relative; font: 500 24px/1.2 var(--serif); color: var(--faint); padding-bottom: 8px; transition: color .2s var(--ease-out); }
@@ -127,11 +127,13 @@
 }
 
 /* background */
-.bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--bg-o, .6); transition: opacity .6s var(--ease-out); }
-.bg canvas, .bg-img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.bg-img { background: center / cover no-repeat; display: none; }
+.bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--bg-o, .6); overflow: hidden; transition: opacity .6s var(--ease-out); }
+.bg canvas, .bg-img, .bg-wall { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.bg-img { background: center / cover no-repeat; display: none; filter: blur(var(--bg-blur, 0px)); transform: scale(var(--bg-scale, 1)); }
+.bg-wall { display: none; pointer-events: none; background: transparent; }
 .bg[data-mode="image"] .bg-img { display: block; }
-.bg[data-mode="image"] canvas, .bg[data-mode="off"] { display: none; }
+.bg[data-mode="wallpaper"] .bg-wall { display: block; }
+.bg[data-mode="image"] canvas, .bg[data-mode="wallpaper"] canvas, .bg[data-mode="off"] { display: none; }
 .bg[data-composite] { opacity: 1; transition: none; }
 .bg[data-composite] .bg-scrim { display: none; }
 /* 汇流的 2D 点线层：合成模式下 GL 自己处理强度，叠层按强度单独变淡 */

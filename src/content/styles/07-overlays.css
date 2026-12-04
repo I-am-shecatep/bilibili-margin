@@ -10,17 +10,8 @@
 .bar .tabs { border-radius: 99em; }
 .bar .tab { transition: color .2s var(--ease-out), background-color .2s var(--ease-out); border-radius: 99em; white-space: nowrap; }
 .bar.stuck .tabs, .bar.stuck .refresh, .bar.stuck .rank-link, .bar.stuck .batch-bar, .bar.stuck .classic-sources {
-  background-color: color-mix(in srgb, var(--c-glass) 12%, color-mix(in srgb, var(--canvas) 50%, transparent));
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--c-light) calc(var(--reflex-light) * 10%), transparent),
-    inset 1.8px 3px 0 -2px color-mix(in srgb, var(--c-light) calc(var(--reflex-light) * 90%), transparent),
-    inset -2px -2px 0 -2px color-mix(in srgb, var(--c-light) calc(var(--reflex-light) * 80%), transparent),
-    inset -3px -8px 1px -6px color-mix(in srgb, var(--c-light) calc(var(--reflex-light) * 60%), transparent),
-    inset -.3px -1px 4px 0 color-mix(in srgb, var(--c-dark) calc(var(--reflex-dark) * 12%), transparent),
-    inset -1.5px 2.5px 0 -2px color-mix(in srgb, var(--c-dark) calc(var(--reflex-dark) * 20%), transparent),
-    inset 0 3px 4px -2px color-mix(in srgb, var(--c-dark) calc(var(--reflex-dark) * 20%), transparent),
-    0 1px 5px 0 color-mix(in srgb, var(--c-dark) calc(var(--reflex-dark) * 10%), transparent),
-    0 6px 16px 0 color-mix(in srgb, var(--c-dark) calc(var(--reflex-dark) * 8%), transparent);
+  background-color: var(--surface);
+  box-shadow: var(--ring), var(--sh-sm);
   border-color: transparent;
 }
 .bar:not(.stuck) .tabs, .bar:not(.stuck) .refresh, .bar:not(.stuck) .rank-link, .bar:not(.stuck) .batch-bar, .bar:not(.stuck) .classic-sources { backdrop-filter: none !important; }
@@ -56,34 +47,84 @@
 .cp[data-open="true"] .cp-scrim { opacity: 1; }
 .cp-panel {
   position: relative; z-index: 1; width: min(860px, calc(100vw - 48px)); height: min(560px, 72vh); display: flex; flex-direction: column; overflow: hidden;
+  contain: layout style;
   border-radius: 16px; color: var(--ink);
   /* 两栏共用一个实底；不要让视频或壁纸穿过联想结果、命令和键盘选中行。 */
   background: var(--surface);
   box-shadow: var(--ring), var(--sh-md);
-  opacity: 0; transform: translateY(-20px) scale(.9);
-  transition: opacity .2s var(--ease-out), transform .3s var(--ease-spring);
+  opacity: 0; transform: translate3d(0, -8px, 0) scale(.96);
+  transition: opacity .18s var(--ease-out), transform .22s var(--ease-out);
 }
 .cp[data-open="true"] .cp-panel { opacity: 1; transform: none; }
-.cp[data-open="false"] .cp-panel { transition-duration: .16s; transition-timing-function: ease-in; }
+.cp[data-open="false"] .cp-panel { transition-duration: .14s; transition-timing-function: var(--ease-out); }
 .app[data-glass="liquid"] .cp-panel { box-shadow: var(--lg-rim); }
-/* 搜索框展开：外壳只负责裁剪，面板按最终布局摆好，外壳从搜索框尺寸长到面板尺寸。
-   内容随可视区域逐步露出，既不缩放文字，也不在动画期间逐帧重排 */
+/* 搜索框展开：外层 .cp-shell 保持零绘制仅同步圆角元数据，真正可见的 .cp-panel
+   与背景模糊全程只走 GPU 合成的 transform + clip-path（不与 border-radius 同层动画，
+   彻底消除 4K 下 Chromium/Skia 逐帧重分配模糊蒙版造成的卡顿） */
 .cp-shell { display: contents; }
+.cp-morph-shadow { display: none; }
 .cp.cp-measuring .cp-panel { opacity: 1; transform: none; transition: none; }
+.cp.cp-clipping .cp-morph-shadow {
+  display: block; position: fixed; z-index: 1; pointer-events: none;
+  transform-origin: 0 0; box-shadow: 0 14px 36px -8px rgb(0 0 0 / .42);
+  will-change: transform, opacity;
+  transition:
+    transform calc(250ms * var(--cp-k, 1)) var(--ease-out),
+    opacity calc(220ms * var(--cp-k, 1)) var(--ease-out);
+}
+.cp.cp-clipping[data-open="false"] .cp-morph-shadow {
+  transition:
+    transform calc(190ms * var(--cp-k, 1)) var(--ease-out),
+    opacity calc(150ms * var(--cp-k, 1)) var(--ease-out);
+}
 .cp.cp-clipping .cp-shell {
-  display: block; position: fixed; z-index: 2; overflow: clip; pointer-events: none;
-  will-change: left, top, width, height;
-  /* 圆角用 ease-in-out 后程再收，前段先保留搜索框的胶囊轮廓 */
-  transition: left calc(340ms * var(--cp-k, 1)) var(--ease-out), top calc(340ms * var(--cp-k, 1)) var(--ease-out),
-    width calc(340ms * var(--cp-k, 1)) var(--ease-out), height calc(340ms * var(--cp-k, 1)) var(--ease-out),
-    border-radius calc(340ms * var(--cp-k, 1)) cubic-bezier(.65, 0, .35, 1), corner-shape calc(340ms * var(--cp-k, 1)) cubic-bezier(.65, 0, .35, 1);
+  display: block; position: fixed; z-index: 2; pointer-events: none;
+  background: none; backdrop-filter: none; box-shadow: none; overflow: visible;
+  transition:
+    border-radius calc(250ms * var(--cp-k, 1)) var(--ease-out),
+    corner-shape calc(250ms * var(--cp-k, 1)) var(--ease-out),
+    caret-color calc(250ms * var(--cp-k, 1)) var(--ease-out);
 }
 .cp.cp-clipping .cp-panel {
-  position: absolute; left: 0; top: 0; pointer-events: auto;
-  opacity: 1; transform: none; border-radius: inherit; transition: none;
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: auto;
+  opacity: 1; will-change: transform, clip-path;
+  transition:
+    transform calc(250ms * var(--cp-k, 1)) var(--ease-out),
+    clip-path calc(250ms * var(--cp-k, 1)) var(--ease-out);
 }
-.cp.cp-clipping[data-open="false"] .cp-shell { transition-duration: calc(240ms * var(--cp-k, 1)); }
-.cp.cp-clipping[data-open="false"] .cp-scrim { transition-delay: calc(140ms * var(--cp-k, 1)); transition-duration: calc(100ms * var(--cp-k, 1)); }
+.cp.cp-clipping[data-open="false"] .cp-shell,
+.cp.cp-clipping[data-open="false"] .cp-panel { transition-duration: calc(190ms * var(--cp-k, 1)); }
+.cp.cp-clipping[data-open="false"] .cp-scrim { transition-delay: calc(70ms * var(--cp-k, 1)); transition-duration: calc(120ms * var(--cp-k, 1)); }
+.cp.cp-clipping[data-morph="start"] :is(.cp-body, .cp-foot) {
+  opacity: 0; transform: translate3d(0, -6px, 0); transition: none;
+}
+.cp.cp-clipping[data-morph="start"] .cp-foot {
+  transform: translate3d(0, 4px, 0);
+}
+.cp.cp-clipping[data-morph="open"] .cp-body {
+  opacity: 1; transform: none;
+  transition:
+    opacity calc(170ms * var(--cp-k, 1)) var(--ease-out) calc(45ms * var(--cp-k, 1)),
+    transform calc(210ms * var(--cp-k, 1)) var(--ease-out) calc(35ms * var(--cp-k, 1));
+}
+.cp.cp-clipping[data-morph="open"] .cp-foot {
+  opacity: 1; transform: none;
+  transition:
+    opacity calc(150ms * var(--cp-k, 1)) var(--ease-out) calc(95ms * var(--cp-k, 1)),
+    transform calc(180ms * var(--cp-k, 1)) var(--ease-out) calc(95ms * var(--cp-k, 1));
+}
+.cp.cp-clipping[data-morph="close"] .cp-body {
+  opacity: 0; transform: translate3d(0, -4px, 0);
+  transition:
+    opacity calc(90ms * var(--cp-k, 1)) var(--ease-out),
+    transform calc(105ms * var(--cp-k, 1)) var(--ease-out);
+}
+.cp.cp-clipping[data-morph="close"] .cp-foot {
+  opacity: 0; transform: translate3d(0, 3px, 0);
+  transition:
+    opacity calc(60ms * var(--cp-k, 1)) var(--ease-out),
+    transform calc(70ms * var(--cp-k, 1)) var(--ease-out);
+}
 /* 收回结束时由脚本在同一帧换回搜索框，不再叠一层淡出 */
 /* 输入行与顶栏搜索框逐项对齐：高度、左右内边距、图标和字号一致，
    形变到最小时两层文字完全重合 */
@@ -96,7 +137,7 @@
 .cp-input input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; }
 .cp-input input::placeholder { color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .cp-input input.hot-ph::placeholder { color: var(--faint); }
-.cp kbd { font: 11px/1 var(--mono); padding: 4px 6px; min-width: 20px; text-align: center; border-radius: 6px; border: 1px solid var(--line); background: var(--chip); color: var(--muted); }
+.cp kbd { font: 11px/1 var(--mono); padding: 4px 6px; min-width: 20px; text-align: center; border-radius: 6px; border: 0; background: var(--chip); color: var(--muted); }
 /* 顶部按键与搜索框的 kbd 同款，形变期间贴着裁剪右缘，竖直锁在输入行 */
 .cp-input kbd, .cp kbd.cp-morph-kbd {
   font: 11px/1 var(--mono); padding: 4px 8px; min-width: 0; text-align: center; border-radius: 6px;
@@ -104,11 +145,16 @@
 }
 .cp-morph-kbd { display: none; }
 .cp.cp-clipping .cp-morph-kbd {
-  display: block; position: absolute; z-index: 3; right: 12px; top: 21px; transform: translateY(-50%);
-  pointer-events: none;
+  display: block; position: absolute; z-index: 3; right: 12px; top: 21px;
+  pointer-events: none; will-change: transform;
+  transition: transform calc(250ms * var(--cp-k, 1)) var(--ease-out);
+}
+.cp.cp-clipping[data-open="false"] .cp-morph-kbd {
+  transition-duration: calc(190ms * var(--cp-k, 1));
 }
 .cp.cp-clipping .cp-input kbd { display: none; }
-.cp.cp-clipping .cp-input { border-bottom-color: transparent; }
+.cp.cp-clipping[data-morph="start"] .cp-input,
+.cp.cp-clipping[data-morph="close"] .cp-input { border-bottom-color: transparent; }
 .cp-chips { display: flex; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
 .cp-chip { padding: 4px 12px; border-radius: 99em; font-size: 12px; font-weight: 500; color: var(--muted); background: var(--chip); transition: background .2s var(--ease-out), color .2s var(--ease-out); }
 .cp-chip:hover { color: var(--ink); }
@@ -129,8 +175,8 @@
 .cp-gt span { color: var(--muted); }
 .cp-item { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 10px; cursor: pointer; transition: background .15s var(--ease-out); }
 .cp-item[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.cp-ic { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--muted); }
-.cp-item[aria-selected="true"] .cp-ic { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 22%, transparent); }
+.cp-ic { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 8px; border: 0; background: transparent; color: var(--muted); }
+.cp-item[aria-selected="true"] .cp-ic { color: var(--ink); background: var(--chip); }
 .cp-ic svg { width: 15px; height: 15px; }
 .cp-t { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cp-t mark { background: none; color: var(--accent-text); font-weight: 600; }
@@ -147,9 +193,9 @@
 .cp-reset { padding: 4px 12px; border-radius: 8px; background: var(--chip); color: var(--ink); font-size: 12px; }
 .cp-foot { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .cp-hint { display: flex; align-items: center; gap: 6px; }
-.cp-hint i, .cp-hint b { font-style: normal; font-weight: 400; color: var(--faint); }
-.cp-hint b { margin: 0 4px; }
-@media (prefers-reduced-motion: reduce) { .cp-panel, .cp-scrim, .cp-shell { transition: none; } }
+.cp-hint i { font-style: normal; font-weight: 400; color: var(--faint); }
+.cp-hint b { display: inline-block; width: 12px; margin: 0; font-size: 0; font-weight: 400; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .cp-panel, .cp-scrim, .cp-shell, .cp-morph-shadow, .cp-morph-kbd, .cp-body, .cp-foot { transition: none; } }
 
 /* ── 右键菜单（21st Context Menu 移植） ── */
 .cm {
@@ -252,10 +298,10 @@
 .app.sheeted .sr { visibility: hidden; pointer-events: none; }
 .sr-track { position: relative; display: flex; flex-direction: column; align-items: flex-end; width: 18px; gap: 4px; cursor: pointer; }
 /* Keep the same 9 / 15 / 18px visual lengths without laying out 51 widths on every animation frame. */
-.sr-track i { display: block; height: 1px; width: 18px; transform: scaleX(0); transform-origin: right center; background: color-mix(in srgb, var(--ink) 30%, transparent); transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), background .2s var(--ease-out); transition-delay: var(--d); }
+.sr-track i { display: block; height: 1px; width: 18px; transform: scaleX(0); transform-origin: right center; background: var(--ink); opacity: .3; transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), opacity .2s var(--ease-out); transition-delay: var(--d); }
 .sr[data-on="true"] .sr-track i { transform: scaleX(.5); }
-.sr[data-on="true"] .sr-track i.major { transform: scaleX(.8333333333); background: color-mix(in srgb, var(--ink) 55%, transparent); }
-.sr[data-on="true"] .sr-track i.lit { transform: scaleX(1); background: var(--ink); }
+.sr[data-on="true"] .sr-track i.major { transform: scaleX(.8333333333); opacity: .55; }
+.sr[data-on="true"] .sr-track i.lit { transform: scaleX(1); opacity: 1; }
 .sr-ind { position: absolute; right: 0; top: -1px; width: 26px; height: 3px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 0 2px var(--canvas); }
 .sr-pct { position: absolute; right: 32px; top: -9px; padding: 4px 6px; border-radius: 6px; background: var(--surface); box-shadow: var(--ring); font: 11px/1 var(--mono); color: var(--ink); white-space: nowrap; opacity: 0; transition: opacity .2s var(--ease-out); pointer-events: none; }
 .sr:hover .sr-pct { opacity: 1; }

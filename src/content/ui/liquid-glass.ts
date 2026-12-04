@@ -1,94 +1,35 @@
 import barMap from '../assets/glass-bar.webp?inline';
 import thumbMap from '../assets/glass-thumb.webp?inline';
 import { setMarkup } from '../dom';
-import { materialCanvas } from './material-maps';
+import { glassPresetOf, koraChromaticScales } from '../../shared/glass';
+import { acquireGlassMap, releaseGlassMap } from './glass-map-cache';
 import { addDynamicGlassFilter } from './dynamic-glass';
+import { attachGlassInteraction } from './glass-interact';
 
 /**
- * 液态玻璃：21st「Apple Liquid glass switcher」（dennysdionigi / Den Dionigi）的原生移植。
- * 原版用两张固定的位移图（按 344×76 的胶囊画的）。顶栏的搜索框、快捷入口更扁更长，
- * 拉伸后会在中间拖出横向糊影，所以这里按每块玻璃的实际尺寸用光学公式现算位移图
- * （squircle 斜面 + 斯涅尔折射，n=1.5），原版位移图只作首帧兜底。
- * backdrop-filter: blur() url(#id) saturate() —— 扩展只跑在 Chrome / Edge，url() 可用。
+ * Kora Apple Liquid Glass 光学引擎（DOM + SVG 静态折射贴图，零常驻 WebGL/rAF 开销）：
+ * - 按每块玻璃的实际尺寸 + 当前光学预设（Apple 极清 / 强折射棱镜 / 轻磨砂水滴）现算 Squircle-Dome Snell SDF 位移图（n = 1.5）；
+ * - 边缘 R/G/B 物理色散三通道按 (1+chrom) / 1 / (1-chrom) 错位折射，中心平坦区 100% 零畸变；
+ * - 极清微磨砂（0.35px）+ 光学清晰度增饱和（124%），配合 12-materials.css 的 135° 局部对角高光丝与指针光池/水波纹。
  */
 const NS = 'http://www.w3.org/2000/svg';
 let seq = 0;
 
-function bendCurve(): (x: number) => number {
-  const raw = (x: number) => {
-    const t = Math.max(1e-4, Math.min(1, x));
-    const slope = (1 - t) ** 3 / Math.max(1e-6, (1 - (1 - t) ** 4)) ** 0.75;
-    const ti = Math.atan(slope);
-    const tt = Math.asin(Math.sin(ti) / 1.5);
-    return Math.sin(ti - tt);
-  };
-  const max = raw(1e-4);
-  return (x) => raw(x) / max;
-}
-const bend = bendCurve();
+let transparencyQuery: MediaQueryList | undefined;
 
-/** 圆角矩形位移图：R/G = 128 ± 法线方向 × 弯折量（往中心取样 → 边缘压缩、提亮） */
-function makeMap(w: number, h: number, radius: number, bezel: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const ctx = c.getContext('2d')!;
-  const img = ctx.createImageData(w, h);
-  const cx = w / 2, cy = h / 2, r = Math.min(radius, w / 2, h / 2);
-  const ix = w / 2 - r, iy = h / 2 - r;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const px = x + 0.5 - cx, py = y + 0.5 - cy;
-      const qx = Math.abs(px) - ix, qy = Math.abs(py) - iy;
-      let nx = 0, ny = 0, sdf: number;
-      if (qx > 0 && qy > 0) {
-        const l = Math.hypot(qx, qy) || 1;
-        nx = (qx / l) * Math.sign(px); ny = (qy / l) * Math.sign(py);
-        sdf = l - r;
-      } else if (qx > qy) { nx = Math.sign(px); sdf = qx - r; }
-      else { ny = Math.sign(py); sdf = qy - r; }
-      const depth = -sdf;
-      const k = depth <= 0 ? 0 : bend(depth / bezel);
-      const i = (y * w + x) * 4;
-      img.data[i] = Math.round(128 - nx * k * 127);
-      img.data[i + 1] = Math.round(128 - ny * k * 127);
-      img.data[i + 2] = 128; img.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
+export interface GlassOpts { blur?: number; strength?: number; sat?: string; profile?: 'lens' | 'panel' | 'gradient' }
 
-/** 同尺寸同圆角的位移图全站共用一张（顶栏几个按钮尺寸相同），只算一次（v0.44） */
-const maps = new Map<string, Promise<string | null>>();
-function mapUrl(w: number, h: number, radius: number, bezel: number, profile?: 'lens' | 'gradient'): Promise<string | null> {
-  const k = `${profile ?? 'snell'}:${w}x${h}r${radius}b${bezel}`;
-  let p = maps.get(k);
-  if (!p) {
-    p = new Promise((res) => (profile ? materialCanvas(w, h, radius, bezel, profile) : makeMap(w, h, radius, bezel)).toBlob((b) => res(b ? URL.createObjectURL(b) : null)));
-    maps.set(k, p);
-  }
-  return p;
-}
-
-export interface GlassOpts { blur?: number; strength?: number; sat?: string; profile?: 'lens' | 'gradient' }
-
-/** 给元素挂一块会按尺寸重算的玻璃滤镜；filters 是放滤镜的 <svg>（与元素同一个 shadow root） */
-export function attachGlass(el: HTMLElement, filters: SVGSVGElement, o: GlassOpts = {}): () => void {
-  const previous = el.style.backdropFilter;
-  const previousMaterial = el.getAttribute('data-material');
-  if (o.profile) el.dataset.material = o.profile;
-  let disposed = false;
-  const id = `lg-${++seq}`;
+function createFilter(filters: SVGSVGElement, id: string, profile: GlassOpts['profile']) {
   const f = document.createElementNS(NS, 'filter');
   f.id = id;
   for (const [k, v] of Object.entries({ x: '0', y: '0', width: '1', height: '1', filterUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
   const img = document.createElementNS(NS, 'feImage');
   for (const [k, v] of Object.entries({ result: 'map', x: '0', y: '0', preserveAspectRatio: 'none' })) img.setAttribute(k, v);
   const disp = document.createElementNS(NS, 'feDisplacementMap');
-  for (const [k, v] of Object.entries({ in: 'SourceGraphic', in2: 'map', xChannelSelector: 'R', yChannelSelector: o.profile === 'gradient' ? 'B' : 'G' })) disp.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ in: 'SourceGraphic', in2: 'map', xChannelSelector: 'R', yChannelSelector: profile === 'gradient' ? 'B' : 'G' })) disp.setAttribute(k, v);
   f.append(img, disp);
   const displacements = [disp];
-  if (o.profile === 'lens') {
+  if (profile === 'lens' || profile === 'panel') {
     disp.setAttribute('result', 'dispR');
     for (const channel of ['G', 'B']) {
       const next = disp.cloneNode() as SVGFEDisplacementMapElement; next.setAttribute('result', `disp${channel}`); f.append(next); displacements.push(next);
@@ -103,33 +44,91 @@ export function attachGlass(el: HTMLElement, filters: SVGSVGElement, o: GlassOpt
     }
   }
   filters.append(f);
+  return { f, img, displacements };
+}
 
+/** 给元素挂一块会按尺寸与预设重算的 Kora 液态玻璃滤镜；filters 是放滤镜的 <svg>（与元素同一个 shadow root） */
+export function attachGlass(el: HTMLElement, filters: SVGSVGElement, o: GlassOpts = {}): () => void {
+  const previous = el.style.backdropFilter;
+  const previousMaterial = el.getAttribute('data-material');
+  if (o.profile) el.dataset.material = o.profile;
+  const disposeInteract = (o.profile === 'lens' || o.profile === 'panel' || el.classList.contains('upload')) && !el.classList.contains('ts-c')
+    ? attachGlassInteraction(el, { ripple: o.profile !== 'panel' && !el.classList.contains('search') })
+    : null;
+  const id = `lg-${++seq}`;
+  let disposed = false;
+  let optics: ReturnType<typeof createFilter> | undefined;
   let url = '', appliedKey = '', timer = 0, revision = 0, firstMap = true;
   const de = document.documentElement;
-  const transparency = matchMedia('(prefers-reduced-transparency: reduce)');
+  let appliedMap: ReturnType<typeof acquireGlassMap> | undefined;
+  const transparency = transparencyQuery ??= matchMedia('(prefers-reduced-transparency: reduce)');
   const canRefract = CSS.supports('backdrop-filter', 'url(#x)') && !/Firefox|^(?=.*Safari)(?!.*(?:Chrome|Chromium|Edg|OPR))/.test(navigator.userAgent);
   let liquid = canRefract && de.dataset.marginGlass === 'liquid' && !transparency.matches;
+  let presetKey = de.dataset.marginGlassPreset || 'clear';
+
+  const currentPreset = () => glassPresetOf(de.dataset.marginGlassPreset);
+
+  const applyScales = () => {
+    if (!liquid || !optics || W < 4 || H < 4) return;
+    const { img, displacements } = optics;
+    img.setAttribute('width', String(W)); img.setAttribute('height', String(H));
+    if (o.profile === 'lens') {
+      const p = currentPreset();
+      const scales = koraChromaticScales(p.refract, p.chrom, H);
+      displacements.forEach((node, index) => node.setAttribute('scale', String(scales[index] ?? scales[1])));
+      return;
+    }
+    if (o.profile === 'panel') {
+      const p = currentPreset();
+      const scales = koraChromaticScales(Math.min(p.refract, 30), p.chrom * 0.85, H);
+      displacements.forEach((node, index) => node.setAttribute('scale', String(scales[index] ?? scales[1])));
+      return;
+    }
+    const scale = H * (o.strength ?? .42);
+    displacements.forEach((node) => node.setAttribute('scale', String(scale)));
+  };
+
+  /** 柔和磨砂沿用轻磨砂水滴基底（纯 CSS 10px 柔雾，兼顾丝滑磨砂质感与 4K 高刷 GPU 预算，零 SVG 位移贴图） */
+  const softBackdrop = () => 'blur(10px) saturate(122%)';
+
   const paint = () => {
     if (disposed) return;
+    const p = currentPreset();
     el.style.backdropFilter = transparency.matches || de.dataset.marginGlass === 'flat' ? 'none' : liquid && url
-      ? o.profile ? `url(#${id}) blur(${o.blur ?? .5}px) saturate(${o.sat ?? '135%'})` : `blur(${o.blur ?? 6}px) url(#${id}) saturate(${o.sat ?? '150%'})`
-      : el.classList.contains('et-thumb') ? 'none' : 'blur(16px) saturate(110%)';
+      ? o.profile === 'lens'
+        ? `url(#${id}) blur(${p.frost}px) saturate(${p.sat})`
+        : o.profile === 'panel'
+          ? `url(#${id}) blur(${p.panelBlur}px) saturate(${p.panelSat})`
+          : o.profile === 'gradient'
+            ? `url(#${id}) blur(${Math.max(0.5, p.frost)}px) saturate(${o.sat ?? p.sat})`
+            : `url(#${id}) blur(${o.blur ?? p.frost}px) saturate(${o.sat ?? p.sat})`
+      : el.classList.contains('et-thumb') ? 'none' : o.profile === 'panel' ? '' : softBackdrop();
   };
   // 尺寸来自 ResizeObserver 的 borderBoxSize，不读 offsetWidth（避免强制布局）
-  let W = 0, H = 0;
+  let W = 0, H = 0, cssRadius: number | undefined;
   const build = (request: number) => {
     const w = W, h = H;
     const limit = Math.min(w, h) / 2;
-    const cssRadius = parseFloat(getComputedStyle(el).borderTopLeftRadius);
+    cssRadius ??= parseFloat(getComputedStyle(el).borderTopLeftRadius);
     const radius = Number.isFinite(cssRadius) ? Math.max(0, Math.min(cssRadius, limit)) : limit;
-    const key = `${w}x${h}r${radius}`;
-    if (key === appliedKey) return;
-    const bezel = Math.min(limit, 22);
-    void mapUrl(w, h, radius, bezel, o.profile).then((u) => {
-      if (!u || disposed || request !== revision) return;
+    const preset = currentPreset();
+    const bezel = o.profile === 'lens'
+      ? Math.min(limit, preset.bevel)
+      : o.profile === 'panel'
+        ? Math.min(limit, Math.max(14, preset.bevel + 4))
+        : Math.min(limit, 18);
+    const key = `${w}x${h}r${radius}b${bezel}`;
+    if (key === appliedKey) { applyScales(); paint(); return; }
+    const map = acquireGlassMap(w, h, radius, bezel, o.profile === 'gradient');
+    void map.ready.then((u) => {
+      if (!u || disposed || request !== revision) { releaseGlassMap(map); return; }
       appliedKey = key;
       url = u;
-      img.setAttribute('href', url);
+      optics ??= createFilter(filters, id, o.profile);
+      optics.img.setAttribute('href', url);
+      if (appliedMap) releaseGlassMap(appliedMap);
+      appliedMap = map;
+      applyScales();
       paint();
     });
   };
@@ -141,6 +140,10 @@ export function attachGlass(el: HTMLElement, filters: SVGSVGElement, o: GlassOpt
     if (firstMap) { firstMap = false; build(request); }
     else timer = window.setTimeout(() => build(request), 80);
   };
+  const refreshRadius = () => {
+    cssRadius = undefined;
+    scheduleBuild();
+  };
   const resize = (en?: ResizeObserverEntry) => {
     const b = en?.borderBoxSize?.[0];
     if (b) {
@@ -149,32 +152,41 @@ export function attachGlass(el: HTMLElement, filters: SVGSVGElement, o: GlassOpt
       W = w; H = h;
     }
     scheduleBuild();
-    if (!liquid || W < 4 || H < 4) return;
-    // Keep the existing map stretched with the control during its width animation.
-    // Generate exact optics once the dimensions settle instead of on every frame.
-    img.setAttribute('width', String(W)); img.setAttribute('height', String(H));
-    const scale = H * (o.strength ?? .55);
-    displacements.forEach((node, index) => node.setAttribute('scale', String(scale + (o.profile === 'lens' ? [1, 0, -1][index] : 0))));
+    applyScales();
   };
-  const sizes = new ResizeObserver(([en]) => resize(en)); sizes.observe(el);
+  const sizes = new ResizeObserver(([en]) => resize(en));
+  if (liquid) sizes.observe(el);
   const sync = () => {
     const next = canRefract && de.dataset.marginGlass === 'liquid' && !transparency.matches;
+    const nextPreset = de.dataset.marginGlassPreset || 'clear';
     if (next !== liquid) {
+      if (next) sizes.observe(el);
+      else { sizes.disconnect(); W = H = 0; }
+    }
+    if (next !== liquid || nextPreset !== presetKey) {
       liquid = next;
-      resize();
+      presetKey = nextPreset;
+      applyScales();
+      refreshRadius();
     }
     paint();
   };
-  const mode = new MutationObserver(sync); mode.observe(de,{attributes:true,attributeFilter:['data-margin-glass']});
-  document.addEventListener('margin:radius', scheduleBuild);
-  transparency.addEventListener('change',sync);
+  const mode = new MutationObserver(sync); mode.observe(de, { attributes: true, attributeFilter: ['data-margin-glass', 'data-margin-glass-preset'] });
+  document.addEventListener('margin:radius', refreshRadius);
+  transparency.addEventListener('change', sync);
   paint();
-  return () => {
+  const dispose = () => {
+    if (disposed) return;
     disposed = true; clearTimeout(timer); sizes.disconnect(); mode.disconnect();
-    document.removeEventListener('margin:radius', scheduleBuild);
-    transparency.removeEventListener('change', sync); f.remove(); el.style.backdropFilter = previous;
+    disposeInteract?.();
+    document.removeEventListener('margin:radius', refreshRadius);
+    transparency.removeEventListener('change', sync); optics?.f.remove(); el.style.backdropFilter = previous;
+    if (appliedMap) releaseGlassMap(appliedMap);
+    document.removeEventListener('margin:page-dispose', dispose);
     if (previousMaterial === null) el.removeAttribute('data-material'); else el.setAttribute('data-material', previousMaterial);
   };
+  document.addEventListener('margin:page-dispose', dispose, { once: true });
+  return dispose;
 }
 
 /** 原版两张位移图（兜底 / 首帧），CSS 里可用 url(#lg-bar) / url(#lg-thumb) */

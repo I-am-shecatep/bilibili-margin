@@ -7,7 +7,13 @@
   "version_name": "0.7.8",
   "minimum_chrome_version": "110",
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' https://app.bilibili.com https://bsbsb.top https://api.github.com https://github.com https://ipwho.is https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.nmc.cn"
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' https://app.bilibili.com https://bsbsb.top https://api.github.com https://github.com https://ipwho.is https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.nmc.cn",
+    "sandbox": "sandbox allow-scripts; script-src 'self' 'unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data:"
+  },
+  "sandbox": {
+    "pages": [
+      "wallpaper-sandbox.html"
+    ]
   },
   "description": "__MSG_extensionDescription__",
   "icons": {
@@ -105,7 +111,11 @@
       "resources": [
         "fonts/*",
         "flux.js",
-        "pages/*"
+        "pages/*",
+        "wallpaper-stage.html",
+        "wallpaperStage.js",
+        "wallpaper-sandbox.html",
+        "wallpaperSandbox.js"
       ],
       "matches": [
         "https://*.bilibili.com/*"

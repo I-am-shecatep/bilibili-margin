@@ -194,8 +194,9 @@ export function createHeader(o: { tabs: TabItem[]; onTheme: () => void; onSearch
     tabsNav.thumb.style.order = '-1';
     if (tabsNav.thumb.hasAttribute('data-on')) tabsNav.place();
   };
-  loadSettings().then(st => { applyPrefs(st); syncShortcut(st.cmdK); }).catch(() => {});
+  loadSettings().then(st => { applyPrefs(st); syncShortcut(st.cmdK); tabsNav.setHover(st.headHover); }).catch(() => {});
   onSettingsChange((n, p) => {
+    if (n.headHover !== p.headHover) tabsNav.setHover(n.headHover);
     if (n.cmdK !== p.cmdK) syncShortcut(n.cmdK);
     if (n.headLabels !== p.headLabels || n.headHide.join() !== p.headHide.join() || n.headOrder.join() !== p.headOrder.join()) applyPrefs(n);
   });

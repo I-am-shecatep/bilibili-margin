@@ -1,0 +1,536 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { WallpaperMeta } from '../../src/shared/wallpaper';
+import {
+  clampWallpaperBlur,
+  clampWallpaperRate,
+  isAllowedStageParentOrigin,
+  isSafeHttpsMediaUrl,
+  pickAccentForeground,
+} from '../../src/shared/wallpaper';
+import { DEFAULTS, sanitizeSettings } from '../../src/shared/settings';
+import { accentFromWeSchemeColor, buildWallpaperAccent, contrastRatio, extractAccentFromRgba, hasOpaquePixels, hexToRgb } from '../../src/wallpaper/accent';
+import { decodeDxt1, extractSceneFromPkg, extractTexMedia, lz4DecompressBlock, parsePkgIndex } from '../../src/wallpaper/pkg-scene';
+import { parseProjectJson, scanDirectoryHandle, scanFileList } from '../../src/wallpaper/we-scanner';
+
+function concatBytes(...parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+
+function i32(v: number): Uint8Array {
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setInt32(0, v, true);
+  return b;
+}
+
+function u32(v: number): Uint8Array {
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setUint32(0, v, true);
+  return b;
+}
+
+function sizedStr(s: string): Uint8Array {
+  const raw = new TextEncoder().encode(s);
+  return concatBytes(i32(raw.length), raw);
+}
+
+function nstr(s: string): Uint8Array {
+  const raw = new TextEncoder().encode(s);
+  return concatBytes(raw, new Uint8Array([0]));
+}
+
+it('shows the Scene poster before WebGL, reuses the frame, and falls back to the loaded poster', async () => {
+  class ElementStub extends EventTarget {
+    className = '';
+    classList = new Set<string>() as Set<string> & { remove(value: string): void };
+    dataset: Record<string, string> = {};
+    style = { visibility: '', setProperty() {} };
+    children: ElementStub[] = [];
+    parent?: ElementStub;
+    src = '';
+    constructor() { super(); this.classList.remove = (value) => { this.classList.delete(value); }; }
+    setAttribute() {}
+    append(child: ElementStub) { child.parent = this; this.children.push(child); }
+    prepend(child: ElementStub) { child.parent = this; this.children.unshift(child); }
+    remove() {
+      if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this);
+      this.parent = undefined;
+    }
+  }
+  class VideoStub extends ElementStub {}
+  class IframeStub extends ElementStub {
+    contentWindow = { postMessage: vi.fn<(data: { margin: string; run: number }) => void>() };
+  }
+  const stage = new ElementStub();
+  const parent = { postMessage: vi.fn() };
+  const win = new EventTarget();
+  const origin = 'https://www.bilibili.com';
+  const post = (data: object, source: object = parent) => {
+    win.dispatchEvent(Object.assign(new Event('message'), { data, source, origin }));
+  };
+  const config = (id: string) => post({
+    margin: 'wp-config',
+    config: { wallpaperId: id, fit: 'cover', blur: 0, rate: 1, rotate: 'off', paused: false, reducedMotion: false },
+  });
+  const meta = (id: string): WallpaperMeta => ({
+    id, title: id, kind: 'scene-image', source: 'folder', mime: 'image/webp', size: 8,
+    hasScenePkg: true, inRotation: true, addedAt: 0, accent: ['#ffffff', '#ffffff', '#111112'], accentVer: 2,
+  });
+  vi.doMock('../../src/wallpaper/db', () => ({
+    getWallpaperMeta: async (id: string) => meta(id),
+    getWallpaperMedia: async () => ({ blob: new Blob(['poster']), scenePkg: new Blob(['pkg']) }),
+    publishWallpaperAccent: async () => {},
+  }));
+  vi.useFakeTimers();
+  const revoke = vi.spyOn(URL, 'revokeObjectURL');
+  vi.stubGlobal('window', Object.assign(win, { parent, setTimeout }));
+  vi.stubGlobal('location', { origin: 'chrome-extension://margin' });
+  vi.stubGlobal('document', Object.assign(new EventTarget(), {
+    getElementById: () => stage, referrer: origin, hidden: false,
+    createElement: (tag: string) => tag === 'iframe' ? new IframeStub() : new ElementStub(),
+  }));
+  vi.stubGlobal('chrome', { runtime: {
+    getURL: (path: string) => path,
+    getManifest: () => ({ sandbox: { pages: ['wallpaper-sandbox.html'] } }),
+  } });
+  vi.stubGlobal('BroadcastChannel', undefined);
+  vi.stubGlobal('HTMLVideoElement', VideoStub);
+  vi.stubGlobal('HTMLIFrameElement', IframeStub);
+  try {
+    await import('../../src/wallpaper/stage');
+    config('first');
+    await vi.advanceTimersByTimeAsync(0);
+    const slot = stage.children[0];
+    const fx = slot.children[0];
+    const [firstPoster, frame] = fx.children as [ElementStub, IframeStub];
+    firstPoster.dispatchEvent(new Event('load'));
+    expect(slot.classList.has('on')).toBe(true);
+    expect(slot.dataset.sceneState).toBe('poster');
+    expect(slot.dataset.webglReady).toBeUndefined();
+    post({ margin: 'wwgl-boot' }, frame.contentWindow);
+    const firstRun = frame.contentWindow.postMessage.mock.calls.find(([msg]) => msg.margin === 'wwgl-load')![0].run;
+    post({ margin: 'wwgl-ready', run: firstRun }, frame.contentWindow);
+    expect(slot.dataset.webglReady).toBe('true');
+    expect(frame.classList.has('ready')).toBe(true);
+    post({ margin: 'wp-pause', paused: true, reducedMotion: false, fpsCap: 24 });
+    expect(frame.contentWindow.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({
+      margin: 'wwgl-ctrl', run: firstRun, paused: true, fps: 24,
+    }), '*');
+    await vi.advanceTimersByTimeAsync(380);
+    expect(fx.children).toEqual([frame]);
+    expect(revoke).toHaveBeenCalledWith(firstPoster.src);
+
+    config('second');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stage.children).toEqual([slot]);
+    expect(fx.children[1]).toBe(frame);
+    const secondPoster = fx.children[0];
+    secondPoster.dispatchEvent(new Event('load'));
+    const secondRun = frame.contentWindow.postMessage.mock.calls.filter(([msg]) => msg.margin === 'wwgl-load')[1][0].run;
+    expect(secondRun).toBeGreaterThan(firstRun);
+    expect(slot.dataset.wpId).toBe('second');
+    post({ margin: 'wwgl-ready', run: firstRun }, frame.contentWindow);
+    expect(slot.dataset.sceneState).toBe('poster');
+    post({ margin: 'wwgl-error', run: secondRun }, frame.contentWindow);
+    expect(fx.children).toEqual([secondPoster]);
+    expect(slot.classList.has('on')).toBe(true);
+    expect(slot.classList.has('ambient')).toBe(true);
+    expect(slot.dataset.webglReady).toBeUndefined();
+    expect(revoke).not.toHaveBeenCalledWith(secondPoster.src);
+  } finally {
+    win.dispatchEvent(new Event('pagehide'));
+    revoke.mockRestore();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.doUnmock('../../src/wallpaper/db');
+  }
+  expect(stage.children).toEqual([]);
+});
+
+function buildSyntheticPkg(files: { path: string; data: Uint8Array }[]): Uint8Array {
+  let offset = 0;
+  const headerParts: Uint8Array[] = [sizedStr('PKGV0002'), i32(files.length)];
+  const bodyParts: Uint8Array[] = [];
+  for (const f of files) {
+    headerParts.push(sizedStr(f.path), u32(offset), u32(f.data.length));
+    bodyParts.push(f.data);
+    offset += f.data.length;
+  }
+  return concatBytes(...headerParts, ...bodyParts);
+}
+
+function buildSyntheticTex(opts: {
+  ver: number;
+  format: number;
+  flags?: number;
+  w: number;
+  h: number;
+  freeImage?: number;
+  isMp4?: boolean;
+  lz4?: boolean;
+  decompSize?: number;
+  payload: Uint8Array;
+}): Uint8Array {
+  const parts: Uint8Array[] = [
+    nstr('TEXV0005'),
+    nstr('TEXI0001'),
+    i32(opts.format),
+    i32(opts.flags ?? 0),
+    i32(opts.w),
+    i32(opts.h),
+    i32(opts.w),
+    i32(opts.h),
+    u32(0),
+    nstr(`TEXB000${opts.ver}`),
+    i32(1), // imageCount
+  ];
+  if (opts.ver >= 3) parts.push(i32(opts.freeImage ?? -1));
+  if (opts.ver >= 4) parts.push(i32(opts.isMp4 ? 1 : 0));
+  parts.push(i32(1), i32(opts.w), i32(opts.h));
+  if (opts.ver >= 2) parts.push(i32(opts.lz4 ? 1 : 0), i32(opts.decompSize ?? 0));
+  parts.push(i32(opts.payload.length), opts.payload);
+  return concatBytes(...parts);
+}
+
+describe('live wallpaper shared validators and settings', () => {
+  it('validates stage parent origins and HTTPS media URLs strictly', () => {
+    expect(isAllowedStageParentOrigin('https://www.bilibili.com')).toBe(true);
+    expect(isAllowedStageParentOrigin('https://t.bilibili.com')).toBe(true);
+    expect(isAllowedStageParentOrigin('https://space.bilibili.com')).toBe(true);
+    expect(isAllowedStageParentOrigin('chrome-extension://abc123', 'chrome-extension://abc123')).toBe(true);
+    expect(isAllowedStageParentOrigin('https://bilibili.com.evil.com')).toBe(false);
+    expect(isAllowedStageParentOrigin('http://www.bilibili.com')).toBe(false);
+    expect(isAllowedStageParentOrigin('')).toBe(false);
+
+    expect(isSafeHttpsMediaUrl('https://cdn.example.com/a.mp4')).toBe('https://cdn.example.com/a.mp4');
+    expect(isSafeHttpsMediaUrl('http://cdn.example.com/a.mp4')).toBeNull();
+    expect(isSafeHttpsMediaUrl('file:///C:/a.mp4')).toBeNull();
+    expect(isSafeHttpsMediaUrl('https://user:pass@cdn.example.com/a.mp4')).toBeNull();
+  });
+
+  it('clamps wallpaper blur, rate, and sanitizes settings cleanly', () => {
+    expect(clampWallpaperBlur(-5)).toBe(0);
+    expect(clampWallpaperBlur(99)).toBe(24);
+    expect(clampWallpaperBlur(7.6)).toBe(8);
+    expect(clampWallpaperRate(0.9)).toBe(1);
+    expect(clampWallpaperRate(1.4)).toBe(1.5);
+    expect(clampWallpaperRate(NaN)).toBe(1);
+
+    const s = sanitizeSettings({
+      accent: 'wallpaper',
+      bg: { mode: 'wallpaper', wallpaperId: 'we-2876797752', blur: 12, fit: 'contain', rate: 1.25, rotate: '15m' },
+    });
+    expect(s?.accent).toBe('wallpaper');
+    expect(s?.bg).toMatchObject({
+      mode: 'wallpaper',
+      wallpaperId: 'we-2876797752',
+      blur: 12,
+      fit: 'contain',
+      rate: 1.25,
+      rotate: '15m',
+    });
+    expect(DEFAULTS.bg).toMatchObject({ mode: 'random', blur: 0, fit: 'cover', rate: 1, rotate: 'off' });
+  });
+});
+
+describe('32x32 chroma-weighted wallpaper accent extractor', () => {
+  it('enforces WCAG AA contrast >= 4.5 across bright, dark, neon, and monochrome palettes', () => {
+    const samples: [number, number, number][] = [
+      [255, 240, 60],  // bright yellow
+      [20, 30, 80],    // deep navy
+      [245, 70, 150],  // vivid pink
+      [120, 120, 120], // gray monochrome
+      [5, 5, 5],       // near black
+    ];
+    for (const rgb of samples) {
+      const [primary, lightText, darkText] = buildWallpaperAccent(rgb);
+      expect(contrastRatio(primary, pickAccentForeground(primary))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(lightText, '#f5f4f1')).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(darkText, '#1a1a1c')).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(pickAccentForeground(buildWallpaperAccent([255, 220, 40])[0])).toBe('#111112');
+    expect(pickAccentForeground(buildWallpaperAccent([20, 30, 120])[0])).toBe('#ffffff');
+  });
+
+  it('extracts dominant chromatic hue from RGBA buffer while ignoring dark shadows and gray background', () => {
+    const buf = new Uint8ClampedArray(32 * 32 * 4);
+    for (let i = 0; i < 32 * 32; i++) {
+      const vivid = i < 200;
+      buf[i * 4] = vivid ? 20 : 28;
+      buf[i * 4 + 1] = vivid ? 180 : 28;
+      buf[i * 4 + 2] = vivid ? 245 : 30;
+      buf[i * 4 + 3] = 255;
+    }
+    const [primary, lightText, darkText] = extractAccentFromRgba(buf);
+    expect(contrastRatio(primary, pickAccentForeground(primary))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightText, '#f5f4f1')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(darkText, '#1a1a1c')).toBeGreaterThanOrEqual(4.5);
+    expect(accentFromWeSchemeColor('0.12 0.45 0.88')).not.toBeNull();
+    expect(accentFromWeSchemeColor('invalid')).toBeNull();
+    expect(hasOpaquePixels(new Uint8ClampedArray(32 * 32 * 4))).toBe(false);
+    expect(hasOpaquePixels(buf)).toBe(true);
+
+    // 模拟《艾尔登法环》：80% 暗青绿阴影背景 + 中心 20% 亮金主体，必须提取暖金色而非暗青绿
+    const elden = new Uint8ClampedArray(32 * 32 * 4);
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const i = (y * 32 + x) * 4;
+        const inRing = x >= 10 && x <= 21 && y >= 10 && y <= 21;
+        elden[i] = inRing ? 245 : 14;
+        elden[i + 1] = inRing ? 182 : 38;
+        elden[i + 2] = inRing ? 42 : 34;
+        elden[i + 3] = 255;
+      }
+    }
+    const [goldPrimary] = extractAccentFromRgba(elden, 32, 32);
+    const [gr, gg, gb] = hexToRgb(goldPrimary);
+    expect(gr).toBeGreaterThan(170);
+    expect(gg).toBeGreaterThan(100);
+    expect(gb).toBeLessThan(80);
+  });
+});
+
+describe('Wallpaper Engine project.json and scene.pkg / LZ4 / TEXB parser', () => {
+  it('parses project.json with UTF-8 BOM and trailing commas', () => {
+    const proj = parseProjectJson('\uFEFF{"title": "崩坏3周年庆", "type": "video", "file": "main.mp4", "workshopid": "2876797752",}');
+    expect(proj).toMatchObject({ title: '崩坏3周年庆', type: 'video', file: 'main.mp4', workshopid: '2876797752' });
+    expect(parseProjectJson('not json')).toBeNull();
+  });
+
+  it('recursively scans nested media, isolates WE subtrees, reports skips, and auto-locates Steam 431960', async () => {
+    const makeRelFile = (relPath: string, content: string, type = 'application/octet-stream') => {
+      const name = relPath.split('/').pop()!;
+      const f = new File([content], name, { type });
+      Object.defineProperty(f, 'webkitRelativePath', { value: relPath });
+      return f;
+    };
+
+    // 1) Mixed multi-level local folder: WE project (with internal files/ asset that must not leak) + deep nested video/image + skipped web/app
+    const mixed = await scanFileList([
+      makeRelFile('壁纸合集/WE/4444444/project.json', JSON.stringify({ title: '静态插画', type: 'image', file: 'bg.png', workshopid: '4444444' })),
+      makeRelFile('壁纸合集/WE/4444444/bg.png', 'PNGDATA', 'image/png'),
+      makeRelFile('壁纸合集/WE/4444444/files/internal.png', 'INTERNAL', 'image/png'),
+      makeRelFile('壁纸合集/WE/3333333/project.json', JSON.stringify({ title: '网页壁纸', type: 'web', file: 'index.html', workshopid: '3333333' })),
+      makeRelFile('壁纸合集/WE/3333333/index.html', '<html></html>', 'text/html'),
+      makeRelFile('壁纸合集/二次元/4K动态/night.mp4', 'MP4DATA', 'video/mp4'),
+      makeRelFile('壁纸合集/风景/mountain.webp', 'WEBPDATA', 'image/webp'),
+    ]);
+    expect(mixed.items[0].title).toBe('night');
+    expect(mixed.items.map((x) => x.title).sort()).toEqual(['mountain', 'night', '静态插画']);
+    expect(mixed.items.find((x) => x.title === 'night')?.relPath).toBe('二次元/4K动态');
+    expect(mixed.items.some((x) => x.title === 'internal')).toBe(false);
+    expect(mixed.stats.skippedWeb).toBe(1);
+    const imgItem = mixed.items.find((x) => x.title === '静态插画')!;
+    const preview = await imgItem.loadPreview();
+    expect(preview?.size).toBe(7);
+
+    // 2) Selecting parent D:\Steam automatically targets steamapps/workshop/content/431960 and ignores steamapps/common game files
+    const steamParent = await scanFileList([
+      makeRelFile('Steam/steamapps/common/SomeGame/cutscene.mp4', 'GAMEVID', 'video/mp4'),
+      makeRelFile('Steam/steamapps/workshop/content/431960/1781466079/project.json', JSON.stringify({ title: 'Wake up', type: 'video', file: 'main.mp4', workshopid: '1781466079' })),
+      makeRelFile('Steam/steamapps/workshop/content/431960/1781466079/main.mp4', 'VIDDATA', 'video/mp4'),
+    ]);
+    expect(steamParent.items).toHaveLength(1);
+    expect(steamParent.items[0]).toMatchObject({ title: 'Wake up', kind: 'video', workshopId: '1781466079' });
+  });
+
+  it('recursively walks FileSystemDirectoryHandle trees and honors AbortSignal', async () => {
+    const makeFileHandle = (name: string, content: string, type: string) => ({
+      kind: 'file' as const,
+      name,
+      getFile: async () => new File([content], name, { type }),
+    });
+    const makeDirHandle = (name: string, entries: Record<string, unknown>): FileSystemDirectoryHandle => ({
+      kind: 'directory',
+      name,
+      getDirectoryHandle: async (k: string) => {
+        const v = entries[k] as { kind?: string } | undefined;
+        if (!v || v.kind !== 'directory') throw new DOMException('Not found', 'NotFoundError');
+        return v as FileSystemDirectoryHandle;
+      },
+      getFileHandle: async (k: string) => {
+        const v = entries[k] as { kind?: string } | undefined;
+        if (!v || v.kind !== 'file') throw new DOMException('Not found', 'NotFoundError');
+        return v as FileSystemFileHandle;
+      },
+      async *[Symbol.asyncIterator]() {
+        for (const [k, v] of Object.entries(entries)) yield [k, v];
+      },
+    } as unknown as FileSystemDirectoryHandle);
+
+    const tree = makeDirHandle('我的壁纸', {
+      动漫: makeDirHandle('动漫', {
+        深层: makeDirHandle('深层', {
+          'loop.mp4': makeFileHandle('loop.mp4', 'VIDEO', 'video/mp4'),
+        }),
+      }),
+      node_modules: makeDirHandle('node_modules', {
+        'ignore.png': makeFileHandle('ignore.png', 'IMG', 'image/png'),
+      }),
+    });
+
+    const res = await scanDirectoryHandle(tree);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({ title: 'loop', kind: 'video', relPath: '动漫/深层' });
+    expect(res.stats.dirsVisited).toBe(3);
+
+    const ac = new AbortController();
+    ac.abort();
+    const aborted = await scanDirectoryHandle(tree, { signal: ac.signal });
+    expect(aborted.stats.aborted).toBe(true);
+    expect(aborted.items).toHaveLength(0);
+  });
+
+  it('decompresses LZ4 blocks with literals and overlapping matches', () => {
+    // 4 literal bytes "ABCD" (token 0x40 + 4), then match offset=4, len=4+4=8 -> "ABCDABCDABCD" (12 bytes)
+    const compressed = new Uint8Array([0x44, 65, 66, 67, 68, 4, 0]);
+    const decoded = lz4DecompressBlock(compressed, 12);
+    expect(new TextDecoder().decode(decoded)).toBe('ABCDABCDABCD');
+    expect(() => lz4DecompressBlock(compressed, 999_999_999)).toThrow();
+  });
+
+  it.each([
+    [[0x10, 65, 1, 0], 'AAAAA'],
+    [[0x22, 65, 66, 2, 0], 'ABABABAB'],
+    [[0x50, 65, 66, 67, 68, 69, 5, 0], 'ABCDEABCD'],
+    [[0x31, 65, 66, 67, 3, 0], 'ABCABCAB'],
+  ] as const)('decompresses an LZ4 match from %j', (compressed, expected) => {
+    expect(new TextDecoder().decode(lz4DecompressBlock(new Uint8Array(compressed), expected.length))).toBe(expected);
+  });
+
+  it('resets the fourth DXT1 palette entry when opacity changes between blocks', () => {
+    const transparent = [0x1f, 0x00, 0x00, 0xf8, 0xff, 0xff, 0xff, 0xff];
+    const opaque = [0x00, 0xf8, 0x1f, 0x00, 0xff, 0xff, 0xff, 0xff];
+    const rgba = decodeDxt1(new Uint8Array([...transparent, ...opaque, ...transparent]), 12, 4);
+    expect(Array.from(rgba.slice(0, 4))).toEqual([0, 0, 0, 0]);
+    expect(Array.from(rgba.slice(16, 20))).toEqual([85, 0, 170, 255]);
+    expect(Array.from(rgba.slice(32, 36))).toEqual([0, 0, 0, 0]);
+  });
+
+  it('extracts embedded MP4 from PKGV + TEXB0004 scene.pkg', async () => {
+    const fakeMp4 = concatBytes(
+      new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]),
+      new Uint8Array(64).fill(0x42),
+    );
+    const tex = buildSyntheticTex({ ver: 4, format: 0, flags: 0x20, w: 1920, h: 1080, isMp4: true, payload: fakeMp4 });
+    const pkg = buildSyntheticPkg([
+      { path: 'materials/effect_mask.tex', data: new Uint8Array(40) },
+      { path: 'materials/background_video.tex', data: tex },
+    ]);
+    const index = parsePkgIndex(pkg);
+    expect(index?.entries.length).toBe(2);
+
+    const extracted = await extractSceneFromPkg(pkg);
+    expect(extracted?.kind).toBe('scene-video');
+    expect(extracted?.mime).toBe('video/mp4');
+    expect(extracted?.width).toBe(1920);
+    expect(extracted?.height).toBe(1080);
+    const outBytes = new Uint8Array(await extracted!.blob.arrayBuffer());
+    expect(outBytes.slice(0, 12)).toEqual(fakeMp4.slice(0, 12));
+  });
+
+  it('decodes LZ4-compressed DXT1 background texture while skipping helper masks', async () => {
+    // Single 4x4 DXT1 block: c0=0xF800 (red), c1=0x001F (blue), all pixels index 0 (red)
+    const dxtBlock = new Uint8Array([0x00, 0xf8, 0x1f, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    const rgbaDirect = decodeDxt1(dxtBlock, 4, 4);
+    expect(Array.from(rgbaDirect.slice(0, 4))).toEqual([255, 0, 0, 255]);
+
+    // LZ4 literal-only block of 8 bytes (token = 8 << 4 = 0x80)
+    const lz4Payload = concatBytes(new Uint8Array([0x80]), dxtBlock);
+    const tex = buildSyntheticTex({ ver: 3, format: 7, w: 4, h: 4, lz4: true, decompSize: 8, payload: lz4Payload });
+    const parsed = extractTexMedia(tex);
+    expect(parsed?.kind).toBe('scene-rgba');
+    if (parsed?.kind === 'scene-rgba') {
+      expect(Array.from(parsed.rgba.slice(0, 4))).toEqual([255, 0, 0, 255]);
+    }
+
+    const pkg = buildSyntheticPkg([
+      { path: 'materials/glow_mask.tex', data: tex },
+      { path: 'materials/scene_main.tex', data: tex },
+    ]);
+    const extracted = await extractSceneFromPkg(pkg, async (rgba) => new Blob([rgba as BlobPart], { type: 'image/webp' }));
+    expect(extracted?.kind).toBe('scene-image');
+    expect(extracted?.width).toBe(4);
+    expect(extracted?.height).toBe(4);
+  });
+
+  it('parses legacy TEXV0004 headers and prefers opaque background over larger transparent foreground', async () => {
+    // Legacy TEXV0004 (no TEXI/TEXB strings): format=0 (RGBA8888), 4x4 opaque teal
+    const rgbaOpaque = new Uint8Array(4 * 4 * 4);
+    for (let i = 0; i < 16; i++) {
+      rgbaOpaque[i * 4] = 40; rgbaOpaque[i * 4 + 1] = 160; rgbaOpaque[i * 4 + 2] = 220; rgbaOpaque[i * 4 + 3] = 255;
+    }
+    const texV4 = concatBytes(
+      nstr('TEXV0004'), i32(0), i32(0), i32(4), i32(4), i32(4), i32(4), i32(1), i32(4), i32(4), i32(rgbaOpaque.length), rgbaOpaque,
+    );
+    const parsedV4 = extractTexMedia(texV4);
+    expect(parsedV4?.kind).toBe('scene-rgba');
+    expect(parsedV4?.width).toBe(4);
+
+    // Larger 8x8 mostly-transparent overlay should be rejected in favor of 4x4 opaque background
+    const rgbaTransparent = new Uint8Array(8 * 8 * 4);
+    const texOverlay = buildSyntheticTex({ ver: 3, format: 0, w: 8, h: 8, payload: rgbaTransparent });
+    const pkg = buildSyntheticPkg([
+      { path: 'materials/hero_layer.tex', data: texOverlay },
+      { path: 'materials/scene_background.tex', data: texV4 },
+    ]);
+    const extracted = await extractSceneFromPkg(pkg, async (rgba) => new Blob([rgba as BlobPart], { type: 'image/webp' }));
+    expect(extracted?.kind).toBe('scene-image');
+    expect(extracted?.width).toBe(4);
+    expect(extracted?.height).toBe(4);
+  });
+
+  it('extracts animated GIF and HD artwork from Wallpaper Engine preset projects without scene.pkg', async () => {
+    const makeRelFile = (relPath: string, content: string, type = 'application/octet-stream') => {
+      const name = relPath.split('/').pop()!;
+      const f = new File([content], name, { type });
+      Object.defineProperty(f, 'webkitRelativePath', { value: relPath });
+      return f;
+    };
+
+    const res = await scanFileList([
+      // 1) Preset like 《电摇》: static preview.jpg + real animated GIF inside files/
+      makeRelFile('431960/2815886475/project.json', JSON.stringify({
+        title: '电摇',
+        preview: 'preview.jpg',
+        preset: { backgroundimagef: 'files/9P{9F%M3@DYBNET(R8Y@%SV.gif' },
+      })),
+      makeRelFile('431960/2815886475/preview.jpg', 'STATICJPG', 'image/jpeg'),
+      makeRelFile('431960/2815886475/files/9P{9F%M3@DYBNET(R8Y@%SV.gif', 'GIF89aREALANIMATION', 'image/gif'),
+      // 2) Preset like 《Landscape 圆音频》: high-res PNG inside files/
+      makeRelFile('431960/2633883145/project.json', JSON.stringify({
+        title: 'Landscape 圆音频',
+        preview: 'preview.jpg',
+        preset: { image: 'files/1174318.png' },
+      })),
+      makeRelFile('431960/2633883145/preview.jpg', 'SMALLJPG', 'image/jpeg'),
+      makeRelFile('431960/2633883145/files/1174318.png', 'BIG_HD_PNG_ARTWORK', 'image/png'),
+      // 3) Preset like 《cool galaxy pt2》: animated preview.gif only
+      makeRelFile('431960/3113976001/project.json', JSON.stringify({
+        title: 'cool galaxy pt2',
+        preview: 'preview.gif',
+        preset: { rate: 100 },
+      })),
+      makeRelFile('431960/3113976001/preview.gif', 'GIF89aGALAXY', 'image/gif'),
+    ]);
+
+    const dianyao = res.items.find((x) => x.workshopId === '2815886475');
+    expect(dianyao?.kind).toBe('image');
+    const dianyaoPrimary = await dianyao!.loadPrimary();
+    expect(dianyaoPrimary?.name).toBe('9P{9F%M3@DYBNET(R8Y@%SV.gif');
+    expect(await dianyaoPrimary!.blob.text()).toBe('GIF89aREALANIMATION');
+
+    const landscape = res.items.find((x) => x.workshopId === '2633883145');
+    expect(landscape?.kind).toBe('scene');
+    const landscapePrimary = await landscape!.loadPrimary();
+    expect(landscapePrimary?.name).toBe('1174318.png');
+
+    const galaxy = res.items.find((x) => x.workshopId === '3113976001');
+    expect(galaxy?.kind).toBe('image');
+    const galaxyPrimary = await galaxy!.loadPrimary();
+    expect(galaxyPrimary?.name).toBe('preview.gif');
+  });
+});

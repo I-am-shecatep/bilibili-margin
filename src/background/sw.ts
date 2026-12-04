@@ -99,8 +99,8 @@ async function handleApp(m: AppMessage): Promise<unknown> {
 
 type OpenVideoTabMessage = { margin: 'open-video-tab'; bvid: string };
 
-chrome.runtime.onMessage.addListener((m: FpMessage | AppMessage | SponsorMessage | HistoryMessage | WeatherLocationMessage | OpenVideoTabMessage | SettingsWrite | { margin: 'claim-update-reminder' } | { margin: 'open-release-check' } | { margin: 'open-release-page'; url?: unknown }, sender, reply) => {
-  if (!m || !['app', 'fp', 'sponsor', 'privacy', 'weather-location', 'settings', 'claim-update-reminder', 'open-video-tab', 'open-release-check', 'open-release-page'].includes(m.margin)) return;
+chrome.runtime.onMessage.addListener((m: FpMessage | AppMessage | SponsorMessage | HistoryMessage | WeatherLocationMessage | OpenVideoTabMessage | SettingsWrite | { margin: 'claim-update-reminder' } | { margin: 'open-release-check' } | { margin: 'open-release-page'; url?: unknown } | { margin: 'open-wallpaper-manager' }, sender, reply) => {
+  if (!m || !['app', 'fp', 'sponsor', 'privacy', 'weather-location', 'settings', 'claim-update-reminder', 'open-video-tab', 'open-release-check', 'open-release-page', 'open-wallpaper-manager'].includes(m.margin)) return;
   if (!trustedSender(sender, chrome.runtime.id)) { reply({ ok: false, error: '消息来源无效' }); return; }
   if (m.margin === 'settings') {
     writeSettings(m).then(settings => reply({ settings }), () => reply({ ok: false }));
@@ -116,6 +116,12 @@ chrome.runtime.onMessage.addListener((m: FpMessage | AppMessage | SponsorMessage
   }
   if (m.margin === 'open-release-check') {
     chrome.tabs.create({ url: chrome.runtime.getURL('popup.html#release-check') })
+      .then(() => reply({ ok: true }), () => reply({ ok: false }));
+    return true;
+  }
+  if (m.margin === 'open-wallpaper-manager') {
+    const url = chrome.runtime.getURL('wallpaper.html');
+    chrome.tabs.create({ url })
       .then(() => reply({ ok: true }), () => reply({ ok: false }));
     return true;
   }

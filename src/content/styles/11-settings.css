@@ -20,8 +20,8 @@
 .stg-mod-filter[aria-pressed="true"] { background: var(--chip); border-color: var(--accent); color: var(--ink); }
 .stg-mod-count { padding: 0 5px; border-radius: 999px; background: var(--chip); font: 500 11px/1.6 var(--mono); }
 
-.stg-body { display: grid; grid-template-columns: 168px minmax(0, 1fr); min-height: 0; padding: 0; overflow-y: auto; }
-.stg-nav { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 24px; border-right: 1px solid var(--line); }
+.stg-body { display: grid; grid-template-columns: 168px minmax(0, 1fr); min-height: 0; padding: 0; overflow-y: auto; background: linear-gradient(90deg, transparent 0 168px, var(--line) 168px 169px, transparent 169px); }
+.stg-nav { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 24px; }
 .stg-nav button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 12px; border-radius: 10px; color: var(--muted); font: 500 13px/1.4 var(--sans); transition: background .15s var(--ease-out), color .15s var(--ease-out); }
 .stg-nav button:hover { background: var(--chip); color: var(--ink); }
 .stg-nav button { position: relative; z-index: 1; }
@@ -70,10 +70,15 @@
   .stg-head { grid-template-columns: minmax(0, 1fr) auto; }
   .stg-head .sheet-x { grid-column: 2; grid-row: 1; justify-self: end; }
   .stg-search, .stg-mod-filter { grid-row: 2; }
-  .stg-body { grid-template-columns: 1fr; grid-template-rows: max-content auto; }
-  .stg-nav { position: sticky; top: 0; z-index: 1; background: var(--surface); flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+  .stg-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content auto; background: none; }
+  .stg-nav { position: sticky; top: 0; z-index: 1; background: var(--surface); flex-direction: row; overflow-x: auto; border-bottom: 1px solid var(--line); padding: 8px 12px; }
   .stg-nav button { white-space: nowrap; }
-  .stg-main { padding: 4px 18px 48px; }
+  .stg-main { min-width: 0; padding: 4px 18px 48px; }
+  .stg-main .row:has(.seg) { flex-wrap: wrap; }
+  .stg-main .seg { overflow-x: auto; scrollbar-width: none; }
+}
+@media (max-width: 480px) {
+  .stg-main .seg-opt { padding: 6px 9px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stg-nav button, .stg-search { transition: none; }

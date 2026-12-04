@@ -68,7 +68,7 @@ try {
           const track = app?.querySelector('.ts-c');
           if (!track || app.dataset.glass !== glass) return false;
           const filter = getComputedStyle(track).backdropFilter;
-          return glass === 'liquid' ? filter.includes('url(') : glass === 'flat' ? filter === 'none' : filter.includes('blur(16px)');
+          return glass === 'liquid' ? filter.includes('url(') : glass === 'flat' ? filter === 'none' : filter.includes('blur(10px)');
         }, { host, glass });
         await page.waitForTimeout(450);
         const material = await button.evaluate(button => {

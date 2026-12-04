@@ -10,6 +10,17 @@ await rm('dist-firefox', { recursive: true, force: true });
 await cp('dist', 'dist-firefox', { recursive: true });
 const m = JSON.parse(await readFile('dist-firefox/manifest.json', 'utf8'));
 m.background = { scripts: ['background.js'] };
+// Firefox MV3 不支持 Chromium 的 manifest.sandbox / content_security_policy.sandbox（Scene 壁纸在 Firefox 自动走 4K 微动回退）
+delete m.sandbox;
+const sceneRendererFiles = ['wallpaper-sandbox.html', 'wallpaperSandbox.js'];
+for (const group of m.web_accessible_resources ?? []) {
+  group.resources = group.resources.filter(file => !sceneRendererFiles.includes(file));
+}
+for (const file of sceneRendererFiles) await rm('dist-firefox/' + file);
+if (m.content_security_policy && typeof m.content_security_policy === 'object') {
+  delete m.content_security_policy.sandbox;
+  if (!Object.keys(m.content_security_policy).length) delete m.content_security_policy;
+}
 m.browser_specific_settings = {
   gecko: {
     id: 'margin@jiuyang5354.github.io',

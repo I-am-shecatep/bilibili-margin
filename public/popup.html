@@ -11,13 +11,21 @@
   h1{margin:0;font:600 20px/1 "Noto Serif SC","Songti SC",serif;letter-spacing:.04em}
   .sub{margin:6px 0 18px;font:10px/1 ui-monospace,Menlo,monospace;letter-spacing:.22em;color:var(--muted)}
   .row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
-  .sw{position:relative;width:40px;height:24px;border-radius:99px;background:var(--chip);border:1px solid var(--line);cursor:pointer;transition:background .2s}
-  .sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0 / .25);transition:transform .2s}
-  .sw[aria-checked=true]{background:var(--accent);border-color:transparent}
+  .sw{position:relative;width:40px;height:24px;border-radius:99px;background:var(--chip);border:1px solid var(--line);cursor:pointer;transition:background .2s,box-shadow .2s}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#fff,#f3f3f5);box-shadow:inset 0 1px 0.5px #fff,0 1px 3px rgb(0 0 0 / .24);transition:transform .22s cubic-bezier(.34,1.36,.5,1),width .16s}
+  .sw:active::after{width:22px}
+  .sw[aria-checked=true]{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 88%,#fff 12%),color-mix(in srgb,var(--accent) 92%,#000 8%));border-color:transparent;box-shadow:inset 0 1px 2px rgb(0 0 0 / .16),inset 0 -1px 0 rgb(255 255 255 / .24)}
   .sw[aria-checked=true]::after{transform:translateX(16px)}
+  .sw[aria-checked=true]:active::after{transform:translateX(12px)}
   .seg{display:flex;padding:3px;border-radius:10px;background:var(--chip)}
-  .seg button{border:0;background:none;color:var(--muted);font:inherit;padding:4px 10px;border-radius:7px;cursor:pointer}
-  .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .12)}
+  .seg button{border:0;background:none;color:var(--muted);font:inherit;padding:4px 10px;border-radius:7px;cursor:pointer;transition:color .15s,background-color .15s}
+  .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:inset 0 1px 0 rgb(255 255 255 / .55),0 1px 3px rgb(0 0 0 / .14)}
+  .row-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .row-copy small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+  .act-btn{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 82%,#fff 18%),color-mix(in srgb,var(--accent) 90%,#000 10%));color:#fff;font:600 12px/1 inherit;height:28px;padding:0 13px;border-radius:999px;cursor:pointer;white-space:nowrap;box-shadow:inset 0 1px .5px rgb(255 255 255 / .46),inset 0 -1px 1.5px rgb(0 0 0 / .22),0 2px 6px color-mix(in srgb,var(--accent) 28%,rgb(0 0 0 / .18));transition:filter .16s,transform .14s}
+  .act-btn:hover{filter:brightness(1.07)}
+  .act-btn:active{transform:scale(.96);filter:brightness(.95)}
+  .act-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .upd{display:none;margin:0 0 14px;padding:10px 12px;border-radius:10px;background:rgb(0 174 236 / .1);color:var(--ink);text-decoration:none;font-size:12px}
   .upd b{color:var(--accent);font:600 11px/1 ui-monospace,Menlo,monospace;margin-left:4px}
   .upd.on{display:block}
@@ -34,6 +42,7 @@
   <div class="row"><span>其他页面重设计</span><button class="sw" id="watch" role="switch" aria-checked="true" aria-label="其他页面重设计"></button></div>
   <details><summary>按页面重设计</summary><div id="pages"></div></details>
   <div class="row"><span>主题</span><div class="seg" id="theme"><button data-v="auto">自动</button><button data-v="light">亮</button><button data-v="dark">暗</button></div></div>
+  <div class="row"><div class="row-copy"><span>动态壁纸库</span><small id="wpSub">本地视频 / Steam 431960</small></div><button type="button" class="act-btn" id="openWallpaper">打开</button></div>
   <div class="foot">非 B 站官方扩展 · 设置即时生效</div>
   <script src="popup.js"></script>
 </body>

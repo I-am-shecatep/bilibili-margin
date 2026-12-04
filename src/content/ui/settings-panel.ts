@@ -1,5 +1,6 @@
 import type { BgMode, ClassicSource, HomeBit, HomeSection, Settings, ShaderId, Theme } from '../../shared/settings';
 import { BG_IMAGE_KEY, clampPaletteSpeed, cleanFont, DEFAULTS, HOME_BITS, HOME_SECTION_NAMES, REDESIGN_PAGES, REDESIGN_LABELS, normalizeHomeOrder, replaceSettings, sanitizeSettings, saveSettings } from '../../shared/settings';
+import { BG_WALLPAPER_SUMMARY_KEY, clampWallpaperBlur, clampWallpaperRate, WALLPAPER_RATES, type WallpaperFit, type WallpaperRotate, type WallpaperSummary } from '../../shared/wallpaper';
 import { sanitizeActivity } from '../../shared/activity';
 import { exportActivity, importActivity } from '../footprint/store';
 import { compressImage } from '../bg/background';
@@ -60,8 +61,19 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
 
   const theme = segmented<Theme>([['auto', '跟随系统'], ['light', '亮色'], ['dark', '暗色']], s0.theme, (v) => save({ theme: v }));
   const searchStyle = segmented<Settings['searchStyle']>([['classic', '旧版'], ['new', '新版']], s0.searchStyle, (v) => { save({ searchStyle: v }); paintDeps(); });
-  const accent = segmented<Settings['accent']>([['classic','经典'],['blue','哔哩蓝'],['pink','哔哩粉']],s0.accent,(accent) => save({ accent }));
-  const glass = segmented<Settings['glass']>([['soft','柔和磨砂'],['liquid','液态折射'],['flat','简洁平面']],s0.glass,(glass) => save({ glass }));
+  type GlassChoice = 'soft' | 'clear' | 'prism' | 'flat';
+  const glassChoiceOf = (s: Pick<Settings, 'glass' | 'glassPreset'>): GlassChoice =>
+    s.glass === 'flat' ? 'flat'
+      : s.glass === 'liquid' && s.glassPreset === 'prism' ? 'prism'
+        : s.glass === 'liquid' && s.glassPreset === 'clear' ? 'clear'
+          : 'soft';
+  const glassPatch = (choice: GlassChoice): Pick<Settings, 'glass' | 'glassPreset'> =>
+    choice === 'flat' ? { glass: 'flat', glassPreset: 'clear' }
+      : choice === 'clear' ? { glass: 'liquid', glassPreset: 'clear' }
+        : choice === 'prism' ? { glass: 'liquid', glassPreset: 'prism' }
+          : { glass: 'soft', glassPreset: 'clear' };
+  const accent = segmented<Settings['accent']>([['classic','经典'],['blue','哔哩蓝'],['pink','哔哩粉'],['wallpaper','随壁纸']],s0.accent,(accent) => save({ accent }));
+  const glass = segmented<GlassChoice>([['soft','柔和磨砂'],['clear','Apple 极清'],['prism','强折射棱镜'],['flat','简洁平面']], glassChoiceOf(s0), (choice) => { save(glassPatch(choice)); paintDeps(); });
   const watch = toggle(s0.watch, '其他页面重设计', (v) => { save({ watch: v }); paintDeps(); });
   const preview = toggle(s0.hoverPreview, '悬停预览', (v) => save({ hoverPreview: v }));
   const intro = toggle(s0.intro, '开场动画', (v) => save({ intro: v }));
@@ -326,8 +338,23 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   const jumpT = toggle(s0.danmakuJump, '弹幕跳转建议', (v) => save({ danmakuJump: v }));
   const airT = toggle(s0.danmakuAirborne, '弹幕空降', (v) => save({ danmakuAirborne: v }));
 
-  const mode = segmented<BgMode>([['random', '随机'], ['fixed', '固定'], ['image', '图片'], ['off', '关闭']], s0.bg.mode, (v) => {
+  let wpSummary: WallpaperSummary | null = null;
+  const openWallpaperManager = async () => {
+    const res = await chrome.runtime.sendMessage({ margin: 'open-wallpaper-manager' }).catch(() => null);
+    if (!res?.ok) say('无法打开动态壁纸库，请重试');
+  };
+  const mode = segmented<BgMode>([['random', '随机'], ['fixed', '固定'], ['image', '图片'], ['wallpaper', '动态壁纸'], ['off', '关闭']], s0.bg.mode, (v) => {
     if (v === 'image') { file.click(); return; }
+    if (v === 'wallpaper') {
+      if (!wpSummary?.count) {
+        mode.set(get().bg.mode);
+        say('请先在动态壁纸库导入视频或 Steam 431960 壁纸');
+        void openWallpaperManager();
+        return;
+      }
+      save({ bg: { mode: 'wallpaper', wallpaperId: get().bg.wallpaperId || wpSummary.activeId } });
+      return;
+    }
     save({ bg: { mode: v } });
   });
   const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': '背景样式' });
@@ -396,6 +423,26 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   paintPool();
   const intensity = rangeSlider(s0.bg.intensity, (n) => `${Math.round(n * 100)}%`, (v) => save({ bg: { intensity: v } }), '背景强度',
     (v) => dispatchEvent(new CustomEvent('margin:bg-intensity', { detail: v })));
+  const wpBlur = stepSlider([0, 2, 4, 6, 8, 12, 16, 20, 24], clampWallpaperBlur(s0.bg.blur), (n) => (n ? `${n}px` : '清晰'), (v) => {
+    dispatchEvent(new CustomEvent('margin:bg-blur', { detail: v }));
+    save({ bg: { blur: v } });
+  }, '背景模糊度');
+  const wpFit = segmented<WallpaperFit>([['cover', '铺满裁切'], ['contain', '完整显示']], s0.bg.fit === 'contain' ? 'contain' : 'cover', (v) => save({ bg: { fit: v } }));
+  const wpRate = segmented<string>(WALLPAPER_RATES.map((r) => [String(r), `${r}×`]), String(clampWallpaperRate(s0.bg.rate)), (v) => save({ bg: { rate: Number(v) } }));
+  const wpRotate = segmented<WallpaperRotate>([['off', '关闭'], ['visit', '每次进页'], ['5m', '5分'], ['15m', '15分'], ['30m', '30分']], s0.bg.rotate ?? 'off', (v) => save({ bg: { rotate: v } }));
+  const wpOpenBtn = h('button', { type: 'button', class: 'ghost small', onclick: () => void openWallpaperManager() }, icon(ICONS.play), h('span', {}, '打开动态壁纸库'));
+  const wpStatText = h('small', {}, '支持本地 MP4 / WebM / GIF 与 Steam Wallpaper Engine（431960）');
+  const refreshWpSummary = (raw: unknown) => {
+    wpSummary = raw && typeof raw === 'object' ? (raw as WallpaperSummary) : null;
+    wpStatText.textContent = wpSummary?.count
+      ? `已导入 ${wpSummary.count} 项${wpSummary.activeTitle ? ` · 当前：${wpSummary.activeTitle}` : ''}`
+      : '支持本地 MP4 / WebM / GIF 与 Steam Wallpaper Engine（431960）';
+    drawers.forEach((f) => f(get()));
+  };
+  void chrome.storage.local.get(BG_WALLPAPER_SUMMARY_KEY).then((r) => refreshWpSummary(r[BG_WALLPAPER_SUMMARY_KEY])).catch(() => {});
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[BG_WALLPAPER_SUMMARY_KEY]) refreshWpSummary(changes[BG_WALLPAPER_SUMMARY_KEY].newValue);
+  });
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': '选择背景图片' });
   file.addEventListener('change', async () => {
     const f = file.files?.[0];
@@ -679,7 +726,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
 
   sheet.section('appearance', '外观', '配色、质感、字体和背景。',
     row('强调色', '按钮、选中态和关键数字的主题色', accent),
-    row('界面质感', '柔和磨砂、液态折射或简洁平面', glass),
+    row('界面质感', '柔和磨砂、Apple 极清、强折射棱镜或简洁平面', glass),
     row('封面悬停预览', '鼠标停留半秒后静音播放', preview),
     row('控件动效', '按钮、面板、三连和卡片过渡；背景与天气独立设置', effects),
     row('减少动画', '暂停背景、天气、悬停和开场动画，固定账号工牌；系统减少动态效果始终生效', reduceM),
@@ -700,6 +747,9 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('动态自动刷新', '停在动态页顶部时检测到新动态自动刷新；关闭后仅弹出新动态提示胶囊', feedAutoT),
     sub('背景'),
     block('模式', '随机：每次打开换一款，不连续重复', mode),
+    h('div', { class: 'row' },
+      h('div', { class: 'row-label' }, h('span', {}, '动态壁纸库'), wpStatText),
+      wpOpenBtn),
     block('样式', null, swatches),
     drawer('随机范围', s => { const n = s.bg.pool?.length ?? 0; return n ? `${n} / ${SHADER_IDS.length} 款` : '全部'; },
       h('p', { class: 'sd-note' }, '随机模式只在点亮的样式里挑；太花的点掉就不会再随机到'), poolBox),
@@ -709,7 +759,12 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
         h('div', { class: 'row-label' }, h('span', {}, '自定义图片'), h('small', {}, '压缩后只保存在本机')),
         upload, file),
       block('图片链接', '粘贴 HTTPS 图片直链。应用后由浏览器加载，图片服务会收到请求 IP。',
-        h('div', { class: 'city-box' }, h('div', { class: 'city-row' }, imageUrl, previewUrl, applyUrl), imageNote, imagePreview))));
+        h('div', { class: 'city-box' }, h('div', { class: 'city-row' }, imageUrl, previewUrl, applyUrl), imageNote, imagePreview))),
+    drawer('动态壁纸与 Steam 431960', () => (wpSummary?.count ? `${wpSummary.count} 项` : '未导入'),
+      block('背景模糊度', '作用于动态壁纸与自定义图片，减轻杂乱画面对文字的干扰', wpBlur),
+      block('画面适配', '铺满裁切会填满整个视口；完整显示保留画面全貌', wpFit),
+      block('播放速度', '动态视频与 Scene 微动效的播放速率（切页或视频全屏时自动暂停省电）', wpRate),
+      block('多壁纸轮播', '在已加入轮播的动态壁纸间自动切换', wpRotate)));
 
   sheet.section('home', '首页', '首页显示什么、怎么排。',
     row('搜索框', '关掉后用顶栏的小搜索框', searchT),
@@ -826,11 +881,12 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   };
   const bindings: [HTMLElement, ...Preference[]][] = [
     [enabledT, 'enabled'], [watch, 'watch'], [pages, 'pageOff'], [theme, 'theme'], [msgT, 'msgRemind'],
-    [accent, 'accent'], [glass, 'glass'], [preview, 'hoverPreview'], [effects, 'uiEffects'], [reduceM, 'reduceMotion'], [intro, 'intro'],
+    [accent, 'accent'], [glass, 'glass', 'glassPreset'], [preview, 'hoverPreview'], [effects, 'uiEffects'], [reduceM, 'reduceMotion'], [intro, 'intro'],
     [fontS, 'titleFont'], [fontIn, 'bodyFont'], [monoT, 'monoNum'], [zoomS, 'zoom'], [radS, 'radius'],
     [favD, 'favDirect'], [favCols, 'favColumns'], [idD, 'idDrag'], [followListT, 'feedFollowList'], [feedLayout, 'feedLayout'],
     [dfsS, 'dynamicSize'], [feedAutoT, 'feedAutoRefresh'], [mode, { bg: 'mode' }], [swatches, { bg: 'shader' }],
     [poolBox, { bg: 'pool' }], [intensity, { bg: 'intensity' }],
+    [wpBlur, { bg: 'blur' }], [wpFit, { bg: 'fit' }], [wpRate, { bg: 'rate' }], [wpRotate, { bg: 'rotate' }],
     [searchT, { homeHide: ['search'] }], [dateT, { homeHide: ['date'] }], [refreshT, { homeHide: ['refresh'] }],
     [foot, 'footprint'], [wxT, 'weather'], [cardBits, { homeHide: CARD_BITS.map(([bit]) => bit) }],
     [cols, 'cols'], [homeDefaultTab, 'homeDefaultTab'], [classicSources, 'classicSources'], [homeWidth, 'homeWidth'],
@@ -948,7 +1004,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       radS.set(String(s.radius));
       cfsS.set(String(s.commentSize));
       accent.set(s.accent);
-      glass.set(s.glass);
+      glass.set(glassChoiceOf(s));
       hoverT.setAttribute('aria-checked', String(s.headHover));
       labelsT.setAttribute('aria-checked', String(s.headLabels));
       headerStaticT.setAttribute('aria-checked', String(s.headerStatic));
@@ -967,6 +1023,10 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       views.set(s.filters.minViews);
       dur.set(String(s.filters.minDuration));
       intensity.set(s.bg.intensity);
+      wpBlur.set(clampWallpaperBlur(s.bg.blur));
+      wpFit.set(s.bg.fit === 'contain' ? 'contain' : 'cover');
+      wpRate.set(String(clampWallpaperRate(s.bg.rate)));
+      wpRotate.set(s.bg.rotate ?? 'off');
       mode.set(s.bg.mode);
       paintSwatches(s);
       paintDeps();

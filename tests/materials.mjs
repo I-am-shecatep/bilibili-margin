@@ -49,7 +49,7 @@ try{
  await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.waitForFunction(()=>!!document.querySelector('[data-material="lens"]')?.style.backdropFilter.includes('url('));await page.waitForTimeout(600);
  check('lens uses three slight RGB displacement passes',await page.evaluate(()=>document.querySelector('filter[id^="lg-"] feBlend')&&[...document.querySelectorAll('filter[id^="lg-"]')].some(f=>f.querySelectorAll('feDisplacementMap').length===3)));
  check('gradient rim uses independent red and blue axes',await page.evaluate(()=>[...document.querySelectorAll('feDisplacementMap')].some(el=>el.getAttribute('yChannelSelector')==='B')));
- check('upload uses glass tint rather than opaque theme button',await page.locator('.upload').evaluate(el=>getComputedStyle(el).backgroundColor.includes('0.72')));
+ check('upload uses glass tint rather than opaque theme button',await page.locator('.upload').evaluate(el=>{const s=getComputedStyle(el);const m=s.backgroundColor.match(/(?:\/\s*([0-9.]+)\)|rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\))/);const a=m?Number(m[1]??m[2]):1;return a>0&&a<1&&s.backdropFilter!=='none';}));
  await page.evaluate(()=>{window.mapChanges=0;new MutationObserver(rs=>window.mapChanges+=rs.length).observe(document.querySelector('svg[data-margin-glass-filters]'),{subtree:true,attributes:true,attributeFilter:['href']});});await page.waitForTimeout(500);
  check('settled controls do not rebuild displacement maps while idle',await page.evaluate(()=>window.mapChanges===0));
  check('text and thumbnails do not receive turbulence filter',await page.locator('.gf-label').first().evaluate(el=>getComputedStyle(el).filter==='none'));

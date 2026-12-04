@@ -5,7 +5,9 @@
  * Shadow DOM，导致 j/k/d/u/gg/G 失效。
  * 这里在 `document.body` 放入一个不可见的占位高度同步器，并建立防回环的双向滚动桥：
  * - `.app` 仍是主滚动容器，原有 `app.scrollTop` 读写与鼠标滚轮零延迟；
- * - 外部扩展滚动 `document.scrollingElement`（`html`）时同步驱动 `.app.scrollTop`。
+ * - 外部扩展滚动 `document.scrollingElement`（`html`）时立刻同步驱动 `.app.scrollTop`；
+ * - `.app` 高频滚轮/触控板滚动期间不逐帧写 `html.scrollTop`（避免每帧强制回流原站文档），
+ *   滚动停顿 36ms 后一次对齐 `html.scrollTop`，保证 Vimium 接管零偏差。
  */
 export const SCROLL_SPACER_ID = 'margin-scroll-spacer';
 
@@ -16,10 +18,12 @@ export function attachTakeoverScrollBridge(app: HTMLElement): () => void {
   spacer.id = SCROLL_SPACER_ID;
   spacer.setAttribute('aria-hidden', 'true');
   spacer.setAttribute('data-margin-ext', '');
-  spacer.style.cssText = 'display:block!important;position:static;width:1px;height:0;min-height:0;margin:0;padding:0;border:0;pointer-events:none;visibility:hidden;contain:strict';
+  spacer.style.cssText = 'display:block!important;position:static;width:1px;height:0;min-height:0;margin:0;padding:0;border:0;pointer-events:none;visibility:hidden;contain:strict;overflow-anchor:none';
 
   let disposed = false;
   let heightFrame = 0;
+  let syncHtmlTimer = 0;
+  let lastSyncAt = 0;
   let lastHeight = -1;
   let lastWrittenHtmlTop: number | null = null;
   let lastWrittenAppTop: number | null = null;
@@ -48,19 +52,38 @@ export function attachTakeoverScrollBridge(app: HTMLElement): () => void {
     });
   };
 
-  const onAppScroll = () => {
+  const flushAppToHtml = () => {
+    syncHtmlTimer = 0;
     if (disposed) return;
+    lastSyncAt = performance.now();
     const top = Math.round(app.scrollTop);
-    if (lastWrittenAppTop !== null && Math.abs(top - lastWrittenAppTop) <= 1) {
-      lastWrittenAppTop = null;
-      return;
-    }
-    lastWrittenAppTop = null;
     syncHeight();
     if (Math.abs(de.scrollTop - top) > 0.5) {
       de.scrollTop = top;
       lastWrittenHtmlTop = Math.round(de.scrollTop);
     }
+  };
+
+  const onAppScroll = () => {
+    if (disposed) return;
+    if (lastWrittenAppTop !== null) {
+      const top = Math.round(app.scrollTop);
+      const matched = Math.abs(top - lastWrittenAppTop) <= 1;
+      lastWrittenAppTop = null;
+      if (matched) return;
+    }
+    const now = performance.now();
+    if (!syncHtmlTimer && now - lastSyncAt > 80) {
+      flushAppToHtml();
+      return;
+    }
+    clearTimeout(syncHtmlTimer);
+    syncHtmlTimer = window.setTimeout(flushAppToHtml, 48);
+  };
+  const onAppScrollEnd = () => {
+    if (disposed || !syncHtmlTimer) return;
+    clearTimeout(syncHtmlTimer);
+    flushAppToHtml();
   };
 
   const onWindowScroll = () => {
@@ -71,6 +94,8 @@ export function attachTakeoverScrollBridge(app: HTMLElement): () => void {
       return;
     }
     lastWrittenHtmlTop = null;
+    clearTimeout(syncHtmlTimer);
+    syncHtmlTimer = 0;
     if (Math.abs(app.scrollTop - top) <= 0.5) return;
     app.scrollTop = top;
     lastWrittenAppTop = Math.round(app.scrollTop);
@@ -83,20 +108,23 @@ export function attachTakeoverScrollBridge(app: HTMLElement): () => void {
 
   const ro = new ResizeObserver(scheduleHeight);
   ro.observe(app);
-  const observeChildren = () => {
-    for (const child of app.children) {
-      if (child instanceof HTMLElement && !child.classList.contains('bg')) ro.observe(child);
-    }
+  const observeChild = (child: Node) => {
+    if (child instanceof HTMLElement && !child.classList.contains('bg')) ro.observe(child);
   };
-  observeChildren();
+  for (const child of app.children) observeChild(child);
 
-  const mo = new MutationObserver(() => {
-    observeChildren();
+  const mo = new MutationObserver(records => {
+    for (const record of records) {
+      if (record.target !== app) continue;
+      for (const node of record.removedNodes) if (node instanceof HTMLElement) ro.unobserve(node);
+      for (const node of record.addedNodes) observeChild(node);
+    }
     scheduleHeight();
   });
   mo.observe(app, { childList: true, subtree: true });
 
   app.addEventListener('scroll', onAppScroll, { passive: true });
+  app.addEventListener('scrollend', onAppScrollEnd, { passive: true });
   window.addEventListener('scroll', onWindowScroll, { passive: true });
   window.addEventListener('resize', scheduleHeight, { passive: true });
 
@@ -107,9 +135,11 @@ export function attachTakeoverScrollBridge(app: HTMLElement): () => void {
     if (disposed) return;
     disposed = true;
     if (heightFrame) cancelAnimationFrame(heightFrame);
+    clearTimeout(syncHtmlTimer);
     ro.disconnect();
     mo.disconnect();
     app.removeEventListener('scroll', onAppScroll);
+    app.removeEventListener('scrollend', onAppScrollEnd);
     window.removeEventListener('scroll', onWindowScroll);
     window.removeEventListener('resize', scheduleHeight);
     document.removeEventListener('DOMContentLoaded', mountSpacer);

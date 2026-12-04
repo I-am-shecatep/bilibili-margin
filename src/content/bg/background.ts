@@ -1,6 +1,14 @@
 import { introActive, onIntroEnd } from '../intro-gate';
 import type { Background, ShaderId } from '../../shared/settings';
 import { BG_IMAGE_KEY } from '../../shared/settings';
+import {
+  clampWallpaperBlur,
+  clampWallpaperRate,
+  isWallpaperAccent,
+  type ParentToStageMessage,
+  type StageConfig,
+  type StageToParentMessage,
+} from '../../shared/wallpaper';
 import { PALETTES, SHADER_IDS } from './shaders';
 import type { FluxField } from './flux';
 import { setupQuad, ShaderProgram } from './program';
@@ -16,6 +24,14 @@ export class BackgroundLayer {
   readonly el = h('div', { class: 'bg', 'aria-hidden': 'true' });
   private canvas = h('canvas', {});
   private img = h('div', { class: 'bg-img' });
+  private wall: HTMLIFrameElement | null = null;
+  private wallReady = false;
+  private wallOrigin = '';
+  private wallWake: AbortController | null = null;
+  private wallScroll: AbortController | null = null;
+  private scrollPaused = false;
+  private scrollTimer = 0;
+  private lastWallPlayback = '';
   private gl: WebGLRenderingContext | null = null;
   private prog: ShaderProgram | null = null;
   private raf = 0;
@@ -55,12 +71,31 @@ export class BackgroundLayer {
       this.el.style.setProperty('--bg-o', String(value));
       if (this.lensEl) this.redraw();
     });
-    document.addEventListener('visibilitychange', () => (document.hidden ? this.stop() : this.loop()));
-    addEventListener('pagehide', (event) => { if (!event.persisted) this.disposeShader(); });
+    addEventListener('margin:bg-blur', (e) => {
+      const blur = clampWallpaperBlur((e as CustomEvent<number>).detail);
+      if (!this.cfg) return;
+      this.cfg = { ...this.cfg, blur };
+      this.applyImageOptics(blur);
+      this.sendWallConfig();
+    });
+    window.addEventListener('message', this.onWallMessage);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.stop();
+      else this.loop();
+      this.sendWallPause();
+    });
+    addEventListener('pagehide', (event) => {
+      this.unmountWall();
+      if (!event.persisted) this.disposeShader();
+    });
+    addEventListener('pageshow', (event) => {
+      if (event.persisted && this.cfg?.mode === 'wallpaper') this.mountWall();
+    });
     new ResizeObserver(([e]) => { this.size = { w: e.contentRect.width, h: e.contentRect.height }; this.resize(); }).observe(this.el);
     onMotionChange(() => {
       this.stop();
       this.syncLens();
+      this.sendWallPause();
       if (this.cfg?.mode === 'random' || this.cfg?.mode === 'fixed') {
         if (reducedMotion()) { this.kFrom = this.kTo = this.theme === 'dark' ? 1 : 0; this.kT0 = 0; }
         this.draw(performance.now());
@@ -99,6 +134,14 @@ export class BackgroundLayer {
     this.theme = theme;
     this.el.dataset.mode = cfg.mode;
     this.el.style.setProperty('--bg-o', String(cfg.intensity));
+    this.applyImageOptics(clampWallpaperBlur(cfg.blur));
+    if (cfg.mode === 'wallpaper') {
+      this.disposeShader();
+      this.mountWall();
+      this.sendWallConfig();
+      return;
+    }
+    this.unmountWall();
     if (cfg.mode === 'off' || cfg.mode === 'image') {
       this.disposeShader();
       if (cfg.mode === 'off') return;
@@ -230,7 +273,7 @@ export class BackgroundLayer {
   private hadRect = false;
 
   private draw(now: number, moveOnly = false): void {
-    if (!this.gl || !this.prog || this.cfg.mode === 'off' || this.cfg.mode === 'image') return;
+    if (!this.gl || !this.prog || this.cfg.mode === 'off' || this.cfg.mode === 'image' || this.cfg.mode === 'wallpaper') return;
     const gl = this.gl, w = this.canvas.width, hh = this.canvas.height;
     const still = reducedMotion();
     const t = still ? 12 : (now - this.start) / 1000;
@@ -362,13 +405,153 @@ export class BackgroundLayer {
   private refreshMs = 1000 / 60;
 
   /**
-   * 全屏等背景不可见的场景暂停；可见时播放、滚动和抽屉不暂停背景。
+   * 全屏等背景不可见的场景暂停。
    */
   private holds = new Set<string>();
   hold(reason: string, on: boolean): void {
     if (on === this.holds.has(reason)) return;
     if (on) { this.holds.add(reason); this.stop(); }
     else { this.holds.delete(reason); this.loop(); }
+    this.sendWallPause();
+  }
+
+  private applyImageOptics(blur: number): void {
+    this.el.style.setProperty('--bg-blur', `${blur}px`);
+    this.el.style.setProperty('--bg-scale', blur > 0 ? (1 + blur * 0.005).toFixed(4) : '1');
+  }
+
+  private wallConfig(): StageConfig {
+    return {
+      wallpaperId: this.cfg?.wallpaperId ?? '',
+      blur: clampWallpaperBlur(this.cfg?.blur),
+      fit: this.cfg?.fit === 'contain' ? 'contain' : 'cover',
+      rate: clampWallpaperRate(this.cfg?.rate),
+      rotate: this.cfg?.rotate ?? 'off',
+      ...this.wallPlaybackConfig(),
+    };
+  }
+
+  private wallPlaybackConfig(): Pick<StageConfig, 'paused' | 'reducedMotion' | 'fpsCap'> {
+    return {
+      paused: document.hidden || this.holds.size > 0 || this.scrollPaused,
+      reducedMotion: reducedMotion(),
+      fpsCap: this.capMs ? Math.min(24, 1000 / this.capMs) : undefined,
+    };
+  }
+
+  private postToWall(msg: ParentToStageMessage): void {
+    if (!this.wall?.contentWindow || !this.wallReady || !this.wallOrigin) return;
+    try { this.wall.contentWindow.postMessage(msg, this.wallOrigin); }
+    catch { /* ignore */ }
+  }
+
+  private sendWallConfig(): void {
+    if (this.cfg?.mode !== 'wallpaper' || !this.wallReady) return;
+    const config = this.wallConfig();
+    this.lastWallPlayback = `${config.paused}:${config.reducedMotion}:${config.fpsCap ?? ''}`;
+    this.postToWall({ margin: 'wp-config', config });
+  }
+
+  private sendWallPause(): void {
+    if (this.cfg?.mode !== 'wallpaper' || !this.wallReady) return;
+    const next = this.wallPlaybackConfig();
+    const key = `${next.paused}:${next.reducedMotion}:${next.fpsCap ?? ''}`;
+    if (key === this.lastWallPlayback) return;
+    this.lastWallPlayback = key;
+    this.postToWall({ margin: 'wp-pause', ...next });
+  }
+
+  private onWallMessage = (event: MessageEvent<StageToParentMessage>): void => {
+    if (!this.wall || event.source !== this.wall.contentWindow || event.origin !== this.wallOrigin) return;
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.margin === 'wp-ready') {
+      this.wallReady = true;
+      this.lastWallPlayback = '';
+      this.sendWallConfig();
+    } else if (data.margin === 'wp-state') {
+      if (this.cfg?.mode === 'wallpaper') {
+        this.el.dataset.mode = data.status === 'empty' ? 'off' : 'wallpaper';
+        if (data.status === 'paused' && data.reason === 'autoplay') this.armWallWake();
+        else if (data.status === 'playing') this.disarmWallWake();
+      }
+    } else if (data.margin === 'wp-accent' && isWallpaperAccent(data.colors)) {
+      dispatchEvent(new CustomEvent('margin:wallpaper-accent', { detail: data.colors }));
+    }
+  };
+
+  private mountWall(): void {
+    if (this.wall) return;
+    const stageUrl = chrome.runtime?.getURL?.('wallpaper-stage.html');
+    if (!stageUrl) { this.el.dataset.mode = 'off'; return; }
+    try { this.wallOrigin = new URL(stageUrl).origin; }
+    catch { this.el.dataset.mode = 'off'; return; }
+    this.wallReady = false;
+    this.lastWallPlayback = '';
+    const frame = document.createElement('iframe');
+    frame.className = 'bg-wall';
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    frame.allow = 'autoplay';
+    frame.addEventListener('load', () => {
+      if (this.wall !== frame) return;
+      this.wallReady = true;
+      this.lastWallPlayback = '';
+      this.sendWallConfig();
+    });
+    frame.src = stageUrl;
+    this.wall = frame;
+    this.el.insertBefore(frame, this.img);
+    const scroll = new AbortController();
+    this.wallScroll = scroll;
+    const options = { passive: true, signal: scroll.signal };
+    window.addEventListener('scroll', this.onWallScroll, options);
+    // 接管页的 .app 位于 Shadow DOM，滚动事件不会冒泡到 window。
+    this.el.closest('.app')?.addEventListener('scroll', this.onWallScroll, options);
+  }
+
+  private onWallScroll = (): void => {
+    if (!this.scrollPaused) {
+      this.scrollPaused = true;
+      this.sendWallPause();
+    }
+    clearTimeout(this.scrollTimer);
+    this.scrollTimer = window.setTimeout(() => {
+      this.scrollPaused = false;
+      this.scrollTimer = 0;
+      this.sendWallPause();
+    }, 140);
+  };
+
+  private armWallWake(): void {
+    if (this.wallWake) return;
+    const ac = new AbortController();
+    this.wallWake = ac;
+    const wake = () => {
+      this.disarmWallWake();
+      this.postToWall({ margin: 'wp-wake' });
+    };
+    window.addEventListener('pointerdown', wake, { passive: true, once: true, signal: ac.signal });
+    window.addEventListener('keydown', wake, { passive: true, once: true, signal: ac.signal });
+  }
+
+  private disarmWallWake(): void {
+    this.wallWake?.abort();
+    this.wallWake = null;
+  }
+
+  private unmountWall(): void {
+    this.disarmWallWake();
+    this.wallScroll?.abort();
+    this.wallScroll = null;
+    clearTimeout(this.scrollTimer);
+    this.scrollTimer = 0;
+    this.scrollPaused = false;
+    this.lastWallPlayback = '';
+    if (!this.wall) return;
+    this.wall.remove();
+    this.wall = null;
+    this.wallReady = false;
   }
   /** 帧率上限（v0.43）：首屏之外背景大多被卡片盖住，降到 30fps */
   private capMs = 0;
@@ -379,6 +562,7 @@ export class BackgroundLayer {
     const ms = Math.max(0, ...this.caps.values());
     if (ms === this.capMs) return;
     this.capMs = ms;
+    this.sendWallPause();
     // 取消主动上限后下一帧就恢复，不等旧的 30fps deadline，也不把旧间隔当掉帧。
     this.nextFrame = this.last = 0;
   }

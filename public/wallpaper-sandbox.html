@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>MARGIN WebGL Scene Sandbox</title>
+<style>
+  html, body, #host {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: transparent;
+  }
+  #host { position: fixed; inset: 0; }
+  #host canvas { display: block; width: 100% !important; height: 100% !important; }
+</style>
+</head>
+<body>
+  <div id="host" aria-hidden="true"></div>
+  <script src="wallpaperSandbox.js"></script>
+</body>
+</html>
