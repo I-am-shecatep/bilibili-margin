@@ -6,6 +6,7 @@ import {
   type WallpaperAccent,
   type WallpaperMeta,
   type WallpaperSummary,
+  type WallpaperWebPackage,
 } from '../shared/wallpaper';
 
 const DB_NAME = 'margin-wallpapers';
@@ -19,6 +20,7 @@ export interface WallpaperMediaRecord {
   blob?: Blob;
   thumb?: Blob;
   scenePkg?: Blob;
+  webPackage?: WallpaperWebPackage;
   projectJson?: string;
 }
 
@@ -92,7 +94,7 @@ export async function getWallpaperMedia(id: string): Promise<WallpaperMediaRecor
 
 export async function putWallpaper(
   meta: WallpaperMeta,
-  media: { blob?: Blob; thumb?: Blob; scenePkg?: Blob; projectJson?: string },
+  media: Omit<WallpaperMediaRecord, 'id'>,
 ): Promise<void> {
   const db = await openDb();
   const tx = db.transaction([STORE_META, STORE_MEDIA], 'readwrite');
@@ -102,6 +104,7 @@ export async function putWallpaper(
     blob: media.blob,
     thumb: media.thumb,
     scenePkg: media.scenePkg,
+    webPackage: media.webPackage,
     projectJson: media.projectJson,
   } satisfies WallpaperMediaRecord);
   await txDone(tx);
@@ -126,12 +129,37 @@ export async function repairWallpaperScene(
     reqPromise<WallpaperMeta | undefined>(tx.objectStore(STORE_META).get(id)),
     reqPromise<WallpaperMediaRecord | undefined>(tx.objectStore(STORE_MEDIA).get(id)),
   ]);
-  if (signal.aborted || !meta || meta.workshopId !== workshopId || meta.source !== 'steam-431960' || media?.scenePkg?.size) return false;
+  if (signal.aborted || !meta || meta.workshopId !== workshopId || meta.source !== 'steam-431960' || media?.scenePkg?.size || media?.webPackage) return false;
   tx.objectStore(STORE_META).put({
     ...meta, ...details, kind: 'scene-image', hasScenePkg: true, previewOnly: undefined,
     sceneSourceBytes: scenePkg.size, mime: poster?.type || 'image/webp', size: (poster?.size || 0) + scenePkg.size,
   } satisfies WallpaperMeta);
   tx.objectStore(STORE_MEDIA).put({ id, blob: poster, thumb, scenePkg, projectJson } satisfies WallpaperMediaRecord);
+  await txDone(tx);
+  return true;
+}
+
+/** Upgrade a legacy Web preset cover without changing selection, poster or rotation membership. */
+export async function repairWallpaperWeb(
+  id: string, workshopId: string, webPackage: WallpaperWebPackage, projectJson: string, signal: AbortSignal,
+): Promise<boolean> {
+  const project = JSON.parse(projectJson) as { dependency?: string };
+  const size = Object.values(webPackage.files).reduce((sum, blob) => sum + blob.size, 0);
+  if (!size || webPackage.entry !== 'index.html') return false;
+  const db = await openDb();
+  signal.throwIfAborted();
+  const tx = db.transaction([STORE_META, STORE_MEDIA], 'readwrite');
+  const [meta, media] = await Promise.all([
+    reqPromise<WallpaperMeta | undefined>(tx.objectStore(STORE_META).get(id)),
+    reqPromise<WallpaperMediaRecord | undefined>(tx.objectStore(STORE_MEDIA).get(id)),
+  ]);
+  if (signal.aborted || !meta || meta.source !== 'steam-431960' || meta.workshopId !== workshopId ||
+    media?.scenePkg?.size || media?.webPackage || !['image', 'scene-image', 'web'].includes(meta.kind)) return false;
+  const poster = media?.blob;
+  tx.objectStore(STORE_META).put({ ...meta, kind: 'web', mime: poster?.type || 'image/webp',
+    size: size + (poster?.size || 0), previewOnly: undefined, hasScenePkg: undefined, sceneSourceBytes: undefined,
+    dependencyId: project.dependency ?? meta.dependencyId, importNote: undefined } satisfies WallpaperMeta);
+  tx.objectStore(STORE_MEDIA).put({ ...media, id, blob: poster, webPackage, projectJson } satisfies WallpaperMediaRecord);
   await txDone(tx);
   return true;
 }

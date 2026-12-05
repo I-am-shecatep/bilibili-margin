@@ -15,6 +15,7 @@ import {
   type WallpaperFit,
   type WallpaperKind,
   type WallpaperMeta,
+  type WallpaperWebPackage,
   type WallpaperRotate,
 } from '../shared/wallpaper';
 import { extractAccentFromMedia, extractAccentFromRgbaSamples, hasOpaquePixels, sampleMediaFrame } from './accent';
@@ -27,6 +28,7 @@ import {
   makeWallpaperId,
   putWallpaper,
   repairWallpaperScene,
+  repairWallpaperWeb,
   saveScanDir,
   syncWallpaperSummary,
   totalWallpaperBytes,
@@ -39,6 +41,7 @@ import { IMAGE_EXTS, VIDEO_EXTS, parseProjectJson, scanDirectoryHandle, scanFile
 
 const KIND_LABELS: Record<WallpaperKind, string> = {
   video: '视频',
+  web: '网页壁纸',
   'scene-video': 'Scene 视频',
   'scene-image': '静态底图',
   image: '图片',
@@ -51,8 +54,10 @@ let playback: PlaybackState | undefined;
 function badgeLabelOf(item: WallpaperMeta): string {
   if (playback?.id === item.id) {
     if (playback.status === 'error') return '无法播放';
+    if (playback.reason === 'unsupported-web-browser') return '当前浏览器仅支持封面';
     if (playback.sceneFallback) return '仅静态封面';
-    if (playback.reason === 'loading-scene') return '正在加载场景';
+    if (playback.reason === 'loading-scene') return item.kind === 'web' ? '正在加载网页壁纸' : '正在加载场景';
+    if (item.kind === 'web') return playback.status === 'paused' ? '网页壁纸已暂停' : '网页壁纸';
     if (item.hasScenePkg) return playback.status === 'paused' ? '场景已暂停' : '实时场景';
   }
   if (item.kind === 'scene-image' && item.hasScenePkg) return 'Scene 场景';
@@ -502,18 +507,26 @@ async function renderStats(): Promise<void> {
 
 async function activateWallpaper(id: string): Promise<void> {
   const cached = library.find(item => item.id === id);
-  const retryable = cached?.hasScenePkg || cached?.kind === 'video' || cached?.kind === 'scene-video' ||
+  const retryable = cached?.kind === 'web' || cached?.hasScenePkg || cached?.kind === 'video' || cached?.kind === 'scene-video' ||
     (cached?.kind === 'url' && cached.mime.startsWith('video/'));
   let reload = !!retryable && playback?.id === id && (playback.status === 'error' || !!playback.sceneFallback);
   if (cached?.workshopId) {
     const source = scanned.find(item => item.workshopId === cached.workshopId);
+    if (source?.kind === 'web' && (cached.kind !== 'web' || reload)) {
+      try {
+        if (await restoreMissingProject(cached, source, new AbortController().signal) === 'repaired') reload = true;
+      } catch (err) {
+        showStatus(`保留原缓存：${describeImportError(err)}`);
+        return;
+      }
+    }
     if (source?.kind === 'scene' && !cached.hasScenePkg && (
       cached.sceneSourceBytes !== source.size || source.importNote !== cached.importNote ||
       source.dependencyId !== cached.dependencyId || (source.dependencyId && source.scenePackage)
     )) {
       if (source.scenePackage) {
         try {
-          const result = await restoreMissingScene(cached, source, new AbortController().signal);
+          const result = await restoreMissingProject(cached, source, new AbortController().signal);
           if (result === 'repaired') reload = true;
         } catch (err) {
           showStatus(`保留原缓存：${describeImportError(err)}`);
@@ -587,8 +600,8 @@ async function renderLibrary(): Promise<void> {
       if (!card.isConnected) return;
       const rec = await getWallpaperMedia(item.id).catch(() => null);
       if (!card.isConnected) return;
-      let previewBlob = rec?.thumb ?? (item.kind === 'image' || item.kind === 'scene-image' ? rec?.blob : undefined);
-      if (previewBlob && legacyScene) {
+      let previewBlob = rec?.thumb ?? (item.kind === 'image' || item.kind === 'scene-image' || item.kind === 'web' ? rec?.blob : undefined);
+      if (previewBlob && (legacyScene || (item.kind === 'web' && /gif|webp|apng/i.test(previewBlob.type)))) {
         let still = legacySceneThumbs.get(item.id);
         if (!still) {
           still = stillScenePoster(previewBlob, 480).catch(() => undefined);
@@ -822,6 +835,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
   try {
     let mediaBlob: Blob | null = null;
     let scenePkgBlob: Blob | undefined;
+    let webPackage: WallpaperWebPackage | undefined;
     let kind: WallpaperKind = item.kind === 'video' ? 'video' : 'image';
     let mime = '';
     let width = 0;
@@ -830,7 +844,13 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     let audioResponsive = false;
     const rawPreview = await item.loadPreview();
 
-    if (item.kind === 'scene') {
+    if (item.kind === 'web') {
+      if (!item.loadWebPackage) throw new Error('缺少网页壁纸的原始资源，请重新扫描目录');
+      webPackage = await item.loadWebPackage();
+      kind = 'web';
+      mediaBlob = rawPreview;
+      mime = rawPreview?.type || '';
+    } else if (item.kind === 'scene') {
       const primary = await item.loadPrimary();
       if (primary && /\.pkg$/i.test(primary.name)) {
         showStatus(`正在解析 ${item.title} 的场景包…`);
@@ -876,7 +896,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       }
     }
 
-    if (!mediaBlob && !scenePkgBlob) {
+    if (!mediaBlob && !scenePkgBlob && !webPackage) {
       showStatus(item.importNote || `未能从「${item.title}」提取可播放媒体`);
       return;
     }
@@ -893,7 +913,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     const previewBlob = rawPreview && rawPreview !== mediaBlob
       ? await detachBlob(rawPreview, rawPreview.type || 'image/webp') : rawPreview ? storedBlob : undefined;
     const probed = storedBlob ? await probeMedia(storedBlob, isVideo, { skipThumb: !!previewBlob }) : { playable: false };
-    if (!probed.playable && !scenePkgBlob) {
+    if (!probed.playable && !scenePkgBlob && !webPackage) {
       showStatus(
         isVideo
           ? `当前浏览器无法解码「${item.title}」（常见为 H.265/HEVC 编码），建议改用 Edge 或转为 H.264 MP4`
@@ -905,6 +925,10 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     const id = item.workshopId ? `we-${item.workshopId}` : makeWallpaperId('dir');
     const previous = library.find(w => w.id === id);
     const hasScenePkg = !!scenePkgBlob;
+    if (previous?.kind === 'web' && !webPackage && (await getWallpaperMedia(id))?.webPackage) {
+      showStatus('此目录缺少网页壁纸原作，已保留库中的完整作品');
+      return;
+    }
     if (previous?.hasScenePkg && !hasScenePkg && (await getWallpaperMedia(id))?.scenePkg?.size) {
       showStatus('此目录没有可替换的原场景，已保留库中的完整场景');
       return;
@@ -912,6 +936,10 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     // A video inside a composition is a layer. Use its sampled frame only as the loading poster.
     let fallbackBlob = probed.playable ? storedBlob : undefined;
     if (hasScenePkg) kind = 'scene-image';
+    if (webPackage) {
+      fallbackBlob = await stillScenePoster(fallbackBlob).catch(() => undefined);
+      thumb = await stillScenePoster(fallbackBlob, 480).catch(() => undefined);
+    }
     if (item.kind === 'scene') {
       // Freeze the stage poster once on import; keep a separate thumbnail for the scrolling grid.
       if (kind === 'scene-image') fallbackBlob = await stillScenePoster(isVideo ? thumb : fallbackBlob).catch(() => undefined);
@@ -927,8 +955,9 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       kind,
       source: item.source,
       workshopId: item.workshopId,
-      mime: fallbackBlob?.type || resolvedMime,
-      size: (fallbackBlob?.size || 0) + (hasScenePkg ? scenePkgBlob!.size : 0),
+      mime: fallbackBlob?.type || (webPackage ? 'text/html' : resolvedMime),
+      size: (fallbackBlob?.size || 0) + (scenePkgBlob?.size || 0)
+        + (webPackage ? Object.values(webPackage.files).reduce((sum, file) => sum + file.size, 0) : 0),
       width: width || probed.width,
       height: height || probed.height,
       accent: probed.accent ?? item.accent,
@@ -945,7 +974,8 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       blob: fallbackBlob,
       thumb,
       scenePkg: hasScenePkg ? scenePkgBlob : undefined,
-      projectJson: hasScenePkg ? item.projectJson : undefined,
+      webPackage,
+      projectJson: hasScenePkg || webPackage ? item.projectJson : undefined,
     });
     legacySceneThumbs.delete(id);
     if (activate) {
@@ -954,7 +984,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     await syncWallpaperSummary(activate ? id : (settings.bg.wallpaperId || id), id);
     await renderLibrary();
     renderScanGrid();
-    const kindHint = item.importNote ? `（${item.importNote}）` : kind === 'scene-video'
+    const kindHint = webPackage ? '（可点击「连接壁纸音频」，让原作频谱随声音变化）' : item.importNote ? `（${item.importNote}）` : kind === 'scene-video'
       ? '（已提取内嵌动态视频）'
       : hasScenePkg
         ? audioResponsive ? '（已导入完整场景，可点击「连接壁纸音频」启用音频响应）' : '（已导入完整场景）'
@@ -1005,13 +1035,14 @@ function formatScanSummary(stats: ScanStats, items: ScannedItem[], inProgress: b
     parts.push(`已遍历 ${stats.dirsVisited} 个目录 / ${stats.filesVisited} 个文件`);
     parts.push(`发现 ${stats.found} 项`);
   } else {
-    let vid = 0, scene = 0, img = 0;
+    let vid = 0, scene = 0, web = 0, img = 0;
     for (const it of items) {
       if (it.kind === 'video') vid++;
       else if (it.kind === 'scene') scene++;
+      else if (it.kind === 'web') web++;
       else img++;
     }
-    const detail = [vid ? `视频 ${vid}` : '', scene ? `Scene ${scene}` : '', img ? `图片 ${img}` : ''].filter(Boolean).join(' / ');
+    const detail = [vid ? `视频 ${vid}` : '', scene ? `Scene ${scene}` : '', web ? `网页 ${web}` : '', img ? `图片 ${img}` : ''].filter(Boolean).join(' / ');
     parts.push(`目录「${stats.rootName}」`);
     parts.push(`已遍历 ${stats.dirsVisited} 个目录`);
     parts.push(detail ? `发现 ${items.length} 项（${detail}）` : `发现 ${items.length} 项`);
@@ -1033,10 +1064,10 @@ function resetRepair(): void {
   repairNotes = [];
 }
 
-function matchedSceneSources(): { meta: WallpaperMeta; source: ScannedItem }[] {
+function matchedProjectSources(): { meta: WallpaperMeta; source: ScannedItem }[] {
   const sources = new Map<string, ScannedItem | null>();
   for (const source of scanned) {
-    if (source.kind !== 'scene' || !source.scenePackage || !source.workshopId) continue;
+    if (!source.workshopId || !(source.scenePackage || source.loadWebPackage)) continue;
     // A Workshop ID must identify exactly one source inside the selected directory.
     sources.set(source.workshopId, sources.has(source.workshopId) ? null : source);
   }
@@ -1046,12 +1077,22 @@ function matchedSceneSources(): { meta: WallpaperMeta; source: ScannedItem }[] {
   });
 }
 
-async function restoreMissingScene(
+async function restoreMissingProject(
   meta: WallpaperMeta,
   source: ScannedItem,
   signal: AbortSignal,
 ): Promise<'repaired' | 'kept' | 'media-only'> {
-  if (!meta.workshopId || !source.scenePackage || !source.projectJson) return 'kept';
+  if (!meta.workshopId || !source.projectJson) return 'kept';
+  if (source.kind === 'web' && source.loadWebPackage) {
+    if ((await getWallpaperMedia(meta.id))?.webPackage) return 'kept';
+    signal.throwIfAborted();
+    const files = await source.loadWebPackage(signal);
+    signal.throwIfAborted();
+    const changed = await repairWallpaperWeb(meta.id, meta.workshopId, files, source.projectJson, signal);
+    if (changed) legacySceneThumbs.delete(meta.id);
+    return changed ? 'repaired' : 'kept';
+  }
+  if (!source.scenePackage) return 'kept';
   if ((await getWallpaperMedia(meta.id))?.scenePkg?.size) return 'kept';
   signal.throwIfAborted();
   const primary = await source.loadPrimary();
@@ -1074,9 +1115,9 @@ async function restoreMissingScene(
   return changed ? 'repaired' : 'kept';
 }
 
-async function repairScannedScenes(): Promise<void> {
+async function repairScannedProjects(): Promise<void> {
   if (repairAbort || scanningActive) return;
-  const matched = matchedSceneSources();
+  const matched = matchedProjectSources();
   if (!matched.length) return;
   const ac = new AbortController();
   repairAbort = ac;
@@ -1090,7 +1131,7 @@ async function repairScannedScenes(): Promise<void> {
       repairProgress = `正在检查 ${changed.length + kept + failed + 1}/${matched.length} · ${meta.title}`;
       renderScanMeta(lastScanStats, false);
       try {
-        const result = await restoreMissingScene(meta, source, ac.signal);
+        const result = await restoreMissingProject(meta, source, ac.signal);
         if (result === 'repaired') changed.push(meta.id);
         else kept++;
       } catch (err) {
@@ -1125,14 +1166,16 @@ function renderScanMeta(stats: ScanStats | null, inProgress: boolean): void {
   const txt = document.createElement('span');
   txt.textContent = formatScanSummary(stats, scanned, inProgress);
   scanMetaEl.append(txt);
-  if (!inProgress && matchedSceneSources().length) {
+  const repairable = inProgress ? [] : matchedProjectSources();
+  if (repairable.length) {
     const repair = document.createElement('button');
     repair.type = 'button';
     repair.className = 'btn small';
-    repair.textContent = repairAbort ? '停止修复' : '检查并修复已导入场景';
+    repair.textContent = repairAbort ? '停止修复' : repairable.some(({ source }) => source.kind === 'web')
+      ? '检查并修复已导入壁纸' : '检查并修复已导入场景';
     repair.onclick = () => {
       if (repairAbort) repairAbort.abort();
-      else void repairScannedScenes().catch(err => showStatus(describeImportError(err)));
+      else void repairScannedProjects().catch(err => showStatus(describeImportError(err)));
     };
     scanMetaEl.append(repair);
   }
@@ -1285,7 +1328,7 @@ function clearScanGrid(): void {
 
 async function loadScanThumbnail(item: ScannedItem): Promise<Blob | null> {
   const preview = await item.loadPreview();
-  if (preview && item.kind === 'scene') return await stillScenePoster(preview, 480) ?? null;
+  if (preview && (item.kind === 'scene' || item.kind === 'web')) return await stillScenePoster(preview, 480) ?? null;
   if (preview || item.kind !== 'video') return preview;
   const primary = await item.loadPrimary();
   if (!primary) return null;
@@ -1331,7 +1374,7 @@ function renderScanGrid(): void {
   scanCountEl.textContent = `${visible.length} / ${scanned.length} 项`;
 
   const existingIds = new Set(library.map((w) => w.id));
-  const scanKindLabel: Record<ScannedKind, string> = { video: '视频', scene: 'Scene', image: '图片' };
+  const scanKindLabel: Record<ScannedKind, string> = { video: '视频', scene: 'Scene', web: '网页', image: '图片' };
   const shown = visible.slice(0, scanLimit);
 
   for (const item of shown) {
@@ -1369,8 +1412,8 @@ function renderScanGrid(): void {
 
     const badge = document.createElement('span');
     badge.className = 'wbadge';
-    const presetCover = !!item.dependencyId && !item.scenePackage;
-    badge.textContent = presetCover ? '仅静态封面' : item.dependencyId ? 'Scene 预设' : scanKindLabel[item.kind];
+    const presetCover = item.kind === 'scene' && !!item.dependencyId && !item.scenePackage;
+    badge.textContent = presetCover ? '仅静态封面' : item.kind === 'web' && item.dependencyId ? '网页预设' : item.dependencyId ? 'Scene 预设' : scanKindLabel[item.kind];
     thumb.append(badge);
 
     if (item.size > 0) {
@@ -1582,7 +1625,7 @@ function wireEvents(): void {
 
   scanFilterEl.replaceChildren(
     makeSeg<'all' | ScannedKind>(
-      [['all', '全部'], ['video', '视频'], ['scene', 'Scene'], ['image', '图片']],
+      [['all', '全部'], ['video', '视频'], ['scene', 'Scene'], ['web', '网页'], ['image', '图片']],
       'all',
       '筛选扫描类型',
       (v) => { scanKindFilter = v; scanLimit = SCAN_PAGE_SIZE; renderScanGrid(); },
@@ -1647,6 +1690,11 @@ function wireEvents(): void {
         if (dot) { dot.style.background = event.data.colors[0]; dot.title = `壁纸主色 ${event.data.colors[0]}`; }
         applyTheme();
       }
+    } else if (event.data?.margin === 'wp-state' && event.data.reason === 'unsupported-web-browser') {
+      showStatus('当前浏览器版本仅支持此作品的静态封面，可在 Edge 或 Chrome 中运行网页壁纸');
+    } else if (event.data?.margin === 'wp-state' && event.data.sceneFallback && event.data.kind === 'web') {
+      const detail = event.data.reason === 'static-preview' ? '网页壁纸加载失败' : event.data.reason;
+      showStatus(`「${event.data.title || '当前壁纸'}」${detail || '网页壁纸加载失败'}，当前显示静态封面`);
     } else if (event.data?.margin === 'wp-state' && event.data.sceneFallback) {
       showStatus(`「${event.data.title || '当前壁纸'}」原场景未运行，当前仅显示静态封面`);
     } else if (event.data?.margin === 'wp-state' && event.data.status === 'error') {

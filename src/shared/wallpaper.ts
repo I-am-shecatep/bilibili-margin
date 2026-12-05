@@ -1,4 +1,4 @@
-export type WallpaperKind = 'video' | 'scene-video' | 'scene-image' | 'image' | 'url';
+export type WallpaperKind = 'video' | 'scene-video' | 'scene-image' | 'image' | 'web' | 'url';
 export type WallpaperSource = 'upload' | 'steam-431960' | 'folder' | 'url';
 export type WallpaperFit = 'cover' | 'contain';
 export type WallpaperRotate = 'off' | 'visit' | '5m' | '15m' | '30m';
@@ -19,6 +19,13 @@ export const WALLPAPER_AUDIO_CHANNEL = 'margin-wallpaper-audio';
 export const WALLPAPER_CHANNEL = 'margin-wallpaper';
 /** 取色算法版本号：升级后旧库中已缓存的偏色主色会自动重采 */
 export const WALLPAPER_ACCENT_VERSION = 2;
+
+/** Assets for the reviewed Audio Visualizer renderer. Entry identifies its original document;
+ * only local media and fonts are stored. No imported code is executed. */
+export interface WallpaperWebPackage {
+  entry: string;
+  files: Record<string, Blob>;
+}
 
 export interface WallpaperMeta {
   id: string;

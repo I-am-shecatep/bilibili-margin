@@ -13,6 +13,7 @@ import {
   type StageConfig,
   type StageToParentMessage,
   type WallpaperMeta,
+  type WallpaperWebPackage,
 } from '../shared/wallpaper';
 import { parseProjectJson } from './we-scanner';
 import { extractAccentFromMedia } from './accent';
@@ -135,7 +136,7 @@ function reportState(meta: WallpaperMeta): void {
     kind: meta.kind,
     sceneFallback,
     nativeScene: current?.el.dataset.sceneState === 'webgl',
-    reason: sceneFallback ? 'static-preview' : loadingScene ? 'loading-scene' : reason,
+    reason: sceneFallback ? (current?.el.dataset.sceneReason || 'static-preview') : loadingScene ? 'loading-scene' : reason,
   });
 }
 
@@ -388,7 +389,20 @@ function createSlotElements(meta: WallpaperMeta) {
   return { el, fx };
 }
 
-function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blob, projectJson?: string): void {
+function loadSandboxWallpaper(
+  run: number, meta: WallpaperMeta, source: Blob | WallpaperWebPackage, posterBlob?: Blob, projectJson?: string,
+): void {
+  const web = meta.kind === 'web';
+  // Web projects own document-level state. A fresh isolated document also prevents a Scene from reusing a Web host.
+  if (sandbox && (web || sandbox.slot.meta.kind === 'web')) {
+    if (sandbox.slot === current) {
+      syncSandboxSlot(sandbox, true);
+      sandbox.slot.events.abort();
+      sandbox = null;
+    } else {
+      disposeSlot(sandbox.slot);
+    }
+  }
   const warm = sandbox !== null;
   if (!sandbox) {
     const { el, fx } = createSlotElements(meta);
@@ -396,7 +410,9 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
     frame.className = 'scene-frame';
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
-    frame.src = chrome.runtime?.getURL?.('wallpaper-sandbox.html') || 'wallpaper-sandbox.html';
+    if (web) frame.setAttribute('sandbox', 'allow-scripts');
+    const page = web ? 'wallpaper-visualizer.html' : 'wallpaper-sandbox.html';
+    frame.src = chrome.runtime?.getURL?.(page) || page;
     const slot: ActiveSlot = { el, media: frame, objectUrl: null, meta, events: new AbortController(), timers: [] };
     sandbox = { frame, slot, fx, booted: false, run: 0 };
     fx.append(frame);
@@ -409,7 +425,8 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
   stopSlotTimers(slot);
   slot.events = new AbortController();
   const { signal } = slot.events;
-  let pkgBuffer: ArrayBuffer | null = null;
+  let payload: { pkgBuffer: ArrayBuffer } | { webPackage: WallpaperWebPackage } | null =
+    source instanceof Blob ? null : { webPackage: source };
   let poster: HTMLImageElement | null = null;
   let posterLoading = false;
   let posterFailed = false;
@@ -443,6 +460,7 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
     sandbox = null;
     slot.media = img;
     slot.el.dataset.sceneState = 'preview';
+    if (web && failureMessage) slot.el.dataset.sceneReason = failureMessage;
     delete slot.el.dataset.webglReady;
     loadingId = '';
     present();
@@ -457,20 +475,20 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
     if (!active() || failed) return;
     failed = true;
     stopSlotTimers(slot);
-    pkgBuffer = null;
+    payload = null;
     if (poster) finishFallback(poster);
     else if (!posterBlob?.size || posterFailed) failWithoutPoster();
     else if (!posterLoading) loadPoster();
   };
   const sendLoad = () => {
-    if (!active() || failed || !pkgBuffer || !scene.booted || (warm && posterLoading)) return;
-    const buffer = pkgBuffer;
-    pkgBuffer = null;
+    if (!active() || failed || !payload || !scene.booted || (warm && posterLoading)) return;
+    const resource = payload;
+    payload = null;
     try {
       frame.contentWindow!.postMessage({
-        margin: 'wwgl-load', run, id: meta.id, pkgBuffer: buffer,
+        margin: 'wwgl-load', run, id: meta.id, ...resource,
         project, ...sandboxControls(),
-      }, '*', [buffer]);
+      }, '*', 'pkgBuffer' in resource ? [resource.pkgBuffer] : []);
       scene.run = run;
     } catch { fallback(); }
   };
@@ -538,8 +556,8 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
       ready = true;
       stopSlotTimers(slot);
       loadingId = '';
-      slot.el.dataset.sceneState = 'webgl';
-      slot.el.dataset.webglReady = 'true';
+      slot.el.dataset.sceneState = web ? 'web' : 'webgl';
+      if (!web) slot.el.dataset.webglReady = 'true';
       frame.classList.add('ready');
       present();
       syncSandboxSlot(scene);
@@ -565,11 +583,15 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
   };
   scene.updateLoadTimeout(shouldPauseNow());
   loadPoster();
-  void pkg.arrayBuffer().then((buffer) => {
-    if (!active() || failed) return;
-    pkgBuffer = buffer;
+  if (source instanceof Blob) {
+    void source.arrayBuffer().then((buffer) => {
+      if (!active() || failed) return;
+      payload = { pkgBuffer: buffer };
+      sendLoad();
+    }).catch(fallback);
+  } else {
     sendLoad();
-  }).catch(fallback);
+  }
 }
 
 async function loadWallpaper(preferNext = false): Promise<void> {
@@ -642,9 +664,26 @@ async function loadWallpaper(preferNext = false): Promise<void> {
       blob = await stillScenePoster(poster).catch(() => undefined);
       if (run !== renderRun) return;
     }
+    if (meta.kind === 'web') {
+      // Repaired legacy records may still carry the Workshop's animated preview.
+      if (blob && /gif|webp|apng/i.test(blob.type)) blob = await stillScenePoster(blob).catch(() => undefined);
+      if (run !== renderRun) return;
+      if (chrome.runtime.getManifest().sandbox?.pages?.includes('wallpaper-visualizer.html')) {
+        if (!rec?.webPackage) {
+          failWallpaper(meta, '网页壁纸的本地资源不完整，请重新扫描原目录后修复');
+          return;
+        }
+        loadSandboxWallpaper(run, meta, rec.webPackage, blob, rec.projectJson);
+        return;
+      }
+      if (!blob?.size) {
+        failWallpaper(meta, '当前浏览器版本不支持此网页壁纸，作品没有可显示的静态封面');
+        return;
+      }
+    }
     if (!isVideo && meta.hasScenePkg && rec?.scenePkg?.size
       && chrome.runtime.getManifest().sandbox?.pages?.includes('wallpaper-sandbox.html')) {
-      loadScene(run, meta, rec.scenePkg, blob, rec.projectJson);
+      loadSandboxWallpaper(run, meta, rec.scenePkg, blob, rec.projectJson);
       return;
     }
     if (!blob?.size) {
@@ -660,7 +699,8 @@ async function loadWallpaper(preferNext = false): Promise<void> {
   if (sandbox && sandbox.slot !== current) disposeSlot(sandbox.slot);
   const { el: slotEl, fx: fxEl } = createSlotElements(meta);
 
-  if (meta.kind === 'scene-image' || meta.previewOnly) slotEl.dataset.sceneState = 'preview';
+  if (meta.kind === 'scene-image' || meta.kind === 'web' || meta.previewOnly) slotEl.dataset.sceneState = 'preview';
+  if (meta.kind === 'web') slotEl.dataset.sceneReason = 'unsupported-web-browser';
   const events = new AbortController();
   const timers: number[] = [];
 

@@ -3,8 +3,8 @@
   "name": "__MSG_extensionName__",
   "default_locale": "en",
   "short_name": "MARGIN",
-  "version": "0.70.22",
-  "version_name": "0.7.22",
+  "version": "0.70.23",
+  "version_name": "0.7.23",
   "minimum_chrome_version": "110",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' https://app.bilibili.com https://bsbsb.top https://api.github.com https://github.com https://ipwho.is https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.nmc.cn",
@@ -12,7 +12,8 @@
   },
   "sandbox": {
     "pages": [
-      "wallpaper-sandbox.html"
+      "wallpaper-sandbox.html",
+      "wallpaper-visualizer.html"
     ]
   },
   "description": "__MSG_extensionDescription__",
@@ -115,7 +116,10 @@
         "wallpaper-stage.html",
         "wallpaperStage.js",
         "wallpaper-sandbox.html",
-        "wallpaperSandbox.js"
+        "wallpaperSandbox.js",
+        "wallpaper-visualizer.html",
+        "wallpaperVisualizer.js",
+        "wallpaper-visualizer-author.js"
       ],
       "matches": [
         "https://*.bilibili.com/*"

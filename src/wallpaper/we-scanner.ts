@@ -1,4 +1,5 @@
-import type { WallpaperAccent, WallpaperSource } from '../shared/wallpaper';
+import type { WallpaperAccent, WallpaperSource, WallpaperWebPackage } from '../shared/wallpaper';
+import { AUDIO_VISUALIZER_ID, inspectVisualizer, visualizerPackage, visualizerPresetAssets, type ReadProjectFile } from './we-audio-visualizer';
 import { accentFromWeSchemeColor } from './accent';
 
 export const VIDEO_EXTS = new Set(['.mp4', '.webm', '.m4v', '.mov', '.ogv']);
@@ -28,7 +29,7 @@ export interface WeProjectJson {
   preset?: Record<string, unknown>;
 }
 
-export type ScannedKind = 'video' | 'scene' | 'image';
+export type ScannedKind = 'video' | 'scene' | 'image' | 'web';
 
 export interface ScannedItem {
   key: string;
@@ -45,6 +46,7 @@ export interface ScannedItem {
   /** 正式预设依赖的创意工坊项目，只能在当前扫描结果内解析。 */
   dependencyId?: string;
   scenePackage?: boolean;
+  loadWebPackage?: (signal?: AbortSignal) => Promise<WallpaperWebPackage>;
   importNote?: string;
   /** 仅按需读取：预览图 / 动图 */
   loadPreview: () => Promise<Blob | null>;
@@ -150,9 +152,10 @@ type ProjectClassify =
   | { ok: true; kind: ScannedKind }
   | { ok: false; reason: 'web' | 'app' | 'invalid' };
 
-function classifyWeProject(proj: WeProjectJson, fileExt: string): ProjectClassify {
+function classifyWeProject(proj: WeProjectJson, fileExt: string, workshopId?: string): ProjectClassify {
   const rawType = String(proj.type || '').trim().toLowerCase();
-  if (rawType === 'web') return { ok: false, reason: 'web' };
+  if (rawType === 'web') return workshopId === AUDIO_VISUALIZER_ID && proj.file === 'index.html'
+    ? { ok: true, kind: 'web' } : { ok: false, reason: 'web' };
   if (rawType === 'application' || rawType === 'wallpaper_application') return { ok: false, reason: 'app' };
   if (rawType === 'video' || VIDEO_EXTS.has(fileExt)) return { ok: true, kind: 'video' };
   if (rawType === 'image' || IMAGE_EXTS.has(fileExt)) return { ok: true, kind: 'image' };
@@ -196,18 +199,43 @@ function workshopIdOf(proj: WeProjectJson, folder: string): string | undefined {
   return /^\d{5,15}$/.test(folder) ? folder : undefined;
 }
 
+const visualizerAssets = new WeakMap<ScannedItem, Map<string, File>>();
+const presetFiles = new WeakMap<ScannedItem, ReadProjectFile>();
+
+async function prepareWebItem(item: ScannedItem, read: ReadProjectFile): Promise<boolean> {
+  if (item.dependencyId === AUDIO_VISUALIZER_ID) presetFiles.set(item, read);
+  if (item.kind !== 'web') return true;
+  const assets = await inspectVisualizer(read).catch(() => null);
+  if (!assets) return false;
+  const definitions = parseProjectJson(item.projectJson!)?.general?.properties;
+  if (!definitions || typeof definitions !== 'object' || Array.isArray(definitions) ||
+    Object.values(definitions).some(def => !def || typeof def !== 'object')) return false;
+  const values = Object.fromEntries(Object.entries(definitions).map(([name, def]) => [name, def.value]));
+  const original = await visualizerPresetAssets(assets, definitions, values, read);
+  const pkg = original && visualizerPackage(original);
+  if (!pkg) return false;
+  visualizerAssets.set(item, original);
+  Object.assign(item, pkg);
+  item.loadPrimary = async () => null;
+  return true;
+}
+
 /** Resolve after traversal so a preset can precede its parent. Never search outside the picked root. */
-function resolvePresets(items: ScannedItem[], skipped: SkippedProjects): void {
-  const projects = new Map(items.filter(item => item.workshopId && item.projectJson).map(item => [item.workshopId!, item]));
+async function resolvePresets(items: ScannedItem[], skipped: SkippedProjects): Promise<void> {
+  const projects = new Map<string, ScannedItem | null>();
+  for (const item of items) {
+    if (item.workshopId && item.projectJson) projects.set(item.workshopId, projects.has(item.workshopId) ? null : item);
+  }
   for (const item of items) {
     if (!item.dependencyId) continue;
     const id = item.dependencyId;
     const base = projects.get(id);
-    if (!base?.scenePackage || base.dependencyId) {
+    if (!base || (!base.scenePackage && !base.loadWebPackage) || base.dependencyId) {
       const type = skipped.get(id);
+      const format = id === AUDIO_VISUALIZER_ID ? '网页' : 'Scene';
       item.importNote = type === 'web' || type === 'app'
-        ? `依赖 ${id} 为${type === 'web' ? '网页' : '应用'}壁纸，当前只支持静态封面`
-        : `当前选择范围内没有可用的 Scene 母包 ${id}；请同时扫描原作与预设目录`;
+        ? `依赖 ${id} 为${type === 'web' ? '网页' : '应用'}壁纸，当前版本仅支持其静态封面`
+        : `当前选择范围内没有可用的 ${format} 母包 ${id}；请同时扫描原作与预设目录`;
       continue;
     }
     const parent = parseProjectJson(base.projectJson!);
@@ -220,7 +248,19 @@ function resolvePresets(items: ScannedItem[], skipped: SkippedProjects): void {
     const external = Object.entries(preset).some(([name, value]) =>
       typeof value === 'string' && !!value.trim() && (/^(?:file|directory)$/i.test(definitions[name]?.type ?? '')
         || /^(?:files[\\/]|file:\/\/|[A-Z]:[\\/])/i.test(value)));
-    if (external) {
+    const webAssets = visualizerAssets.get(base);
+    if (webAssets) {
+      const read = presetFiles.get(item);
+      const assets = read && await visualizerPresetAssets(webAssets, definitions, preset, read);
+      const pkg = assets && visualizerPackage(assets);
+      if (!pkg) {
+        item.importNote = `依赖 ${id} 的预设素材缺失、超限或无法从此目录读取；仅提供静态封面`;
+        continue;
+      }
+      Object.assign(item, pkg);
+      item.kind = 'web';
+      item.importNote = `已关联原网页壁纸 ${id}`;
+    } else if (external) {
       item.importNote = `预设依赖包外素材，无法完整还原母包 ${id}`;
       continue;
     }
@@ -232,11 +272,12 @@ function resolvePresets(items: ScannedItem[], skipped: SkippedProjects): void {
     }));
     const general = { ...parent.general, properties };
     if (preset.audioprocessing === false) general.supportsaudioprocessing = false;
-    item.projectJson = JSON.stringify({ ...parent, title: item.title, workshopid: item.workshopId, general });
+    item.projectJson = JSON.stringify({ ...parent, title: item.title, workshopid: item.workshopId, dependency: id, general });
+    item.accent = accentFromWeSchemeColor(preset.schemecolor) ?? base.accent;
+    if (webAssets) continue;
     item.loadPrimary = base.loadPrimary;
     item.scenePackage = true;
     item.size = base.size;
-    item.accent = accentFromWeSchemeColor(preset.schemecolor) ?? base.accent;
     const desktopEffects = preset.wec_e === true || preset.alignmentfliph === true || (typeof preset.rate === 'number' && preset.rate !== 100);
     item.importNote = `已关联原场景 ${id}${desktopEffects ? '；桌面专用的调色、翻转或速度设置可能有差异' : ''}`;
   }
@@ -258,8 +299,8 @@ async function inspectProjectHandle(
   if (!proj) return { status: 'skipped', reason: 'invalid' };
 
   const fileExt = proj.file ? extOf(proj.file) : '';
-  const cls = classifyWeProject(proj, fileExt);
   const workshopId = workshopIdOf(proj, dirName);
+  const cls = classifyWeProject(proj, fileExt, workshopId);
   if (!cls.ok) {
     if (workshopId) skipped.set(workshopId, cls.reason);
     return { status: 'skipped', reason: cls.reason };
@@ -281,28 +322,31 @@ async function inspectProjectHandle(
   const size = primaryHandle ? (await primaryHandle.getFile().catch(() => null))?.size ?? 0
     : previewHandle ? (await previewHandle.getFile().catch(() => null))?.size ?? 0 : 0;
 
-  return {
-    status: 'item',
-    item: {
-      key: workshopId ? `we-${workshopId}` : `dir-${relPath || dirName}`,
-      title,
-      kind,
-      source,
-      workshopId,
-      dependencyId,
-      scenePackage: kind === 'scene' && !!primaryHandle,
-      relPath: relPath || dirName,
-      size,
-      accent,
-      projectJson: projText || undefined,
-      loadPreview: async () => (previewHandle ? previewHandle.getFile().catch(() => null) : null),
-      loadPrimary: async () => {
-        if (!primaryHandle) return null;
-        const f = await primaryHandle.getFile().catch(() => null);
-        return f ? { blob: f, name: f.name } : null;
-      },
+  const item: ScannedItem = {
+    key: workshopId ? `we-${workshopId}` : `dir-${relPath || dirName}`,
+    title,
+    kind,
+    source,
+    workshopId,
+    dependencyId,
+    scenePackage: kind === 'scene' && !!primaryHandle,
+    relPath: relPath || dirName,
+    size,
+    accent,
+    projectJson: projText || undefined,
+    loadPreview: async () => (previewHandle ? previewHandle.getFile().catch(() => null) : null),
+    loadPrimary: async () => {
+      if (!primaryHandle) return null;
+      const f = await primaryHandle.getFile().catch(() => null);
+      return f ? { blob: f, name: f.name } : null;
     },
   };
+  const read: ReadProjectFile = async rel => (await resolveHandleFile(dir, rel))?.getFile().catch(() => null) ?? null;
+  if (!await prepareWebItem(item, read)) {
+    if (workshopId) skipped.set(workshopId, 'web');
+    return { status: 'skipped', reason: 'web' };
+  }
+  return { status: 'item', item };
 }
 
 function sortScannedItems(items: ScannedItem[]): ScannedItem[] {
@@ -465,7 +509,7 @@ export async function scanDirectoryHandle(
 
   await walk(startDir, startPrefix, 0);
   emitProgress(true);
-  resolvePresets(items, skipped);
+  await resolvePresets(items, skipped);
   return { items: sortScannedItems(items), stats };
 }
 
@@ -570,8 +614,8 @@ export async function scanFileList(
       const proj = parseProjectJson(projText);
       if (!proj) { stats.skippedInvalid++; return; }
       const fileExt = proj.file ? extOf(proj.file) : '';
-      const cls = classifyWeProject(proj, fileExt);
       const workshopId = workshopIdOf(proj, node.name);
+      const cls = classifyWeProject(proj, fileExt, workshopId);
       if (!cls.ok) {
         if (workshopId) skipped.set(workshopId, cls.reason);
         if (cls.reason === 'web') stats.skippedWeb++;
@@ -601,7 +645,7 @@ export async function scanFileList(
       if (!primaryFile && !(kind === 'scene' && (previewFile || dependencyId))) { stats.skippedInvalid++; return; }
       const folderName = node.name;
       const inSteamTree = rootLooksSteam || /(?:^|\/)431960(?:\/|$)/.test(dirPath);
-      items.push({
+      const item: ScannedItem = {
         key: workshopId ? `we-${workshopId}` : `dir-${dirPath || folderName}`,
         title: (proj.title || '').trim() || (workshopId ? `Workshop ${workshopId}` : folderName),
         kind,
@@ -615,7 +659,13 @@ export async function scanFileList(
         projectJson: projText || undefined,
         loadPreview: async () => previewFile,
         loadPrimary: async () => (primaryFile ? { blob: primaryFile, name: primaryFile.name } : null),
-      });
+      };
+      if (!await prepareWebItem(item, async rel => findRelInSubtree(dirPath, rel))) {
+        if (workshopId) skipped.set(workshopId, 'web');
+        stats.skippedWeb++;
+        return;
+      }
+      items.push(item);
       stats.found = items.length;
       opts.onProgress?.({ ...stats });
       return;
@@ -652,6 +702,6 @@ export async function scanFileList(
 
   await walkNode(startPath, 0);
   opts.onProgress?.({ ...stats });
-  resolvePresets(items, skipped);
+  await resolvePresets(items, skipped);
   return { items: sortScannedItems(items), stats };
 }
