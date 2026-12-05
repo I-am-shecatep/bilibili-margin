@@ -28,10 +28,21 @@ const raw = async (route, body) => route.fulfill({
 });
 try {
   await installMocks(ctx);
+  let removed = false, attempts = 0;
+  await ctx.addCookies([{ name: 'bili_jct', value: 'fixture-csrf', domain: '.bilibili.com', path: '/' }]);
+  await ctx.route('**/remove_session', async route => {
+    const body = new URLSearchParams(route.request().postData());
+    assert.equal(route.request().method(), 'POST');
+    assert.equal(body.get('talker_id'), '2');
+    assert.equal(body.get('session_type'), '1');
+    assert.equal(body.get('csrf'), 'fixture-csrf');
+    removed = ++attempts > 1;
+    await raw(route, { code: removed ? 0 : -400, message: '测试失败' });
+  });
   await ctx.route('**/get_sessions?*', route => raw(route, { code: 0, data: { session_list: [
     { session_type: 1, talker_id: 2, account_info: { name: '测试会话' }, last_msg: latest },
     { session_type: 1, talker_id: 3, account_info: { name: '第二个会话' }, last_msg: record('9', `会话同步 ${refreshNumber}`, 3, ts - 60) },
-  ] } }));
+  ].filter(session => !removed || session.talker_id !== 2) } }));
   await ctx.route('**/fetch_session_msgs?*', route => raw(route, { code: 0, data: {
     messages: [...records, record('8', `记录同步 ${refreshNumber}`, 2, ts - 60), ...older],
   } }));
@@ -98,7 +109,7 @@ try {
   assert.equal(await log.locator('.wh-tip').count(), 2);
   assert.equal(await log.locator('.wh-m.me').count(), 0);
 
-  latest = { ...remote, msg_status: 1, msg_source: 8, timestamp: ts + 10 };
+  latest = { ...remote, msg_status: 1, msg_source: 8, timestamp: Math.max(ts + 10, Math.floor(Date.now() / 1000) + 1) };
   const event = { ...latest, msg_type: 5, msg_status: 0, msg_key: '9223372036854775804', content: c };
   records = [event, latest, { ...sent, msg_status: 1 }, { ...original, msg_status: 1 }];
   await draft.focus();
@@ -141,6 +152,20 @@ try {
   await log.locator(`.wh-tip[data-key="${olderKey}"]`).waitFor();
   assert.equal(await log.getByText('并发收到的新消息', { exact: true }).count(), 1);
   assert.equal(await side.textContent(), '并发收到的新消息');
+  const remove = root.getByRole('button', { name: '删除会话' });
+  page.once('dialog', dialog => dialog.dismiss());
+  await remove.click();
+  assert.equal(attempts, 0);
+  page.once('dialog', dialog => dialog.accept());
+  await remove.click();
+  await root.getByText('删除会话失败：测试失败').waitFor();
+  await side.waitFor();
+  page.once('dialog', dialog => dialog.accept());
+  await remove.click();
+  await side.waitFor({ state: 'detached' });
+  await root.locator('.wh-s[data-talker="3"]').waitFor();
+  assert.equal(attempts, 2);
+  assert.equal(new URL(page.url()).hash, '#/whisper');
   assert.deepEqual(errors, []);
   console.log('PASS #280 exact recall keys, both actions, delayed history, cross-device notices and previews');
 } finally {

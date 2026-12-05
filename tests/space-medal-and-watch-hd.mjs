@@ -183,6 +183,26 @@ try {
   assert.equal(hdState.commentInSlot, true);
   assert.equal(hdState.recDisplay, 'none');
   assert(hdState.rightScrolled >= 300 && hdState.leftScroll === 0, JSON.stringify(hdState));
+  await setSettings({ watchHeaderHide: true });
+  await page.mouse.move(400, 400);
+  const leftPane = page.locator('.video-container-v1 > .left-container');
+  await leftPane.evaluate(el => {
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+    el.scrollTop = 45;
+  });
+  await page.waitForFunction(() => document.querySelector('.left-container').scrollTop >= 40);
+  await leftPane.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await page.waitForFunction(() => document.documentElement.classList.contains('margin-watch-header-hidden'));
+  await leftPane.evaluate(async el => {
+    for (let i = 0; i < 15; i++) await new Promise(requestAnimationFrame);
+    if (!document.documentElement.classList.contains('margin-watch-header-hidden')) throw new Error('header bounced at the bottom');
+    const card = el.querySelector('.m-wcard'), player = el.querySelector('#playerWrap') ?? el.querySelector('.bpx-player-container');
+    if (!card || !player || Math.abs(card.getBoundingClientRect().top - player.getBoundingClientRect().top) > 2) throw new Error('scrolled card lost alignment');
+    el.scrollTop = 0;
+  });
+  await page.waitForFunction(() => !document.documentElement.classList.contains('margin-watch-header-hidden'));
+  await setSettings({ watchHeaderHide: false });
   await page.screenshot({ path: join(out, 'watch-hd-comments-dark.png') });
 
   // 切换到「相关推荐」标签

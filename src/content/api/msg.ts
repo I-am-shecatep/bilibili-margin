@@ -221,6 +221,16 @@ export async function ackSession(talker: Id, seq: Id, csrf: string): Promise<voi
   if (result.code !== 0) throw new Error(result.message || result.msg || `code ${result.code}`);
 }
 
+/** 从当前用户的私信列表移除指定会话，聊天记录由 B 站保留。 */
+export async function removeSession(talker: Id, csrf: string): Promise<void> {
+  if (!csrf) throw new Error('登录状态已失效，请重新登录');
+  const body = new URLSearchParams({ talker_id: String(talker), session_type: '1', csrf_token: csrf, csrf, mobi_app: 'web' });
+  const response = await fetch('https://api.vc.bilibili.com/session_svr/v1/session_svr/remove_session', { method: 'POST', credentials: 'include', body });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const result = await readMessageResponse(response);
+  if (result.code !== 0) throw new Error(result.message || result.msg || `code ${result.code}`);
+}
+
 // ---- 私信 ----
 export interface Session { talker: Id; unread: number; last: string; ts: number; maxSeq?: string; lastKey?: string; lastSender?: Id; lastRecalled?: boolean; lastTarget?: string; person?: Person }
 export interface MsgCard { title: string; desc: string; cover: string; url: string; rows: [string, string][]; action: string }

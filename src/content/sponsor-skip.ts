@@ -1,7 +1,28 @@
+import { findPrimaryVideo } from './modal-media';
 import { every } from './sched';
-import { decimalId, readJson } from '../shared/json';
+import { decimalId } from '../shared/json';
+import { getJSON, getWbi } from './api/http';
 import { currentVideo } from './routes';
-import { sponsorRanges, type SponsorSegment, type SponsorMessage } from '../shared/sponsor';
+import { parseSponsorChapters, sponsorRanges, type SponsorSegment } from '../shared/sponsor';
+
+interface VideoPart { page: number; cid: number | string; duration?: number }
+const chapters = new Map<string, { at: number; segments: SponsorSegment[] }>();
+
+async function loadChapters(bvid: string, page: number, signal: AbortSignal): Promise<SponsorSegment[]> {
+  const meta = await getJSON<{ pages?: VideoPart[] }>('/x/web-interface/view', { bvid }, signal);
+  const part = meta?.pages?.find(p => p.page === page);
+  const cid = decimalId(part?.cid);
+  if (!part || !cid || cid === '0') return [];
+  const key = bvid + ':' + cid;
+  const hit = chapters.get(key);
+  if (hit && Date.now() - hit.at < 600_000) return hit.segments;
+  const player = await getWbi<{ cid?: string | number; view_points?: unknown }>('/x/player/wbi/v2', { bvid, cid }, signal);
+  if (player.cid != null && decimalId(player.cid) !== cid) return [];
+  const segments = parseSponsorChapters(player.view_points, cid, Number(part.duration) || 0);
+  if (chapters.size >= 32) chapters.delete(chapters.keys().next().value!);
+  chapters.set(key, { at: Date.now(), segments });
+  return segments;
+}
 
 let stop: (() => void) | null = null;
 
@@ -15,6 +36,7 @@ export function setSponsorSkip(enabled: boolean): void {
   const ignored = new Set<string>();
   let notice: HTMLElement | null = null, timer = 0;
   let request: AbortController | null = null;
+  let failures = 0, retryAt = Infinity;
   const clearNotice = () => { clearTimeout(timer); notice?.remove(); notice = null; };
   const tick = () => {
     const v = video;
@@ -32,7 +54,7 @@ export function setSponsorSkip(enabled: boolean): void {
     const style = document.createElement('style');
     style.textContent = ':host{font:13px/1.5 system-ui;color:#fff}div{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:#202124;box-shadow:0 2px 12px #0004}button{font:inherit;border:0;border-radius:6px;padding:4px 8px;background:#fff;color:#202124;cursor:pointer}button:focus-visible{outline:2px solid #00aeec;outline-offset:2px}';
     const row = document.createElement('div'); row.setAttribute('role', 'status');
-    const text = document.createElement('span'); text.textContent = '已跳过广告 · 小电视空降助手';
+    const text = document.createElement('span'); text.textContent = '已跳过广告章节';
     const undo = document.createElement('button'); undo.type = 'button'; undo.textContent = '撤销跳过';
     undo.addEventListener('click', () => {
       if (video === source && gen === generation && currentVideo()?.key === key) {
@@ -43,35 +65,35 @@ export function setSponsorSkip(enabled: boolean): void {
     });
     row.append(text, undo); root.append(style, row);
     // 放在播放器内部，网页全屏 / 原生全屏仍能看到撤销入口。
-    const player = v.closest<HTMLElement>('.bpx-player-video-area, .bpx-player-container');
+    const owner = v.getRootNode();
+    const player = (owner instanceof ShadowRoot ? owner.host : v).closest<HTMLElement>('.bpx-player-video-area, .bpx-player-container') ?? document.querySelector<HTMLElement>('.bpx-player-video-area, .bpx-player-container');
     if (player) { player.append(host); notice = host; timer = window.setTimeout(clearNotice, 10_000); }
   };
   const sync = () => {
     const current = currentVideo();
-    const next = current ? document.querySelector<HTMLVideoElement>('.bpx-player-video-wrap video, .bpx-player-container video') : null;
+    const next = current && document.querySelector('.bpx-player-video-wrap, #bilibili-player, .bpx-player-container, .bilibili-player')
+      ? findPrimaryVideo(document) : null;
     if (next !== video) {
       clearNotice();
       video?.removeEventListener('timeupdate', tick); video?.removeEventListener('loadedmetadata', tick);
       video = next; video?.addEventListener('timeupdate', tick); video?.addEventListener('loadedmetadata', tick);
     }
-    if ((current?.key ?? '') === key) return;
-    key = current?.key ?? ''; const g = ++gen;
-    segments = []; cid = ''; ignored.clear(); clearNotice(); request?.abort();
+    const nextKey = current?.key ?? '';
+    if (nextKey === key && performance.now() < retryAt) return;
+    if (nextKey !== key) { failures = 0; ignored.clear(); }
+    key = nextKey;
+    retryAt = Infinity;
+    const g = ++gen;
+    segments = []; cid = ''; clearNotice(); request?.abort();
     if (!current) return;
     request = new AbortController();
     // 当前分 P 的 CID 从 B 站元数据取得，禁止把另一 P 的广告套过来。
-    Promise.all([
-      fetch(`https://api.bilibili.com/x/web-interface/view?bvid=${current.bvid}`, { credentials: 'include', signal: request.signal }).then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`); return readJson(r);
-      }),
-      chrome.runtime.sendMessage({ margin: 'sponsor', bvid: current.bvid } satisfies SponsorMessage),
-    ]).then(([meta, result]) => {
-      if (g !== gen || meta.code !== 0 || !result?.ok || !Array.isArray(result.segments)) return;
-      const part = meta.data?.pages?.find((p: { page: number }) => p.page === current.part);
-      const partId = decimalId(part?.cid);
-      if (!partId || partId === '0') return;
-      cid = partId; segments = result.segments; tick();
-    }).catch(() => { /* 接口失败时保留原生播放，不重试轰炸服务 */ });
+    loadChapters(current.bvid, current.part, request.signal).then(result => {
+      if (g !== gen) return;
+      segments = result; cid = result[0]?.cid ?? ''; tick();
+    }).catch(() => {
+      if (g === gen && ++failures <= 2) retryAt = performance.now() + failures * 10_000;
+    });
   };
   const cancel = every(1000, sync, { hidden: true });
   stop = () => {

@@ -618,7 +618,7 @@ html.margin-watch.margin-watch-hd-active .video-container-v1 {
   height: 100dvh !important; box-sizing: border-box !important;
   margin: 0 !important; padding: var(--m-hd-top, 76px) 20px 0 20px !important;
   overflow: hidden !important;
-  transition: padding-top .22s cubic-bezier(.23, 1, .32, 1);
+  grid-template-rows: minmax(0, 1fr);
 }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container {
   position: relative !important; top: auto !important;
@@ -628,6 +628,7 @@ html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container {
   overscroll-behavior: contain; padding: 0 4px 32px 0 !important;
   scrollbar-width: thin;
 }
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container > .m-wcard { right: 4px; }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container .video-info-container { margin-bottom: 12px !important; }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(h1.video-title, .video-info-title .video-title) { font-size: clamp(20px, 1.6vw, 24px) !important; line-height: 1.35 !important; }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(#playerWrap, #bilibili-player, .bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {

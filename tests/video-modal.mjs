@@ -115,6 +115,21 @@ try {
   await captureListeners('.home-grid .card:not(.sk) .card-play');
   const pages = ctx.pages().length;
   await play.click(); await ready();
+  const modalBvid = new URL(await iframe.getAttribute('src')).pathname.split('/')[2];
+  await ctx.route('https://api.bilibili.com/x/web-interface/view?bvid=' + modalBvid, route =>
+    route.fulfill({ json: { code: 0, data: { pages: [{ page: 1, cid: 321 }] } },
+      headers: { 'access-control-allow-origin': www, 'access-control-allow-credentials': 'true' } }));
+  await ctx.route('https://api.bilibili.com/x/player/wbi/v2?**', route => route.fulfill({
+    headers: { 'access-control-allow-origin': 'https://www.bilibili.com', 'access-control-allow-credentials': 'true' },
+    json: { code: 0, data: { cid: 321, view_points: [{ from: 5, to: 15, content: '广告' }] } },
+  }));
+  await configure({ sponsorSkip: true, privacyExternal: true });
+  const modalVideo = frame.locator('#primary');
+  await modalVideo.evaluate(async v => { v.currentTime = 5; await v.play(); });
+  await frame.locator('#margin-sponsor-notice button').waitFor();
+  assert.ok(await modalVideo.evaluate(v => v.currentTime >= 15));
+  await modalVideo.evaluate(v => { v.pause(); v.currentTime = 0; });
+  await configure({});
   assert.equal(page.url(), www + '/'); assert.equal(ctx.pages().length, pages);
   assert.equal(await iframe.getAttribute('referrerpolicy'), 'strict-origin-when-cross-origin');
   assert.equal(await iframe.getAttribute('sandbox'), 'allow-scripts allow-same-origin');

@@ -2,6 +2,7 @@ import { loadSettings, onSettingsChange, type Settings } from '../shared/setting
 import { trustedBiliOrigin } from '../shared/url';
 import { parseVideoUrl, readModalMessage, VIDEO_PATH } from '../shared/video-modal';
 import { findPrimaryVideo, ModalPlayback } from './modal-media';
+import { setSponsorSkip } from './sponsor-skip';
 import { WatchHdrPlayback } from './ui/watch-hdr';
 import css from './modal-frame.css?inline';
 
@@ -30,6 +31,8 @@ function start(): void {
   let failed = false;
   let missingTimer = 0;
 
+  // Only the top-level extension script can query the background. The validated modal
+  // session binds a one-use reply port to this video without granting the iframe other APIs.
   function fail(): void {
     if (failed) return;
     failed = true;
@@ -98,6 +101,7 @@ function start(): void {
     };
     const apply = (s: Settings) => {
       settings = s;
+      setSponsorSkip(s.enabled && s.sponsorSkip);
       theme();
       root.classList.toggle('margin-rtx-compat', s.rtxCompat);
       syncHdr();
@@ -126,6 +130,7 @@ function start(): void {
     }, 750);
     signal.addEventListener('abort', () => {
       unsubscribe();
+      setSponsorSkip(false);
       observer.disconnect();
       clearInterval(timer);
       clearTimeout(missingTimer);

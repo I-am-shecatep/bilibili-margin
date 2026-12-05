@@ -73,6 +73,11 @@
 .search:focus-within { background-color: color-mix(in srgb, var(--c-glass) 22%, transparent); border-color: transparent; }
 .search input::placeholder { color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .search kbd { border-color: color-mix(in srgb, var(--ink) 16%, transparent); }
+/* Avoid resampling a moving video behind the fixed toolbar on every presented frame. */
+.app.wt[data-video-playing] .top :is(.search, .et, .lg) {
+  backdrop-filter: none !important;
+  background-color: color-mix(in srgb, var(--surface) 94%, transparent);
+}
 @media (prefers-reduced-transparency: reduce) {
   .lg, .et, .search { backdrop-filter: none; background-color: var(--surface); }
   .et-thumb { background: var(--chip); }

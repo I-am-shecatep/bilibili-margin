@@ -14,7 +14,7 @@ Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/e
 ### Fixed
 
 - Fixed the HD split-view header bouncing at the bottom of the video pane and the player's rounded backing slipping during scrolling. Windowed playback reduces toolbar compositing and repeated document scans.
-- Community sponsor skips now work with the updated player and in-site video dialogs. Transient requests retry a limited number of times, and skips can be undone.
+- Watch pages and in-site video dialogs can skip explicitly labeled Bilibili ad chapters with undo. The previous community service has closed. Unmarked sections play normally.
 - Repair legacy wallpaper entries that had only a poster or a single video layer from their Steam directory. Repair preserves the active wallpaper and rotation choices. Fixed playback retries, rapid switching and interrupted audio sessions.
 - Fixed chat text overlapping the expanded viewer rankings in live rooms.
 

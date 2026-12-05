@@ -298,8 +298,12 @@ export class WatchSkin {
     let video: HTMLVideoElement | null = null;
     let area: HTMLElement | null = null;
     let events: AbortController | undefined;
-    const syncPlaying = () => this.bg.hold('playing', !!video && !video.paused && !video.ended && video.readyState >= 2
-      && !de.classList.contains('margin-listening-bg'));
+    const syncPlaying = () => {
+      const playing = !!video && !video.paused && !video.ended && video.readyState >= 2
+        && !de.classList.contains('margin-listening-bg');
+      this.app.toggleAttribute('data-video-playing', playing);
+      this.bg.hold('playing', playing);
+    };
     const syncVideoFit = () => {
       if (!area) return;
       const { width, height } = area.getBoundingClientRect();
@@ -631,7 +635,9 @@ export class WatchSkin {
     };
     every(800, () => {
       const bv = keyOf();
-      if (document.querySelector('[data-server-rendered]')) return;
+      const needsWeb = this.settings.autoWeb && bv !== this.autoDone;
+      const needsWide = this.settings.wide && !this.settings.autoWeb && !this.settings.watchHdLayout && bv !== this.wideDone;
+      if ((!needsWeb && !needsWide) || document.querySelector('[data-server-rendered]')) return;
       // 自动网页全屏优先；和宽屏同时开启时不再点宽屏
       if (this.settings.autoWeb && bv !== this.autoDone) {
         if (hasCommentHash()) { this.autoDone = bv; return; }
@@ -736,15 +742,21 @@ export class WatchSkin {
       scrollFrame = requestAnimationFrame(onScroll);
     }, { passive: true });
     // HD 分栏布局下整页不滚，改由左右独立滚动栏驱动顶栏下滚自动隐藏。
-    const paneLastY = new WeakMap<Element, number>();
+    const panePosition = new WeakMap<Element, { y: number; height: number }>();
     document.addEventListener('scroll', (e) => {
       if (!de.classList.contains('margin-watch-hd-active') || compact || !scrollHideEnabled()) return;
       const target = e.target;
       if (!(target instanceof HTMLElement) || !target.matches('.left-container, .right-container-inner, .right-container')) return;
       const y = target.scrollTop;
-      const prevY = paneLastY.get(target) ?? y;
-      paneLastY.set(target, y);
-      const dy = y - prevY;
+      const height = target.clientHeight;
+      const previous = panePosition.get(target);
+      panePosition.set(target, { y, height });
+      // Hiding the header enlarges the scrollport and clamps scrollTop at the bottom.
+      if (previous && previous.height !== height && y < previous.y && y + height >= target.scrollHeight - 1) {
+        travel = 0;
+        return;
+      }
+      const dy = y - (previous?.y ?? 0);
       if (y <= 24 || pinned()) { travel = 0; setHidden(false); return; }
       if (!dy) return;
       travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;

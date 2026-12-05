@@ -26,7 +26,7 @@ Apple 当前提供从目录或 ZIP 加载临时 Web 扩展的入口。先在 Saf
 | 页面模块 ES import 与 web_accessible_resources | 路由页面与字体、flux.js 已列在 manifest。待验 Safari 扩展协议、权限授予和 CSP 下的动态加载。 |
 | SVG backdrop-filter | 默认柔和模式不生成折射位移图，液态折射仍依赖 SVG URL 滤镜；不能用 CSS 语法可接受代替效果验证。需要实际检查文字清晰度与玻璃兜底。 |
 | WebGPU / WebGL | 流光已有初始化失败退回 WebGL；仍需验收实际 GPU、上下文丢失和前后台恢复。 |
-| 新增社区片段查询 | 只在显式开启后查询 bsbsb.top；需在 Safari 授予对应站点权限后验收后台跨域及撤销操作。 |
+| 广告章节跳过 | 开启后验证当前分 P 的广告章节、跳过与撤销。 |
 
 ## 在 Mac 上打包
 

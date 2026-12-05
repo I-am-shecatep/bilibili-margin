@@ -24,7 +24,7 @@ export function startWatchCard(): void {
     const ws = screen === 'web' && de.classList.contains('margin-webscroll');
     if ((screen === 'web' && !ws) || screen === 'full') { card.hidden = true; return; }
     const base = host.getBoundingClientRect();
-    const pw = document.querySelector('#playerWrap');
+    const pw = host.querySelector('#playerWrap') ?? host.querySelector('.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]');
     const tb = document.querySelector('.video-toolbar-container');
     const last = document.querySelector('.video-tag-container') ?? document.querySelector('.video-desc-container') ?? tb;
     if (!last) { card.hidden = true; return; }
@@ -32,8 +32,9 @@ export function startWatchCard(): void {
     const startEl = !wide && !ws && pw && host.contains(pw) ? pw : tb;
     if (!startEl) { card.hidden = true; return; }
     const scale = base.width / host.offsetWidth || 1;
-    const top = (startEl.getBoundingClientRect().top - base.top) / scale - PAD;
-    const bottom = (last.getBoundingClientRect().bottom - base.top) / scale;
+    const scrollOffset = host.scrollTop - host.clientTop;
+    const top = (startEl.getBoundingClientRect().top - base.top) / scale + scrollOffset - PAD;
+    const bottom = (last.getBoundingClientRect().bottom - base.top) / scale + scrollOffset;
     card.hidden = false;
     card.className = startEl === pw ? 'm-wcard from-player' : 'm-wcard';
     card.style.top = `${Math.round(top)}px`;
@@ -53,7 +54,7 @@ export function startWatchCard(): void {
     if (!lc) return;
     // v0.48 修复（评论区 K-aloy：打开视频开头 1 秒会播两遍）：B 站 SSR 页面水合前往 .left-container 里插节点，
     // Vue 会判定 DOM 不匹配、整页重新渲染，播放器被 checkBofqi 重建一次。水合完成时 Vue 会去掉 data-server-rendered，之后再插。
-    if (document.querySelector('[data-server-rendered]')) return;
+    if ((host !== lc || !card?.isConnected) && document.querySelector('[data-server-rendered]')) return;
     stopStartup();
     // B 站是 SSR + 水合，按位置认领子节点：插在最前面会被当成标题区「认领」掉，所以放最后，并在被改写时重建
     if (card && !card.classList.contains('m-wcard')) { card = null; host = null; }
@@ -70,7 +71,7 @@ export function startWatchCard(): void {
     }
     if (card && !card.isConnected) lc.append(card);
     // 新挂上的元素 observe 时 ResizeObserver 会先回调一次，不用每 1.5 秒主动量一遍（那会在 B 站页面变化时强制布局）
-    for (const sel of ['.left-container, .playlist-container--left', '#playerWrap', '.video-toolbar-container', '.video-desc-container', '.video-tag-container']) {
+    for (const sel of ['.left-container, .playlist-container--left', '#playerWrap, .bpx-player-container', '.video-toolbar-container', '.video-desc-container', '.video-tag-container']) {
       const el = document.querySelector(sel);
       if (el && !watched.has(el)) { watched.add(el); ro!.observe(el); }
     }

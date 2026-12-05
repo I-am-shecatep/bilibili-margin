@@ -106,9 +106,9 @@ On visible pages with GPU acceleration, backgrounds remain animated while scroll
 
 ## Privacy
 
-From 0.6.4, optional external services and recent-search storage are off by default under Settings → Privacy. Allow external services to enable weather, community sponsor data, and manual update checks. Opted-in searches stay in extension storage, capped at eight entries with 30-day expiration and cleanup on read. App-feed authorization lasts for the current browser session by default. Enabling “Remember authorization” stores it on this device for up to 30 days or until the Bilibili authorization expires, whichever comes first.
+From 0.6.4, optional external services and recent-search storage are off by default under Settings → Privacy. Allow external services to enable weather and manual update checks. Opted-in searches stay in extension storage, capped at eight entries with 30-day expiration and cleanup on read. App-feed authorization lasts for the current browser session by default. Enabling “Remember authorization” stores it on this device for up to 30 days or until the Bilibili authorization expires, whichever comes first.
 
-Community advertisement skipping is off by default. When enabled, it queries [BilibiliSponsorBlock](https://bsbsb.top/) using a four-character BVID hash prefix and skips marked sponsor ranges in ordinary BV videos, with undo. It sends no Bilibili cookies, account identifiers or full video ID to that service and cannot guarantee Bilibili completion metrics.
+When enabled, advertisement skipping uses explicit ad chapter titles from Bilibili. Unmarked sections play normally, and each skip can be undone. This setting is off by default.
 
 The developer does not operate an analytics or data-collection server. Settings, activity records and custom background images stay on your device; exported backups are yours to store.
 

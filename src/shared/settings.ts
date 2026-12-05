@@ -180,7 +180,7 @@ export interface Settings {
   autoplayExt: boolean;
   /** 隐藏广告与推广（v0.47），默认开启；只做展示层过滤 */
   hideAds: boolean;
-  /** 社区广告片段自动跳过，默认关闭；只读小电视空降助手数据 */
+  /** 自动跳过视频中明确标注的广告章节，默认关闭。 */
   sponsorSkip: boolean;
   /** 弹幕中的空降时间建议，默认关闭；用户点击后跳转，可撤销 */
   danmakuJump: boolean;

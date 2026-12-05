@@ -49,6 +49,6 @@
 
 实验功能「App 推荐流」（v0.48）：首页推荐改走 B 站 App 接口 `app.bilibili.com/x/v2/feed/index`，TV 端扫码授权拿 access_key。接口、APP 签名与扫码流程参考 [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)（CC BY-NC 4.0，文档）与 [BewlyBewly](https://github.com/BewlyBewly/BewlyBewly)「授权 App」的做法（MIT），代码为原生重写。
 
-可选的「跳过视频内广告」使用 [小电视空降助手 / BilibiliSponsorBlock](https://github.com/hanydd/BilibiliSponsorBlock) 社区片段及其[公开 API](https://github.com/hanydd/BilibiliSponsorBlock/wiki/API)。片段来自社区贡献者，仅按 BVID 哈希前缀只读查询，不捆绑数据库或复制上游扩展代码。映间的查询、播放器跳过与撤销逻辑为独立实现；社区片段与第三方服务不属于本仓库的 MIT 代码许可。
+「跳过视频内广告」使用 B 站播放器提供的章节标题和时间范围。
 
 扩展自带操作图标取自 IconMCP 的 outline 图标，通过 Icon MCP 查询并导出静态 SVG，统一按 20px / 1.5px 线宽本地打包；保留品牌标志、原生 B 站控件及场景插画。图标运行时不访问外部服务。

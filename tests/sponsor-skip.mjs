@@ -1,4 +1,4 @@
-// 真实扩展后台 + 原生媒体播放/seek；只把 B 站和社区网络接口替换为离线样本。
+// 真实扩展后台 + 原生媒体播放/seek；只把 B 站网络接口替换为离线样本。
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -20,18 +20,18 @@ try {
   let providerCalls = 0;
   let providerSeen;
   const firstProvider = new Promise((resolve) => { providerSeen = resolve; });
-  await ctx.route('https://bsbsb.top/api/**', async (route) => {
+  let retiredCalls = 0;
+  await ctx.route('https://bsbsb.top/**', route => { retiredCalls++; return route.abort(); });
+  await ctx.route('https://api.bilibili.com/x/player/wbi/v2?**', async route => {
     providerCalls++;
-    const req = route.request(), url = new URL(req.url());
-    assert.equal(req.method(), 'GET'); assert.equal(req.headers().cookie, undefined);
-    assert.match(url.pathname, /^\/api\/skipSegments\/[0-9a-f]{4}$/);
-    assert.equal(url.searchParams.get('videoID'), null);
-    assert.match(req.headers()['x-ext-version'], /^MARGIN\//);
-    const seg = (cid, start, end, duration = 60) => ({ cid: String(cid), category: 'sponsor', actionType: 'skip', segment: [start, end], videoDuration: duration, votes: 2 });
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
-      { videoID: 'BV14741127BN', segments: [seg(101, 1, 55)] },
-      { videoID: bvid, segments: [seg(101, 10, 20), seg(101, 18, 25), seg(102, 30, 40), seg(101, 45, 50, 120)] },
-    ]) });
+    const url = new URL(route.request().url());
+    assert.equal(url.searchParams.get('bvid'), bvid);
+    const cid = url.searchParams.get('cid');
+    const chapter = (content, from, to) => ({ content, from, to });
+    const view_points = cid === '101'
+      ? [chapter('广告', 10, 20), chapter('恰饭时间', 18, 25), chapter('如何关闭广告', 45, 50)]
+      : [chapter('广告时间', 30, 40)];
+    await route.fulfill({ json: { code: 0, data: { cid, view_points } } });
     providerSeen();
   });
   // 一分钟静音 WAV，浏览器真正解码、播放并 seek，不覆盖媒体属性或事件。
@@ -53,7 +53,7 @@ try {
     const current = (await chrome.storage.local.get('margin:settings'))['margin:settings'] ?? {};
     await chrome.storage.local.set({ 'margin:settings': { ...current, ...p } });
   }, patch);
-  await settings({ bg: { mode: 'off' }, intro: false, privacyExternal: true });
+  await settings({ bg: { mode: 'off' }, intro: false, privacyExternal: false });
   await page.goto(watch, { waitUntil: 'domcontentloaded' });
   await page.locator('#margin-watch-top header.top').waitFor();
   await page.evaluate(async () => {
@@ -70,14 +70,16 @@ try {
   await page.evaluate(() => document.getElementById('margin-watch-top').shadowRoot.querySelector('[role="switch"][aria-label="跳过视频内广告"]').click());
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('video').duration === 60);
-  await Promise.race([firstProvider,page.waitForTimeout(5000)]);
+  await Promise.race([firstProvider,page.waitForTimeout(18000)]);
   assert.equal(providerCalls, 1);
-  console.log('PASS off by default; enabling uses one cookie-free hash-prefix request');
+  console.log('PASS off by default; enabling uses first-party chapter metadata even with external services disabled');
   await page.evaluate(() => { document.querySelector('video').currentTime = 11; });
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#margin-sponsor-notice').count(), 0);
   await page.evaluate(() => document.querySelector('video').play());
   await page.locator('#margin-sponsor-notice button').waitFor();
+  await page.locator('#margin-watch-top .app[data-video-playing]').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#margin-watch-top .top .search').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
   let time = await page.evaluate(() => document.querySelector('video').currentTime);
   assert.ok(time >= 25 && time < 28, `overlap skip ended at ${time}`);
   assert.equal(await page.evaluate(() => document.querySelector('video').paused), false);
@@ -91,21 +93,35 @@ try {
   await page.evaluate(() => { document.querySelector('video').currentTime = 46; });
   await page.waitForTimeout(500);
   assert.ok(await page.evaluate(() => document.querySelector('video').currentTime < 49));
-  console.log('PASS replaced-source duration mismatch does not skip');
+  console.log('PASS discussion about advertising does not skip');
   await page.evaluate(() => { history.pushState({}, '', '?p=2'); document.querySelector('video').currentTime = 11; });
   await page.waitForTimeout(1300);
   assert.ok(await page.evaluate(() => document.querySelector('video').currentTime < 15));
   await page.evaluate(() => { document.querySelector('video').currentTime = 31; });
   await page.locator('#margin-sponsor-notice button').waitFor();
   assert.ok(await page.evaluate(() => document.querySelector('video').currentTime >= 40));
-  assert.equal(providerCalls, 1);
-  console.log('PASS SPA part changes use the matching CID and cached community data');
+  assert.equal(providerCalls, 2);
+  console.log('PASS SPA part changes use the matching CID and independent chapter metadata');
   await settings({ sponsorSkip: false });
   await page.waitForFunction(() => !document.getElementById('margin-sponsor-notice'));
   await page.evaluate(() => { document.querySelector('video').currentTime = 31; });
   await page.waitForTimeout(500);
   assert.ok(await page.evaluate(() => document.querySelector('video').currentTime < 35));
-  assert.equal(providerCalls, 1);
+  assert.equal(providerCalls, 2);
+  // The newer player can put its real media element inside an open component.
+  await page.evaluate(() => {
+    const video = document.querySelector('video');
+    const host = document.createElement('bwp-video');
+    video.replaceWith(host);
+    host.attachShadow({ mode: 'open' }).append(video);
+  });
+  await settings({ sponsorSkip: true });
+  const nestedVideo = page.locator('bwp-video video');
+  await nestedVideo.evaluate(async v => { await v.play(); v.currentTime = 31; });
+  await page.locator('#margin-sponsor-notice button').waitFor();
+  assert.ok(await nestedVideo.evaluate(v => v.currentTime >= 40));
+  await settings({ sponsorSkip: false });
+  assert.equal(retiredCalls, 0);
   assert.deepEqual(errors, []);
   console.log('PASS disabling immediately removes the notice and stops skipping');
 } finally { await ctx.close(); rmSync(dir, { recursive: true, force: true }); }

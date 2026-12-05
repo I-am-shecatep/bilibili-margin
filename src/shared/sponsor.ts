@@ -1,20 +1,16 @@
-/** 小电视空降助手公开 API 数据；仅处理 sponsor / skip，不使用其他类型。 */
-import { decimalId } from './json';
 export interface SponsorSegment { cid: string; start: number; end: number; duration: number }
 export interface SponsorRange { start: number; end: number }
-export type SponsorMessage = { margin: 'sponsor'; bvid: string };
+// Match the entire chapter title so discussions about ads play normally.
+const adTitle = /^(?:广告(?:时间|环节|插播|推广)?|恰饭(?:时间|环节)?|本期赞助|赞助(?:推广|环节)|商业推广|商务推广)$/u;
 
-export function parseSponsorSegments(raw: unknown, bvid: string): SponsorSegment[] {
+export function parseSponsorChapters(raw: unknown, cid: string, duration: number): SponsorSegment[] {
   if (!Array.isArray(raw)) return [];
-  const video = raw.find((x) => x?.videoID === bvid);
-  if (!Array.isArray(video?.segments)) return [];
-  return video.segments.flatMap((x: any): SponsorSegment[] => {
-    if (x?.category !== 'sponsor' || x.actionType !== 'skip' || (typeof x.votes === 'number' && x.votes < 0)) return [];
-    const [start, end] = Array.isArray(x.segment) ? x.segment : [];
-    const duration = x.videoDuration;
-    const cid = decimalId(x.cid);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start ||
-      !Number.isFinite(duration) || duration < 0 || !cid) return [];
+  return raw.flatMap((point): SponsorSegment[] => {
+    if (!point || typeof point.content !== 'string') return [];
+    const title = point.content.trim().replace(/^(?:【(.+)】|\[(.+)\])$/u, '$1$2').trim();
+    const { from: start, to: end } = point;
+    if (!adTitle.test(title) || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start
+      || (duration > 0 && end > duration)) return [];
     return [{ cid, start, end, duration }];
   });
 }

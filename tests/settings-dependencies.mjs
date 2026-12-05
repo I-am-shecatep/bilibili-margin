@@ -55,7 +55,7 @@ try {
   await weatherCard.waitFor({ state: 'attached' });
   assert.equal(await weatherCard.count(), 1);
   results.push('weather card can be hidden and restored while external services are off');
-  await tab('内容过滤').click(); await off(sponsor, 'sponsor skip');
+  await tab('内容过滤').click(); await live(sponsor, 'sponsor skip');
   await tab('隐私与数据').click(); await page.waitForTimeout(350); await page.screenshot({ path: join(out, 'external-off.png') });
   results.push('dependent controls greyed out on first open while external services are off');
 
@@ -71,7 +71,7 @@ try {
   await live(interval, 'update reminder');
   await tab('首页').click(); await live(weather, 'weather'); assert.equal(await weather.getAttribute('aria-checked'), 'true');
   await tab('内容过滤').click(); await live(sponsor, 'sponsor skip'); assert.equal(await sponsor.getAttribute('aria-checked'), 'false');
-  results.push('enabling external services re-enables sponsor skip and update reminders and preserves the weather setting');
+  results.push('enabling external services re-enables update reminders and preserves the weather setting');
 
   // 关掉后再次变灰；等待设置写入落盘，再从 storage 侧模拟外部修改（弹窗开关、导入备份）以免测试与异步写竞态
   await tab('隐私与数据').click(); await external.click(); await off(interval, 'update reminder');
