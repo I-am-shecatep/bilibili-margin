@@ -765,7 +765,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     drawer('动态壁纸与 Steam 431960', () => (wpSummary?.count ? `${wpSummary.count} 项` : '未导入'),
       block('背景模糊度', '作用于动态壁纸与自定义图片，减轻杂乱画面对文字的干扰', wpBlur),
       block('画面适配', '铺满裁切会填满整个视口；完整显示保留画面全貌', wpFit),
-      block('播放速度', '动态视频与 Scene 微动效的播放速率（切页或视频全屏时自动暂停省电）', wpRate),
+      block('播放速度', '视频壁纸的播放速率（切页或视频全屏时自动暂停省电）', wpRate),
       block('多壁纸轮播', '在已加入轮播的动态壁纸间自动切换', wpRotate)));
 
   sheet.section('home', '首页', '首页显示什么、怎么排。',

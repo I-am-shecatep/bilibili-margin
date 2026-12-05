@@ -165,6 +165,8 @@
   }
 
   /* 全圆角胶囊按钮（对齐映间 .ghost / .upload / .hs-btn） */
+  .audio-control { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .audio-state { font-size: 12px; color: var(--muted); }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .btn {
     position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -521,7 +523,10 @@
       <div class="actions">
         <button type="button" class="btn primary" id="uploadBtn">导入本地视频 / 图片</button>
         <button type="button" class="btn" id="scanBtn">扫描 Steam 431960 / 文件夹</button>
-        <button type="button" class="btn" id="wallpaperAudioBtn" aria-pressed="false" title="共享带声音的标签页或系统音频，使用期间请保持壁纸库打开">连接壁纸音频</button>
+        <div class="audio-control">
+          <button type="button" class="btn" id="wallpaperAudioBtn" aria-pressed="false" aria-describedby="wallpaperAudioState" title="共享带声音的标签页或系统音频，使用期间请保持壁纸库打开">连接壁纸音频</button>
+          <span class="audio-state" id="wallpaperAudioState" role="status" hidden></span>
+        </div>
         <button type="button" class="btn" id="urlToggleBtn">添加 HTTPS 链接</button>
       </div>
       <input type="file" id="fileInput" accept="video/*,image/*,.mp4,.webm,.mov,.m4v,.ogv,.gif,.webp,.png,.jpg,.jpeg,.avif" multiple hidden>

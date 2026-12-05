@@ -1,3 +1,4 @@
+import { stillScenePoster } from './scene-poster';
 import { DEFAULTS, loadSettings, onSettingsChange, saveSettings, type Settings } from '../shared/settings';
 import {
   WALLPAPER_ACCENT_VERSION,
@@ -37,14 +38,24 @@ import { IMAGE_EXTS, VIDEO_EXTS, parseProjectJson, scanDirectoryHandle, scanFile
 const KIND_LABELS: Record<WallpaperKind, string> = {
   video: '视频',
   'scene-video': 'Scene 视频',
-  'scene-image': 'Scene 微动',
+  'scene-image': '静态底图',
   image: '图片',
   url: '链接',
 };
 
+type PlaybackState = Extract<StageToParentMessage, { margin: 'wp-state' }>;
+let playback: PlaybackState | undefined;
+
 function badgeLabelOf(item: WallpaperMeta): string {
+  if (playback?.id === item.id) {
+    if (playback.status === 'error') return '无法播放';
+    if (playback.sceneFallback) return '仅静态封面';
+    if (playback.reason === 'loading-scene') return '正在加载场景';
+    if (item.hasScenePkg) return playback.status === 'paused' ? '场景已暂停' : '实时场景';
+  }
   if (item.kind === 'scene-image' && item.hasScenePkg) return 'Scene 场景';
-  if (item.previewOnly) return '作者预览';
+  if (item.previewOnly) return '仅静态封面';
+  if (item.kind === 'scene-image') return '静态底图';
   if (item.mime === 'image/gif') return 'GIF 动图';
   return KIND_LABELS[item.kind];
 }
@@ -106,7 +117,8 @@ let statusTimer = 0;
 const libObjectUrls = new Set<string>();
 const scanObjectUrls = new Set<string>();
 let libraryRender = 0;
-const scanThumbCache = new WeakMap<ScannedItem, Blob | null>();
+const scanThumbCache = new WeakMap<ScannedItem, Promise<Blob | null>>();
+const legacySceneThumbs = new Map<string, Promise<Blob | undefined>>();
 const mediaMediaQuery = matchMedia('(prefers-color-scheme: dark)');
 
 function showStatus(msg: string): void {
@@ -476,6 +488,14 @@ async function renderStats(): Promise<void> {
 }
 
 async function activateWallpaper(id: string): Promise<void> {
+  const cached = library.find(item => item.id === id);
+  if (cached?.workshopId) {
+    const source = scanned.find(item => item.workshopId === cached.workshopId);
+    if (source?.kind === 'scene' && !cached.hasScenePkg && cached.sceneSourceBytes !== source.size) {
+      await importScannedItem(source, true);
+      return;
+    }
+  }
   settings = await saveSettings({ bg: { mode: 'wallpaper', wallpaperId: id } });
   await syncWallpaperSummary(id);
   applyTheme();
@@ -490,6 +510,7 @@ async function renderLibrary(): Promise<void> {
   if (run !== libraryRender) return;
   library = records;
   libCountEl.textContent = library.length ? `${library.length} 项` : '空';
+  libraryThumbObserver.disconnect();
   revokeUrls(libObjectUrls);
   libGrid.replaceChildren();
   await renderStats();
@@ -519,7 +540,7 @@ async function renderLibrary(): Promise<void> {
     card.dataset.id = item.id;
     card.dataset.active = String(isActive);
 
-    const thumb = document.createElement('div');
+    const thumb = document.createElement('div') as HTMLDivElement & { __loadThumb?: () => void };
     thumb.className = 'wthumb';
     thumb.tabIndex = 0;
     thumb.setAttribute('role', 'button');
@@ -532,10 +553,21 @@ async function renderLibrary(): Promise<void> {
     ph.textContent = KIND_LABELS[item.kind];
     thumb.append(ph);
 
-    // 异步挂缩略图，避免阻塞首屏卡片布局
-    void getWallpaperMedia(item.id).then((rec) => {
+    const legacyScene = item.sceneSourceBytes === undefined && (item.kind === 'scene-image' || item.kind === 'scene-video');
+    thumb.__loadThumb = () => enqueueThumbJob(async () => {
       if (!card.isConnected) return;
-      const previewBlob = rec?.thumb ?? (item.kind === 'image' || item.kind === 'scene-image' ? rec?.blob : undefined);
+      const rec = await getWallpaperMedia(item.id).catch(() => null);
+      if (!card.isConnected) return;
+      let previewBlob = rec?.thumb ?? (item.kind === 'image' || item.kind === 'scene-image' ? rec?.blob : undefined);
+      if (previewBlob && legacyScene) {
+        let still = legacySceneThumbs.get(item.id);
+        if (!still) {
+          still = stillScenePoster(previewBlob, 480).catch(() => undefined);
+          legacySceneThumbs.set(item.id, still);
+        }
+        previewBlob = await still;
+        if (!card.isConnected) return;
+      }
       if (previewBlob) {
         const img = document.createElement('img');
         img.alt = '';
@@ -550,7 +582,8 @@ async function renderLibrary(): Promise<void> {
         img.src = item.url;
         ph.replaceWith(img);
       }
-    }).catch(() => {});
+    });
+    libraryThumbObserver.observe(thumb);
 
     const badge = document.createElement('span');
     badge.className = 'wbadge';
@@ -620,6 +653,7 @@ async function renderLibrary(): Promise<void> {
     delBtn.onclick = async (e) => {
       e.stopPropagation();
       await deleteWallpaper(item.id);
+      legacySceneThumbs.delete(item.id);
       const remaining = await listWallpapers();
       const nextId = settings.bg.wallpaperId === item.id ? (remaining[0]?.id ?? '') : (settings.bg.wallpaperId ?? '');
       if (!remaining.length && settings.bg.mode === 'wallpaper') {
@@ -751,10 +785,15 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
         showStatus(`正在解析 ${item.title} 的场景包…`);
         const bytes = new Uint8Array(await primary.blob.arrayBuffer());
         const archive = parsePkgIndex(bytes);
-        const hasComposition = archive?.entries.some(e => /(?:^|\/)scene\.json$/i.test(e.path));
-        audioResponsive = parseProjectJson(item.projectJson || '')?.general?.supportsaudioprocessing === true;
+        const project = parseProjectJson(item.projectJson || '');
+        const scenePath = project?.file?.replace(/\\/g, '/').toLowerCase();
+        const hasComposition = archive?.entries.some(entry => {
+          const path = entry.path.replace(/\\/g, '/').toLowerCase();
+          return path === 'scene.json' || path.endsWith('/scene.json') || (path === scenePath && path.endsWith('.json'));
+        });
+        audioResponsive = project?.general?.supportsaudioprocessing === true;
         const useComposition = !!archive && (hasComposition || audioResponsive);
-        const extracted = useComposition && rawPreview ? null : await extractSceneFromPkg(bytes);
+        const extracted = useComposition ? null : await extractSceneFromPkg(bytes);
         if (extracted) {
           mediaBlob = extracted.blob;
           kind = extracted.kind;
@@ -762,7 +801,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
           width = extracted.width;
           height = extracted.height;
         }
-        if (archive && (useComposition || kind !== 'scene-video') && bytes.byteLength > 0 && bytes.byteLength <= MAX_PKG_ENTRY_BYTES) {
+        if (useComposition && bytes.byteLength > 0 && bytes.byteLength <= MAX_PKG_ENTRY_BYTES) {
           scenePkgBlob = new Blob([bytes], { type: 'application/octet-stream' });
         }
       } else if (primary) {
@@ -814,12 +853,22 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       );
       return;
     }
-    const thumb = probed.playable ? (previewBlob ?? probed.thumb) : undefined;
+    let thumb = probed.playable ? (previewBlob ?? probed.thumb) : undefined;
     const id = item.workshopId ? `we-${item.workshopId}` : makeWallpaperId('dir');
+    const previous = library.find(w => w.id === id);
     const hasScenePkg = !!scenePkgBlob;
     // A video inside a composition is a layer. Use its sampled frame only as the loading poster.
-    const fallbackBlob = hasScenePkg && isVideo ? thumb : probed.playable ? storedBlob : undefined;
+    let fallbackBlob = probed.playable ? storedBlob : undefined;
     if (hasScenePkg) kind = 'scene-image';
+    if (item.kind === 'scene') {
+      // Freeze the stage poster once on import; keep a separate thumbnail for the scrolling grid.
+      if (kind === 'scene-image') fallbackBlob = await stillScenePoster(isVideo ? thumb : fallbackBlob).catch(() => undefined);
+      thumb = await stillScenePoster(thumb ?? (kind === 'scene-image' ? fallbackBlob : undefined), 480).catch(() => undefined);
+      if (!hasScenePkg && kind === 'scene-image' && !fallbackBlob) {
+        showStatus(`「${item.title}」的原场景与静态封面均不可用`);
+        return;
+      }
+    }
     const meta: WallpaperMeta = {
       id,
       title: item.title,
@@ -834,8 +883,9 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       accentVer: WALLPAPER_ACCENT_VERSION,
       hasScenePkg: hasScenePkg || undefined,
       previewOnly: (usedPreviewFallback && !hasScenePkg) || undefined,
-      inRotation: true,
-      addedAt: Date.now(),
+      sceneSourceBytes: item.kind === 'scene' ? item.size : undefined,
+      inRotation: previous?.inRotation ?? true,
+      addedAt: previous?.addedAt ?? Date.now(),
     };
     await putWallpaper(meta, {
       blob: fallbackBlob,
@@ -843,6 +893,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       scenePkg: hasScenePkg ? scenePkgBlob : undefined,
       projectJson: hasScenePkg ? item.projectJson : undefined,
     });
+    legacySceneThumbs.delete(id);
     if (activate) {
       settings = await saveSettings({ bg: { mode: 'wallpaper', wallpaperId: id } });
     }
@@ -854,11 +905,11 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       : hasScenePkg
         ? audioResponsive ? '（已导入完整场景，可点击「连接壁纸音频」启用音频响应）' : '（已导入完整场景）'
         : usedPreviewFallback
-          ? '（当前只显示作者预览）'
+          ? '（未找到可运行的原场景，仅显示静态封面）'
           : resolvedMime === 'image/gif'
             ? '（已提取原生 GIF 动图）'
             : kind === 'scene-image'
-              ? '（该 Scene 依赖 WE 引擎特效，已提取高清底图并启用微动效）'
+              ? '（原场景未运行，仅显示静态底图）'
               : '';
     showStatus(`${activate ? '已应用' : '已加入壁纸库'}「${item.title}」${kindHint}`);
   } catch (err) {
@@ -868,14 +919,16 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
   }
 }
 
-const thumbObserver = new IntersectionObserver((entries) => {
+function loadVisibleThumbs(entries: IntersectionObserverEntry[], observer: IntersectionObserver): void {
   for (const entry of entries) {
     if (!entry.isIntersecting) continue;
     const el = entry.target as HTMLElement & { __loadThumb?: () => void };
-    thumbObserver.unobserve(el);
+    observer.unobserve(el);
     el.__loadThumb?.();
   }
-}, { rootMargin: '200px' });
+}
+const libraryThumbObserver = new IntersectionObserver(loadVisibleThumbs, { rootMargin: '200px' });
+const scanThumbObserver = new IntersectionObserver(loadVisibleThumbs, { rootMargin: '200px' });
 
 let activeThumbJobs = 0;
 const thumbQueue: (() => void)[] = [];
@@ -1054,9 +1107,19 @@ async function runDirectoryScan(handle: FileSystemDirectoryHandle): Promise<void
 }
 
 function clearScanGrid(): void {
-  thumbObserver.disconnect();
+  scanThumbObserver.disconnect();
   scanGrid.replaceChildren();
   revokeUrls(scanObjectUrls);
+}
+
+async function loadScanThumbnail(item: ScannedItem): Promise<Blob | null> {
+  const preview = await item.loadPreview();
+  if (preview && item.kind === 'scene') return await stillScenePoster(preview, 480) ?? null;
+  if (preview || item.kind !== 'video') return preview;
+  const primary = await item.loadPrimary();
+  if (!primary) return null;
+  const probed = await probeMedia(primary.blob, true, { quickThumbOnly: true });
+  return probed.thumb ?? null;
 }
 
 function renderScanGrid(): void {
@@ -1122,33 +1185,16 @@ function renderScanGrid(): void {
       ph.replaceWith(img);
     };
 
-    thumb.__loadThumb = () => {
-      if (scanThumbCache.has(item)) {
-        paintPreview(scanThumbCache.get(item) ?? null);
-        return;
+    thumb.__loadThumb = () => enqueueThumbJob(async () => {
+      if (!thumb.isConnected) return;
+      let preview = scanThumbCache.get(item);
+      if (!preview) {
+        preview = loadScanThumbnail(item).catch(() => null);
+        scanThumbCache.set(item, preview);
       }
-      void item.loadPreview().then((blob) => {
-        if (blob) {
-          scanThumbCache.set(item, blob);
-          paintPreview(blob);
-          return;
-        }
-        if (item.kind !== 'video') {
-          scanThumbCache.set(item, null);
-          return;
-        }
-        enqueueThumbJob(async () => {
-          if (!thumb.isConnected) return;
-          const primary = await item.loadPrimary();
-          if (!thumb.isConnected) return;
-          if (!primary) { scanThumbCache.set(item, null); return; }
-          const probed = await probeMedia(primary.blob, true, { quickThumbOnly: true });
-          scanThumbCache.set(item, probed.thumb ?? null);
-          paintPreview(probed.thumb ?? null);
-        });
-      }).catch(() => {});
-    };
-    thumbObserver.observe(thumb);
+      paintPreview(await preview);
+    });
+    scanThumbObserver.observe(thumb);
 
     const badge = document.createElement('span');
     badge.className = 'wbadge';
@@ -1402,6 +1448,16 @@ function wireEvents(): void {
 
   window.addEventListener('message', (event: MessageEvent<StageToParentMessage>) => {
     if (event.origin !== location.origin || event.source !== stageFrame.contentWindow) return;
+    if (event.data?.margin === 'wp-state') {
+      const previousId = playback?.id;
+      playback = event.data;
+      for (const id of new Set([previousId, playback.id])) {
+        if (!id) continue;
+        const item = library.find(w => w.id === id);
+        const badge = libGrid.querySelector(`.wcard[data-id="${CSS.escape(id)}"] .wbadge`);
+        if (item && badge) badge.textContent = badgeLabelOf(item);
+      }
+    }
     if (event.data?.margin === 'wp-ready') {
       markStageReady();
     } else if (event.data?.margin === 'wp-accent') {
@@ -1414,7 +1470,7 @@ function wireEvents(): void {
         applyTheme();
       }
     } else if (event.data?.margin === 'wp-state' && event.data.sceneFallback) {
-      showStatus(`「${event.data.title || '当前壁纸'}」正在显示备用预览，实时场景未运行`);
+      showStatus(`「${event.data.title || '当前壁纸'}」原场景未运行，当前仅显示静态封面`);
     } else if (event.data?.margin === 'wp-state' && event.data.status === 'error') {
       const who = event.data.title ? `「${event.data.title}」` : '当前壁纸';
       showStatus(`无法播放${who}：${event.data.reason || '文件读取或视频解码失败，请删除后重新导入'}`);

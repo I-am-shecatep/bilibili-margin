@@ -33,9 +33,11 @@ export interface WallpaperMeta {
   url?: string;
   accent?: WallpaperAccent;
   accentVer?: number;
-  /** 是否保留了完整 scene.pkg 归档包（开启 WebWallGL 实时 WebGL2 渲染，异常时自动降级到 4K 底图微动效） */
+  /** 是否保留了完整 scene.pkg 归档包（开启 WebWallGL 实时 WebGL2 渲染，异常时显示静态封面） */
   hasScenePkg?: boolean;
   previewOnly?: boolean;
+  /** 用于重新扫描时识别丢掉原场景的旧记录，以及已补齐或更换的本地源文件。 */
+  sceneSourceBytes?: number;
   inRotation: boolean;
   addedAt: number;
 }

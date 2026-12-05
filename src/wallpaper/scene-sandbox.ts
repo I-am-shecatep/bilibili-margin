@@ -106,15 +106,16 @@ async function handleLoad(msg: LoadMsg): Promise<void> {
       renderDpr: renderDpr(msg.blur),
       fps: sceneFps(msg.fps),
       volume: 0,
-      audio: msg.project?.general?.supportsaudioprocessing
+      audio: msg.project?.general?.supportsaudioprocessing !== false
         ? { snapshot: () => performance.now() - sampleTime < 500 ? spectrum : silentFrame }
-        : undefined,
+        : null,
       autoplay: !msg.paused,
       scripts: true,
       localAssets: 'off',
       autoQuality: true,
       bake: false,
-      mountTimeoutMs: 12000,
+      // The stage owns the first-frame deadline and suspends it in background tabs.
+      mountTimeoutMs: 0,
       onError: (err) => fail(err?.message || 'WebGL2 渲染异常'),
     });
     instance = wp;

@@ -226,29 +226,7 @@ async function findPresetMediaHandle(
       return { handle: hit, mediaType };
     }
   }
-  // 兜底检查 preset 常见资源目录 files/
-  const filesDir = await resolveSubdir(dir, ['files']);
-  if (!filesDir) return null;
-  let best: { handle: FileSystemFileHandle; mediaType: 'video' | 'gif' | 'image'; rank: number; size: number } | null = null;
-  try {
-    for await (const [name, handle] of (filesDir as unknown as AsyncIterable<[string, FileSystemHandle]>)) {
-      if (handle.kind !== 'file') continue;
-      const ext = extOf(name);
-      const rank = VIDEO_EXTS.has(ext) ? 3 : ext === '.gif' ? 2 : IMAGE_EXTS.has(ext) ? 1 : 0;
-      if (!rank) continue;
-      const f = await (handle as FileSystemFileHandle).getFile().catch(() => null);
-      if (!f || f.size === 0) continue;
-      if (!best || rank > best.rank || (rank === best.rank && f.size > best.size)) {
-        best = {
-          handle: handle as FileSystemFileHandle,
-          mediaType: rank === 3 ? 'video' : rank === 2 ? 'gif' : 'image',
-          rank,
-          size: f.size,
-        };
-      }
-    }
-  } catch { /* ignore */ }
-  return best ? { handle: best.handle, mediaType: best.mediaType } : null;
+  return null;
 }
 
 async function inspectProjectHandle(
@@ -276,8 +254,7 @@ async function inspectProjectHandle(
   ]);
   if (kind === 'image') previewHandle ??= primaryHandle;
 
-  // 无 scene.pkg 的 Wallpaper Engine Preset（如《电摇》/《Landscape 圆音频》/《cool galaxy pt2》）：
-  // 优先解析 preset.* / files/* 中的真实视频、GIF 动图或高清底图，避免误退化成静态 preview.jpg
+  // 缺少场景包时仅采用预设明确引用的媒体，作者预览始终单独保留。
   if (kind === 'scene' && !primaryHandle) {
     const presetMedia = await findPresetMediaHandle(dir, proj);
     if (presetMedia) {
@@ -288,9 +265,6 @@ async function inspectProjectHandle(
         kind = 'image';
         previewHandle ??= presetMedia.handle;
       }
-    } else if (previewHandle && extOf(previewHandle.name) === '.gif') {
-      kind = 'image';
-      primaryHandle = previewHandle;
     }
   }
 
@@ -617,24 +591,7 @@ export async function scanFileList(
             return { file: hit, mediaType: VIDEO_EXTS.has(ext) ? 'video' : ext === '.gif' ? 'gif' : 'image' };
           }
         }
-        const filesNodePath = dirPath ? `${dirPath}/files` : 'files';
-        const filesNode = nodes.get(filesNodePath);
-        if (!filesNode) return null;
-        let best: { file: File; mediaType: 'video' | 'gif' | 'image'; rank: number; size: number } | null = null;
-        for (const f of filesNode.rawFiles) {
-          const ext = extOf(f.name);
-          const rank = VIDEO_EXTS.has(ext) ? 3 : ext === '.gif' ? 2 : IMAGE_EXTS.has(ext) ? 1 : 0;
-          if (!rank || f.size === 0) continue;
-          if (!best || rank > best.rank || (rank === best.rank && f.size > best.size)) {
-            best = {
-              file: f,
-              mediaType: rank === 3 ? 'video' : rank === 2 ? 'gif' : 'image',
-              rank,
-              size: f.size,
-            };
-          }
-        }
-        return best ? { file: best.file, mediaType: best.mediaType } : null;
+        return null;
       };
       let primaryFile = kind === 'scene'
         ? findNodePkg()
@@ -654,9 +611,6 @@ export async function scanFileList(
             kind = 'image';
             previewFile ??= presetMedia.file;
           }
-        } else if (previewFile && extOf(previewFile.name) === '.gif') {
-          kind = 'image';
-          primaryFile = previewFile;
         }
       }
 

@@ -236,8 +236,69 @@ try {
       return { bytes: media.scenePkg.size, poster: media.blob.type };
     } finally { db.close(); }
   }, compoundId);
-  assert.deepEqual(record, { bytes: composition.length, poster: 'image/gif' });
+  assert.equal(record.bytes, composition.length);
+  assert.match(record.poster, /^image\/(webp|png)$/);
   console.log('PASS audio-responsive composition preserves the full package and author preview');
+
+  // The same two-frame GIF has different semantics as a project cover and as original media.
+  const presentedType = image => image.evaluate(async img => (await (await fetch(img.src)).blob()).type);
+  const coverDir = join(fixtureDir, '2876797754');
+  mkdirSync(coverDir);
+  const gif = Buffer.from('R0lGODlhAgACAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAAAgACAAAIBgABCAQQEAAh+QQBFAABACwAAAAAAgACAIEAAP8AAAAAAAAAAAAIBgABCAQQEAA7', 'base64');
+  writeFileSync(join(coverDir, 'preview.gif'), gif);
+  writeFileSync(join(coverDir, 'project.json'), JSON.stringify({
+    title: '只有动封面的场景', type: 'scene', file: 'scene.json', workshopid: '2876797754', preview: 'preview.gif',
+  }));
+  await page.locator('#dirInput').setInputFiles(coverDir);
+  const scanCard = page.locator('#scanSection .wcard').filter({ hasText: '只有动封面的场景' });
+  await scanCard.scrollIntoViewIfNeeded();
+  assert.match(await presentedType(scanCard.locator('.wthumb img')), /^image\/(webp|png)$/);
+  await scanCard.getByRole('button', { name: '导入并使用' }).click();
+  const stage = page.frameLocator('#stageFrame');
+  const still = stage.locator('.slot.on[data-wp-id="we-2876797754"][data-scene-state="preview"] img');
+  await still.waitFor();
+  const libraryCover = page.locator('#libGrid .wcard[data-id="we-2876797754"]');
+  await libraryCover.scrollIntoViewIfNeeded();
+  assert.match(await presentedType(libraryCover.locator('.wthumb img')), /^image\/(webp|png)$/);
+  assert.match(await presentedType(still), /^image\/(webp|png)$/);
+  assert.equal(await still.evaluate(img => getComputedStyle(img).animationName), 'none');
+  // Older imports promoted preview.gif to image media and discarded its scene provenance.
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('margin-wallpapers');
+      open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error);
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('meta', 'readwrite'), store = tx.objectStore('meta');
+        const lookup = store.get('we-2876797754');
+        lookup.onsuccess = () => {
+          const meta = lookup.result;
+          delete meta.sceneSourceBytes;
+          delete meta.previewOnly;
+          store.put({ ...meta, kind: 'image', inRotation: false });
+        };
+        tx.oncomplete = resolve; tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  });
+  await page.reload();
+  await page.locator('#dirInput').setInputFiles(coverDir);
+  await page.locator('#scanSection').getByRole('button', { name: '应用', exact: true }).click();
+  await still.waitFor();
+  const repairedCard = page.locator('#libGrid .wcard[data-id="we-2876797754"]');
+  assert.match(await repairedCard.locator('.wbadge').textContent(), /静态/);
+  assert.equal(await repairedCard.getByRole('button', { name: '加入轮播' }).getAttribute('aria-pressed'), 'false');
+  await page.locator('#fileInput').setInputFiles({ name: '原生.gif', mimeType: 'image/gif', buffer: gif });
+  const rawCard = page.locator('#libGrid .wcard').filter({ has: page.getByRole('heading', { name: '原生', exact: true }) });
+  await rawCard.scrollIntoViewIfNeeded();
+  assert.equal(await presentedType(rawCard.locator('.wthumb img')), 'image/gif');
+  const rawId = await rawCard.getAttribute('data-id');
+  const rawGif = stage.locator('.slot.on[data-wp-id="' + rawId + '"] img').last();
+  await rawGif.waitFor();
+  assert.equal(await presentedType(rawGif), 'image/gif');
+  console.log('PASS an animated project cover becomes a still backdrop while a native GIF keeps its frames');
+
 
   // Exercise the capture pipeline without interacting with the OS sharing picker.
   await page.evaluate(() => {

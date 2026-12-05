@@ -16,7 +16,7 @@ const radiusPlugin = {
   },
 };
 
-// 修复 webwallgl@3.1.1 在 Chrome MV3 sandbox（不透明源）里的两处上游边界缺陷：
+// webwallgl@3.1.1 在扩展场景沙箱中需要以下兼容处理。
 // 1. resolveMountConfig 白名单漏透传 bake: o.bake（types.d.ts 已声明且 mountScene 已消费）；
 // 2. defaultBakeCache 里 `typeof caches` 在不透明源直接抛 SecurityError，需用 try/catch 探测。
 const webwallglSandboxPlugin = {
@@ -31,6 +31,12 @@ const webwallglSandboxPlugin = {
     out = out.replace(
       'const hasCacheApi = typeof caches !== "undefined";',
       'const hasCacheApi = (() => { try { return typeof caches !== "undefined"; } catch { return false; } })();',
+    );
+    // Wallpaper Engine broadcasts a number returned by Scale.update() to x/y/z.
+    // Match the per-frame update site; animation events also have a similar Vec3 conversion.
+    out = out.replace(
+      'const ret = run.sandbox.callUpdate(v);\n              const o = ret &&',
+      'const ret = run.sandbox.callUpdate(v);\n              const o = run.field === "scale" && Number.isFinite(ret) ? { x: ret, y: ret, z: ret } : ret &&',
     );
     return out === code ? null : { code: out, map: null };
   },

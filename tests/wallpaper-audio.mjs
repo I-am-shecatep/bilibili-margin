@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { chromium } from 'playwright';
+
+function writeScaleFixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'margin-scale-fixture-'));
+  const project = { title: 'Audio scale', workshopid: '770001', type: 'scene', file: 'scene.json',
+    general: { supportsaudioprocessing: true } };
+  const layer = { id: 1, name: 'Meter', text: 'Meter', font: 'systemfont_arial', pointsize: 16,
+    origin: '160 90 0', scale: { value: '1 1 1', script: `
+      const frequency = engine.registerAudioBuffers(engine.AUDIO_RESOLUTION_16);
+      export function update() { return 1 + Math.max(...frequency.average); }
+    ` } };
+  const scene = Buffer.from(JSON.stringify({ version: 1, general: {
+    orthogonalprojection: { width: 320, height: 180 },
+  }, objects: [layer] }));
+  const u32 = value => { const b = Buffer.alloc(4); b.writeUInt32LE(value); return b; };
+  const str = value => Buffer.concat([u32(Buffer.byteLength(value)), Buffer.from(value)]);
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(project));
+  writeFileSync(join(dir, 'scene.pkg'), Buffer.concat([
+    str('PKGV0002'), u32(1), str('scene.json'), u32(0), u32(scene.length), scene,
+  ]));
+  return dir;
+}
+
+const extension = resolve(process.env.SMOKE_EXT || 'dist');
+const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'margin-audio-')), {
+  channel: process.env.CHROMIUM_PATH ? undefined : 'chromium',
+  executablePath: process.env.CHROMIUM_PATH || undefined,
+  headless: true,
+  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+});
+try {
+  const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  const url = new URL('wallpaper.html', worker.url()).href;
+  const receiver = await context.newPage();
+  await receiver.goto(url);
+  await receiver.locator('#dirInput').setInputFiles(writeScaleFixture());
+  await receiver.getByRole('button', { name: '导入并使用' }).first().click();
+  await receiver.frameLocator('#stageFrame').locator('.slot.on iframe.ready').waitFor({ state: 'attached' });
+  const sandbox = receiver.frames().find(frame => frame.url().endsWith('/wallpaper-sandbox.html'));
+  const scale = () => sandbox.evaluate(() => window.__sceneLayers.find(layer => layer.id === 1).scale);
+  assert.deepEqual(await scale(), [1, 1, 1]);
+  await receiver.evaluate(() => {
+    window.framesHeard = { count: 0, last: null };
+    const channel = new BroadcastChannel('margin-wallpaper-audio');
+    channel.onmessage = ({ data }) => {
+      if (data) window.framesHeard.count++;
+      window.framesHeard.last = data;
+    };
+  });
+  const sender = await context.newPage();
+  await sender.goto(url);
+  await sender.evaluate(() => {
+    window.pickerMode = 'denied';
+    const originalInterval = window.setInterval.bind(window);
+    window.setInterval = (fn, delay, ...args) =>
+      delay === 40 ? 0 : originalInterval(fn, delay, ...args);
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      if (!navigator.userActivation.isActive) throw new Error('User activation lost before the picker');
+      if (window.pickerMode === 'denied') throw new DOMException('cancelled', 'NotAllowedError');
+      if (window.pickerMode === 'no-audio') return new MediaStream();
+      const audio = new AudioContext();
+      const stream = audio.createMediaStreamDestination();
+      const oscillator = audio.createOscillator();
+      const sides = audio.createChannelMerger(2);
+      oscillator.frequency.value = 440;
+      oscillator.connect(sides, 0, 0);
+      sides.connect(stream);
+      oscillator.start();
+      await audio.resume();
+      window.silenceTone = () => oscillator.disconnect();
+      window.switchSide = () => { oscillator.disconnect(); oscillator.connect(sides, 0, 1); };
+      window.captureTrack = stream.stream.getAudioTracks()[0];
+      window.toneContext = audio;
+      return stream.stream;
+    };
+  });
+  const button = sender.locator('#wallpaperAudioBtn');
+  for (const [mode, hint] of [['denied', '未获音频共享授权'], ['no-audio', '所选来源没有音频']]) {
+    await sender.evaluate(value => { window.pickerMode = value; }, mode);
+    await button.click();
+    await sender.waitForFunction(hint => document.querySelector('#status').textContent.includes(hint), hint);
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    assert.equal(await button.isEnabled(), true);
+  }
+  await sender.evaluate(() => { window.pickerMode = 'tone'; });
+  await button.click();
+  await sender.waitForFunction(() => document.querySelector('#wallpaperAudioBtn').ariaPressed === 'true');
+  await receiver.bringToFront();
+  const expectTone = side => receiver.waitForFunction(side => {
+    const { count, last } = window.framesHeard;
+    if (count < 3 || last?.length !== 128) return false;
+    const peak = start => Math.max(...last.slice(start, start + 64));
+    return peak(side * 64) > 0.15 && peak((1 - side) * 64) < 0.02;
+  }, side);
+  await expectTone(0);
+  await sandbox.waitForFunction(() => window.__sceneLayers.find(layer => layer.id === 1).scale[0] > 1.01);
+  const [x, y, z] = await scale();
+  assert.equal(x, y);
+  assert.equal(x, z);
+  assert.equal(await sender.locator('#wallpaperAudioState').textContent(), '正在接收声音');
+  await sender.evaluate(() => window.switchSide());
+  await expectTone(1);
+  await receiver.locator('#wallpaperAudioBtn').click();
+  await receiver.waitForFunction(() => document.querySelector('#status').textContent.includes('另一个壁纸库'));
+  await expectTone(1);
+
+  await sender.evaluate(() => window.silenceTone());
+  await sandbox.waitForFunction(() => window.__sceneLayers.find(layer => layer.id === 1).scale[0] === 1);
+  console.log('PASS author scale script returns a number and all three axes follow sound and silence');
+  await sender.waitForFunction(() => document.querySelector('#wallpaperAudioState').textContent === '等待音源播放');
+  await sender.evaluate(() => window.captureTrack.dispatchEvent(new Event('ended')));
+  await receiver.waitForFunction(() => window.framesHeard.last === null);
+  assert.equal(await button.getAttribute('aria-pressed'), 'false');
+  assert.equal(await sender.evaluate(() => window.captureTrack.readyState), 'ended');
+  assert.equal(await sender.locator('#wallpaperAudioState').isHidden(), true);
+  await sender.evaluate(() => window.toneContext.close());
+  console.log('PASS picker cancellation, missing audio, timer-independent stereo, one capture owner and signed-off silence');
+} finally {
+  await context.close();
+}

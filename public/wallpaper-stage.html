@@ -30,34 +30,9 @@
   .slot-fx > iframe.scene-frame.ready { opacity: 1; transition: opacity .32s ease; }
   .slot-fx > img.scene-poster { position: absolute; inset: 0; }
   .stage[data-reduced-motion="true"] .slot-fx > iframe.scene-frame.ready { transition: none; }
-  /* Steam Scene 着色器壁纸提取出的高清底图启用 GPU 合成层微动效（缓动漫游 + 呼吸缩放），响应倍速/暂停/减少动画 */
-  .slot.ambient[data-fit="cover"] > .slot-fx > img {
-    will-change: transform;
-    animation: wp-ambient-cover calc(22s / var(--wp-rate, 1)) ease-in-out infinite;
-  }
-  .slot.ambient[data-fit="contain"] > .slot-fx > img {
-    will-change: transform;
-    animation: wp-ambient-contain calc(22s / var(--wp-rate, 1)) ease-in-out infinite;
-  }
-  .stage[data-paused="true"] .slot.ambient > .slot-fx > img {
-    animation-play-state: paused;
-  }
-  @keyframes wp-ambient-cover {
-    0%   { transform: translate3d(-1.8%, -1.0%, 0) scale(1.09); }
-    25%  { transform: translate3d(2.0%, -1.6%, 0) scale(1.135); }
-    50%  { transform: translate3d(2.2%, 1.4%, 0) scale(1.16); }
-    75%  { transform: translate3d(-2.2%, 1.5%, 0) scale(1.125); }
-    100% { transform: translate3d(-1.8%, -1.0%, 0) scale(1.09); }
-  }
-  @keyframes wp-ambient-contain {
-    0%   { transform: translate3d(-0.5%, -0.3%, 0) scale(1); }
-    50%  { transform: translate3d(0.6%, 0.4%, 0) scale(1.045); }
-    100% { transform: translate3d(-0.5%, -0.3%, 0) scale(1); }
-  }
   @media (prefers-reduced-motion: reduce) {
     .slot { transition: none; }
     .slot-fx > iframe.scene-frame.ready { transition: none; }
-    .slot.ambient > .slot-fx > img { animation: none; transform: none; }
   }
 </style>
 </head>

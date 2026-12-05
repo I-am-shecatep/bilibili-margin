@@ -76,12 +76,12 @@ it('shows the Scene poster before WebGL, reuses the frame, and falls back to the
     config: { wallpaperId: id, fit: 'cover', blur: 0, rate: 1, rotate: 'off', paused: false, reducedMotion: false },
   });
   const meta = (id: string): WallpaperMeta => ({
-    id, title: id, kind: 'scene-image', source: 'folder', mime: 'image/webp', size: 8,
+    id, title: id, kind: 'scene-image', source: 'folder', mime: 'image/jpeg', size: 8,
     hasScenePkg: true, inRotation: true, addedAt: 0, accent: ['#ffffff', '#ffffff', '#111112'], accentVer: 2,
   });
   vi.doMock('../../src/wallpaper/db', () => ({
     getWallpaperMeta: async (id: string) => meta(id),
-    getWallpaperMedia: async () => ({ blob: new Blob(['poster']), scenePkg: new Blob(['pkg']) }),
+    getWallpaperMedia: async () => ({ blob: new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), scenePkg: new Blob(['pkg']) }),
     publishWallpaperAccent: async () => {},
   }));
   vi.useFakeTimers();
@@ -112,6 +112,14 @@ it('shows the Scene poster before WebGL, reuses the frame, and falls back to the
     expect(slot.dataset.webglReady).toBeUndefined();
     post({ margin: 'wwgl-boot' }, frame.contentWindow);
     const firstRun = frame.contentWindow.postMessage.mock.calls.find(([msg]) => msg.margin === 'wwgl-load')![0].run;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(slot.dataset.sceneState).toBe('poster');
+    post({ margin: 'wp-pause', paused: true }, parent);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(slot.dataset.sceneState).toBe('poster');
+    post({ margin: 'wp-pause', paused: false }, parent);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(slot.dataset.sceneState).toBe('poster');
     post({ margin: 'wwgl-ready', run: firstRun }, frame.contentWindow);
     expect(slot.dataset.webglReady).toBe('true');
     expect(frame.classList.has('ready')).toBe(true);
@@ -134,12 +142,12 @@ it('shows the Scene poster before WebGL, reuses the frame, and falls back to the
     expect(slot.dataset.wpId).toBe('second');
     post({ margin: 'wwgl-ready', run: firstRun }, frame.contentWindow);
     expect(slot.dataset.sceneState).toBe('poster');
-    post({ margin: 'wwgl-error', run: secondRun }, frame.contentWindow);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(fx.children).toEqual([secondPoster]);
     expect(slot.classList.has('on')).toBe(true);
-    expect(slot.classList.has('ambient')).toBe(true);
+    expect(slot.classList.has('ambient')).toBe(false);
     expect(slot.dataset.sceneState).toBe('preview');
-    expect(parent.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ sceneFallback: true }), origin);
+    expect(parent.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ sceneFallback: true, status: 'paused', reason: 'static-preview' }), origin);
     expect(slot.dataset.webglReady).toBeUndefined();
     expect(revoke).not.toHaveBeenCalledWith(secondPoster.src);
   } finally {
@@ -531,8 +539,8 @@ describe('Wallpaper Engine project.json and scene.pkg / LZ4 / TEXB parser', () =
     expect(landscapePrimary?.name).toBe('1174318.png');
 
     const galaxy = res.items.find((x) => x.workshopId === '3113976001');
-    expect(galaxy?.kind).toBe('image');
-    const galaxyPrimary = await galaxy!.loadPrimary();
-    expect(galaxyPrimary?.name).toBe('preview.gif');
+    expect(galaxy?.kind).toBe('scene');
+    expect(await galaxy!.loadPrimary()).toBeNull();
+    expect((await galaxy!.loadPreview())?.type).toBe('image/gif');
   });
 });

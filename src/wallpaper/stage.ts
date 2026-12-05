@@ -1,3 +1,4 @@
+import { stillScenePoster } from './scene-poster';
 import {
   BG_WALLPAPER_REV_KEY,
   WALLPAPER_ACCENT_VERSION,
@@ -79,7 +80,7 @@ let visitPickedId = '';
 let rotateTimer = 0;
 const playingInFlight = new WeakSet<HTMLVideoElement>();
 const retiringSlots = new Set<() => void>();
-/** 当前会话中 WebGL2 实时渲染失败的壁纸 ID，自动记住并降级至 4K 底图微动效 */
+/** 当前会话中 WebGL2 实时渲染失败的壁纸 ID，失败时显示静态封面 */
 const failedWebglIds = new Set<string>();
 
 function shouldPauseNow(): boolean {
@@ -114,7 +115,9 @@ function syncSandboxSlot(scene = sandbox, paused = shouldPauseNow()): void {
 }
 
 function reportState(meta: WallpaperMeta): void {
-  const paused = config.paused || config.reducedMotion || autoplayBlocked;
+  const sceneFallback = current?.el.dataset.sceneState === 'preview';
+  const loadingScene = current?.el.dataset.sceneState === 'poster';
+  const paused = sceneFallback || loadingScene || config.paused || config.reducedMotion || autoplayBlocked;
   const reason = config.reducedMotion
     ? 'reduced-motion'
     : autoplayBlocked
@@ -128,8 +131,8 @@ function reportState(meta: WallpaperMeta): void {
     id: meta.id,
     title: meta.title,
     kind: meta.kind,
-    sceneFallback: current?.el.dataset.sceneState === 'preview',
-    reason,
+    sceneFallback,
+    reason: sceneFallback ? 'static-preview' : loadingScene ? 'loading-scene' : reason,
   });
 }
 
@@ -216,10 +219,6 @@ function applyOptics(): void {
   stage.style.setProperty('--wp-blur', `${blur}px`);
   stage.style.setProperty('--wp-scale', scale);
   stage.style.setProperty('--wp-fit', config.fit);
-  stage.style.setProperty('--wp-rate', String(rate));
-  if (current) current.el.dataset.fit = config.fit;
-  if (pending) pending.el.dataset.fit = config.fit;
-  if (sandbox) sandbox.slot.el.dataset.fit = config.fit;
   if (current?.media instanceof HTMLVideoElement) {
     if (current.media.playbackRate !== rate) current.media.playbackRate = rate;
   }
@@ -233,15 +232,6 @@ function syncStagePlayback(): void {
   else stopWatchdog();
   if (pending?.media instanceof HTMLVideoElement) syncPlayback(pending.media, pending.meta);
   syncSandboxSlot();
-}
-
-async function isGifBlob(blob: Blob): Promise<boolean> {
-  try {
-    const head = new Uint8Array(await blob.slice(0, 6).arrayBuffer());
-    return head.length >= 4 && head[0] === 0x47 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x38;
-  } catch {
-    return blob.type === 'image/gif';
-  }
 }
 
 function stopSlotTimers(slot: ActiveSlot): void {
@@ -371,7 +361,6 @@ async function maybeSampleAndPublishAccent(meta: WallpaperMeta, source: CanvasIm
 function createSlotElements(meta: WallpaperMeta) {
   const el = document.createElement('div');
   el.className = 'slot';
-  el.dataset.fit = config.fit;
   el.dataset.wpId = meta.id;
   const fx = document.createElement('div');
   fx.className = 'slot-fx';
@@ -408,7 +397,7 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
   let failed = false;
 
   const project = parseProjectJson(projectJson || '');
-  if (project?.general?.supportsaudioprocessing && typeof BroadcastChannel !== 'undefined') {
+  if (project?.general?.supportsaudioprocessing !== false && typeof BroadcastChannel !== 'undefined') {
     const audio = new BroadcastChannel(WALLPAPER_AUDIO_CHANNEL);
     audio.onmessage = ({ data }) => {
       if (!ready || shouldPauseNow()) return;
@@ -432,7 +421,6 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
     disposeFrame(frame);
     sandbox = null;
     slot.media = img;
-    if (posterBlob?.type !== 'image/gif') slot.el.classList.add('ambient');
     slot.el.dataset.sceneState = 'preview';
     delete slot.el.dataset.webglReady;
     loadingId = '';
@@ -443,7 +431,9 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
   };
   const failWithoutPoster = () => {
     loadingId = '';
-    if (current === slot) current = null;
+    if (current !== slot) disposeSlot(current);
+    current = null;
+    stopWatchdog();
     disposeSlot(slot);
     postToParent({ margin: 'wp-state', status: 'error', id: meta.id, title: meta.title, kind: meta.kind, reason: '场景与底图加载失败' });
   };
@@ -554,7 +544,7 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
   signal.addEventListener('abort', clearLoadTimer, { once: true });
   scene.updateLoadTimeout = paused => {
     if (paused || ready || failed) clearLoadTimer();
-    else if (!loadTimer) loadTimer = window.setTimeout(fallback, 15000);
+    else if (!loadTimer) loadTimer = window.setTimeout(fallback, 60_000);
   };
   scene.updateLoadTimeout(shouldPauseNow());
   loadPoster();
@@ -605,7 +595,6 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
   let src = '';
   let objectUrl: string | null = null;
   let isVideo = meta.kind === 'video' || meta.kind === 'scene-video';
-  let isAnimatedGif = meta.mime === 'image/gif';
 
   if (meta.kind === 'url') {
     const safe = meta.url ? isSafeHttpsMediaUrl(meta.url) : null;
@@ -616,14 +605,17 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
     }
     src = safe;
     isVideo = meta.mime.startsWith('video/') || /\.(?:mp4|webm|m4v|mov|ogv)(?:[?#]|$)/i.test(safe);
-    isAnimatedGif = !isVideo && (meta.mime === 'image/gif' || /\.gif(?:[?#]|$)/i.test(safe));
   } else {
     const rec = await getWallpaperMedia(meta.id).catch(() => null);
     if (run !== renderRun) return;
 
     let blob = rec?.blob && (!rec.blob.type || rec.blob.type === 'application/octet-stream') && meta.mime
       ? rec.blob.slice(0, rec.blob.size, meta.mime) : rec?.blob;
-    if (meta.hasScenePkg && rec?.thumb?.type === 'image/gif') blob = rec.thumb;
+    if ((meta.kind === 'scene-image' || meta.previewOnly) && meta.sceneSourceBytes === undefined) {
+      const poster = rec?.thumb ?? blob;
+      blob = await stillScenePoster(poster).catch(() => undefined);
+      if (run !== renderRun) return;
+    }
     if (!isVideo && meta.hasScenePkg && rec?.scenePkg?.size && !failedWebglIds.has(meta.id)
       && chrome.runtime.getManifest().sandbox?.pages?.includes('wallpaper-sandbox.html')) {
       loadScene(run, meta, rec.scenePkg, blob, rec.projectJson);
@@ -631,14 +623,14 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
     }
     if (!blob?.size) {
       loadingId = '';
-      postToParent({ margin: 'wp-state', status: 'error', id: meta.id, title: meta.title, kind: meta.kind, reason: '本地媒体已丢失，请删除后重新导入' });
+      disposeSlot(current);
+      current = null;
+      stopWatchdog();
+      const reason = meta.kind === 'scene-image' ? '场景未运行，静态封面不可用，请重新导入原作品' : '本地媒体已丢失，请重新导入';
+      postToParent({ margin: 'wp-state', status: 'error', id: meta.id, title: meta.title, kind: meta.kind, reason });
       return;
     }
     if (!isVideo && blob.type.startsWith('video/')) isVideo = true;
-    if (!isVideo) {
-      isAnimatedGif = await isGifBlob(blob);
-      if (run !== renderRun) return;
-    }
     objectUrl = URL.createObjectURL(blob);
     src = objectUrl;
   }
@@ -646,14 +638,9 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
   if (sandbox && sandbox.slot !== current) disposeSlot(sandbox.slot);
   const { el: slotEl, fx: fxEl } = createSlotElements(meta);
 
-  if (meta.hasScenePkg || meta.previewOnly) slotEl.dataset.sceneState = 'preview';
+  if (meta.kind === 'scene-image' || meta.previewOnly) slotEl.dataset.sceneState = 'preview';
   const events = new AbortController();
   const timers: number[] = [];
-
-  // ── 路径 B：原生 <video> 或高清 <img>（含原生 GIF 动图 / Scene 4K 微动效） ──
-  if (!isVideo && meta.kind === 'scene-image' && !isAnimatedGif) {
-    slotEl.classList.add('ambient');
-  }
 
   let media: HTMLVideoElement | HTMLImageElement;
   if (isVideo) {

@@ -10,7 +10,7 @@ await rm('dist-firefox', { recursive: true, force: true });
 await cp('dist', 'dist-firefox', { recursive: true });
 const m = JSON.parse(await readFile('dist-firefox/manifest.json', 'utf8'));
 m.background = { scripts: ['background.js'] };
-// Firefox MV3 不支持 Chromium 的 manifest.sandbox / content_security_policy.sandbox（Scene 壁纸在 Firefox 自动走 4K 微动回退）
+// Firefox MV3 不支持 Chromium 的 manifest.sandbox / content_security_policy.sandbox（Scene 壁纸在 Firefox 显示静态封面）
 delete m.sandbox;
 const sceneRendererFiles = ['wallpaper-sandbox.html', 'wallpaperSandbox.js'];
 for (const group of m.web_accessible_resources ?? []) {
