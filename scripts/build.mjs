@@ -59,6 +59,7 @@ const entries = [
   { name: 'wallpaperStage', entry: 'src/wallpaper/stage.ts' },
   { name: 'wallpaperManager', entry: 'src/wallpaper/manager.ts' },
   { name: 'wallpaperSandbox', entry: 'src/wallpaper/scene-sandbox.ts' },
+  { name: 'wallpaperVisualizer', entry: 'src/wallpaper/visualizer-sandbox.ts' },
 ];
 // 按路由动态 import 的页面模块（ES，共享代码自动拆成 pages/chunk-*.js）
 const PAGES = ['home', 'watch', 'space', 'message', 'history', 'feed', 'detail', 'space-hooks', 'danmaku-jump', 'danmaku-airborne', 'channel-carousel', 'search-exact'];

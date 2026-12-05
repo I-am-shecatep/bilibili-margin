@@ -113,6 +113,38 @@ try {
     }
     console.log(`PASS ${theme} live room materials, announcement text, nested cards and scrolling`);
   }
+  // Bilibili expands the hovered rank list over the chat without moving the chat down.
+  await page.addStyleTag({ content: `
+    #rank-list-vm { position: relative; height: 96px; z-index: 0; }
+    #rank-list-vm:hover { z-index: 799; }
+    #rank-list-ctnr-box { position: absolute; inset: 0 0 auto; box-sizing: border-box; height: 96px; overflow: hidden; }
+    #rank-list-vm:hover #rank-list-ctnr-box { height: 228px; }
+    .chat-history-panel { position: relative; z-index: 9; height: 240px; }
+  ` });
+  const chat = page.locator('#chat-history-list');
+  await chat.evaluate(el => {
+    el.textContent = '弹幕与粉丝勋章 '.repeat(50);
+    el.style.color = '#f09';
+  });
+  const rank = page.locator('#rank-list-ctnr-box');
+  for (const theme of ['light', 'dark']) {
+    await setMaterial('liquid', 'clear', theme);
+    await rank.hover({ position: { x: 16, y: 16 } });
+    const box = await rank.boundingBox(), chatBox = await chat.boundingBox();
+    assert.ok(box && chatBox && box.y + box.height > chatBox.y + 30);
+    const rankBefore = await rank.screenshot();
+    await chat.evaluate(el => { el.style.visibility = 'hidden'; });
+    const rankAfter = await rank.screenshot();
+    await chat.evaluate(el => { el.style.visibility = ''; });
+    assert.ok(rankBefore.equals(rankAfter), `${theme}: messages are visible through the expanded rank panel`);
+    await page.mouse.move(0, 0);
+    assert.equal((await rank.boundingBox()).height, 96);
+    assert.ok(await chat.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + 10, r.top + 10));
+    }), 'chat should receive input again when the ranking collapses');
+  }
+  console.log('PASS expanded ranking masks chat in both themes and collapsed ranking releases the chat');
   await setMaterial('liquid', 'prism', 'dark');
   await page.emulateMedia({ contrast: 'more' });
   assert.equal(await page.locator('.room-feed').evaluate(e => getComputedStyle(e).backdropFilter), 'none');

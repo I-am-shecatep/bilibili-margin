@@ -9,7 +9,7 @@ import {
 } from '../../src/shared/wallpaper';
 import { DEFAULTS, sanitizeSettings } from '../../src/shared/settings';
 import { accentFromWeSchemeColor, buildWallpaperAccent, contrastRatio, extractAccentFromRgba, hasOpaquePixels, hexToRgb } from '../../src/wallpaper/accent';
-import { decodeDxt1, extractSceneFromPkg, extractTexMedia, lz4DecompressBlock, parsePkgIndex } from '../../src/wallpaper/pkg-scene';
+import { decodeDxt1, extractSceneFromPkg, extractTexMedia, lz4DecompressBlock, parsePkgIndex, readScenePackageIndex } from '../../src/wallpaper/pkg-scene';
 import { parseProjectJson, scanDirectoryHandle, scanFileList } from '../../src/wallpaper/we-scanner';
 
 const makeFileHandle = (name: string, content: string, type: string) => ({
@@ -421,6 +421,21 @@ describe('Wallpaper Engine project.json and scene.pkg / LZ4 / TEXB parser', () =
     expect(Array.from(rgba.slice(32, 36))).toEqual([0, 0, 0, 0]);
   });
 
+  it('reads a scene directory across prefix boundaries without reading its media payload', async () => {
+    const files = Array.from({ length: 1000 }, (_, i) => ({
+      path: 'materials/' + 'x'.repeat(80) + i + '.tex', data: new Uint8Array(1),
+    }));
+    files.push({ path: 'scene.json', data: new Uint8Array(1024 * 1024) });
+    const bytes = buildSyntheticPkg(files);
+    const blob = new Blob([bytes as BlobPart]);
+    const reads = vi.spyOn(blob, 'slice');
+    expect(await readScenePackageIndex(blob)).toEqual(parsePkgIndex(bytes));
+    expect(reads.mock.calls.length).toBeGreaterThan(1);
+    expect(reads.mock.calls.every(([, end]) => end !== undefined && end < bytes.length)).toBe(true);
+    expect(await readScenePackageIndex(blob.slice(0, 42))).toBeNull();
+    expect(await readScenePackageIndex(blob.slice(0, -1))).toBeNull();
+  });
+
   it('extracts embedded MP4 from PKGV + TEXB0004 scene.pkg', async () => {
     const fakeMp4 = concatBytes(
       new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]),
@@ -492,6 +507,77 @@ describe('Wallpaper Engine project.json and scene.pkg / LZ4 / TEXB parser', () =
     expect(extracted?.kind).toBe('scene-image');
     expect(extracted?.width).toBe(4);
     expect(extracted?.height).toBe(4);
+  });
+
+  it.each(['handle', 'files'])('imports only the matched Audio Visualizer and local preset assets (%s)', async mode => {
+    const id = '893418273', presetId = '2815886475', gif = '9P{9F%M3@DYBNET(R8Y@%SV.gif';
+    const css = "@font-face{src:url('one.woff2') format('woff2')}";
+    // Fixture code is intentionally tiny. Model the three verified digests independently.
+    const pins = new Map([
+      ['fixture-html', 'a7c4ea6c6932537e87c7563fd7a8b531a7c822d46ad600c6ccc2dc202f87ad3a'],
+      ['fixture-js', 'fd5c791d2d95e7cee79288f30769993a41d2897ee1cee57329be766f233cce8f'],
+      [css, '5615542984b0021f351827d20a9a859ebd6b68852af5444bbdb1ab3f7749ca81'],
+    ]);
+    const digest = vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (_alg, data) => {
+      const pin = pins.get(new TextDecoder().decode(data as ArrayBuffer)) ?? '00'.repeat(32);
+      return Uint8Array.from(pin.match(/../g)!, pair => parseInt(pair, 16)).buffer;
+    });
+    try {
+      const base = { title: 'Original', type: 'web', file: 'index.html', general: { properties: {
+        backgroundimagef: { type: 'file', value: '' }, barheight: { type: 'slider', min: 0, value: 100 },
+      } } };
+      const dirs: Record<string, FileSystemDirectoryHandle> = {};
+      const files: File[] = [];
+      const project = (key: string, obj: unknown, assets: Record<string, string>) => {
+        const roots: Record<string, unknown> = {}, children = new Map<string, Record<string, unknown>>();
+        for (const [rel, text] of Object.entries({ 'project.json': JSON.stringify(obj), 'preview.jpg': 'JPEG', ...assets })) {
+          const [folder, inner] = rel.split('/');
+          const name = inner || folder;
+          const file = new File([text], name);
+          Object.defineProperty(file, 'webkitRelativePath', { value: `431960/${key}/${rel}` });
+          files.push(file);
+          const dir = inner ? (children.get(folder) ?? {}) : roots;
+          if (inner) children.set(folder, dir);
+          dir[name] = { kind: 'file', getFile: async () => file };
+        }
+        for (const [name, entries] of children) roots[name] = makeDirHandle(name, entries);
+        dirs[key] = makeDirHandle(key, roots);
+      };
+      const preset = (file: string) => ({ title: 'Preset', dependency: id, preset: { backgroundimagef: file, barheight: 204 } });
+      project(id, base, { 'index.html': 'fixture-html', 'main.js': 'fixture-js', 'font/font.css': css,
+        'font/one.woff2': 'FONT', '1.webm': 'VID1', '2.webm': 'VID2', '3.webm': 'VID3', 'stray.png': 'UNUSED' });
+      project(presetId, preset('files/' + gif), { ['files/' + gif]: 'GIF89a' });
+      project('999991', preset('files/missing.gif'), {});
+      project('999992', preset('../foreign.gif'), {});
+      project('999993', base, { 'index.html': 'fixture-html' });
+      const scan = () => mode === 'handle' ? scanDirectoryHandle(makeDirHandle('431960', dirs)) : scanFileList(files);
+      const result = await scan();
+      expect(result.stats.skippedWeb).toBe(1);
+      const byId = (key: string) => result.items.find(i => i.workshopId === key)!;
+      const source = byId(id), imported = byId(presetId);
+      expect(source.kind).toBe('web');
+      expect(imported.kind).toBe('web');
+      expect(JSON.parse(imported.projectJson!).general.properties.barheight).toEqual({ type: 'slider', min: 0, value: 204 });
+      expect(JSON.parse(source.projectJson!).general.properties.barheight.value).toBe(100);
+      expect(await imported.loadPrimary()).toBeNull();
+      const stopped = new AbortController();
+      stopped.abort();
+      await expect(imported.loadWebPackage!(stopped.signal)).rejects.toThrow();
+      const original = await source.loadWebPackage!(), pack = await imported.loadWebPackage!();
+      expect(Object.keys(original.files).sort()).toEqual(['1.webm', '2.webm', '3.webm', 'font/one.woff2']);
+      expect(Object.keys(pack.files).sort()).toEqual([...Object.keys(original.files), 'files/' + gif].sort());
+      expect(pack.files['files/' + gif]).not.toBeInstanceOf(File);
+      expect(pack.files['files/' + gif].type).toBe('image/gif');
+      expect(await pack.files['files/' + gif].text()).toBe('GIF89a');
+      for (const key of ['999991', '999992']) {
+        expect(byId(key).loadWebPackage).toBeUndefined();
+        expect(byId(key).importNote).toContain('静态封面');
+      }
+      pins.delete('fixture-js');
+      const modified = await scan();
+      expect(modified.items.find(i => i.workshopId === id)).toBeUndefined();
+      expect(modified.items.find(i => i.workshopId === presetId)?.loadWebPackage).toBeUndefined();
+    } finally { digest.mockRestore(); }
   });
 
   it.each(['handle', 'files'])('resolves presets against the picked projects and keeps sidecar media out of playback (%s)', async mode => {

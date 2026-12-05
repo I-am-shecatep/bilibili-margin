@@ -112,7 +112,8 @@ html.margin-live.margin-has-bg:not(.margin-webscreen):not(.margin-watch-compact)
   background: var(--live-panel-fill) !important;
   backdrop-filter: var(--live-panel-filter) !important;
 }
-html.margin-live.margin-has-bg:not(.margin-webscreen):not(.margin-watch-compact) #aside-area-vm :is(.chat-history-panel, #chat-history-list, #chat-control-panel-vm, .rank-list-section, .rank-list-ctnr) {
+/* 展开的榜单会覆盖弹幕，用榜单自己的主题底色遮住下层文字；聊天区透出侧栏玻璃。 */
+html.margin-live.margin-has-bg:not(.margin-webscreen):not(.margin-watch-compact) #aside-area-vm :is(.chat-history-panel, #chat-history-list, #chat-control-panel-vm) {
   background: transparent !important;
 }
 

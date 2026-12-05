@@ -1,6 +1,6 @@
 {
   "name": "margin",
-  "version": "0.70.10",
+  "version": "0.70.11",
   "private": true,
   "description": "映间 MARGIN — 一个重新设计的 B 站首页浏览器扩展",
   "type": "module",
@@ -35,6 +35,7 @@
     "test:watch-later": "node tests/watch-later-groups.mjs",
     "test:space-charging": "node tests/space-charging.mjs",
     "test:unit": "vitest run --dir tests",
+    "test:wallpaper": "node tests/live-wallpaper.mjs && node tests/wallpaper-audio.mjs && node tests/wallpaper-stage-lifecycle.mjs && node tests/wallpaper-visualizer.mjs",
     "test:privacy": "node tests/privacy-preview.mjs",
     "security:check": "node scripts/security-checks.mjs",
     "fonts": "python3 scripts/slice-fonts.py"

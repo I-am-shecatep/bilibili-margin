@@ -12,7 +12,7 @@ const m = JSON.parse(await readFile('dist-firefox/manifest.json', 'utf8'));
 m.background = { scripts: ['background.js'] };
 // Firefox MV3 不支持 Chromium 的 manifest.sandbox / content_security_policy.sandbox（Scene 壁纸在 Firefox 显示静态封面）
 delete m.sandbox;
-const sceneRendererFiles = ['wallpaper-sandbox.html', 'wallpaperSandbox.js'];
+const sceneRendererFiles = ['wallpaper-sandbox.html', 'wallpaperSandbox.js', 'wallpaper-visualizer.html', 'wallpaperVisualizer.js', 'wallpaper-visualizer-author.js'];
 for (const group of m.web_accessible_resources ?? []) {
   group.resources = group.resources.filter(file => !sceneRendererFiles.includes(file));
 }

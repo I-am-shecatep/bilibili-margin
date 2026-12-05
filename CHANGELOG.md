@@ -4,6 +4,20 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.11](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.11) · 2026-12-06
+
+### 新增
+
+- 在「我的消息」打开私信后，可以从对话顶栏删除会话。确认后会话从列表移除，原聊天记录保留。
+- Edge 和 Chrome 的动态壁纸库支持 Steam 工坊「Audio Visualizer」及《电摇》等兼容预设。扫描包含原作和预设的目录后，可离线播放作者素材，并在连接壁纸音频后显示原生频谱。
+
+### 修复
+
+- 修正 HD 分栏视频侧滚到底时顶栏反复收起、播放器卡片圆角随滚动错位的问题。窗口内播放时，顶栏减少对画面的实时滤镜采样，并减少大型播放页的重复扫描。
+- 修复新版播放器及站内视频弹窗遗漏社区广告片段的问题。已启用跳过功能时，片段请求临时失败会有限重试，跳过后仍可撤销。
+- 壁纸库可从 Steam 原目录修复旧版仅存封面或单层视频的记录，保留当前壁纸和轮播选择；修复快速切换、播放失败后重试和音源中断恢复的问题。
+- 修正直播间观众排行榜展开时与聊天文字重叠的问题。
+
 ## [v0.7.10](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.10) · 2026-12-06
 
 ### 新增

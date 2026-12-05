@@ -2,7 +2,7 @@ import { WALLPAPER_AUDIO_CHANNEL } from '../shared/wallpaper';
 
 /** The rendering thread clocks the analysers even when the library tab is in the background. */
 function streamSpectrum(
-  context: AudioContext, track: MediaStreamTrack, channel: BroadcastChannel, onSound: (heard: boolean) => void,
+  context: AudioContext, track: MediaStreamTrack, channel: BroadcastChannel, onSound: (heard: boolean) => void, signal: AbortSignal,
 ): AudioWorkletNode {
   const source = context.createMediaStreamSource(new MediaStream([track]));
   const stereo = context.createGain();
@@ -28,7 +28,17 @@ function streamSpectrum(
   const edges = Array.from({ length: 65 }, (_, i) =>
     Math.min(bins.length, Math.round(20 * (maxHz / 20) ** (i / 64) / hzPerBin)));
   let lastSound = -Infinity;
+  const silence = () => {
+    lastSound = -Infinity;
+    onSound(false);
+    channel.postMessage(null);
+  };
+  track.addEventListener('mute', silence, { signal });
+  context.addEventListener('statechange', () => {
+    if (context.state !== 'running') silence();
+  }, { signal });
   clock.port.onmessage = () => {
+    if (signal.aborted || track.muted || track.readyState !== 'live' || context.state !== 'running') return;
     let loudest = 0;
     analysers.forEach((analyser, side) => {
       analyser.getByteFrequencyData(bins);
@@ -70,7 +80,61 @@ export function wireWallpaperAudio(button: HTMLButtonElement, status: (message: 
     const session = new AbortController();
     const { signal } = session;
     active = session;
-    button.disabled = true;
+    button.textContent = '取消音频连接';
+    const stopped = new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+
+    const capture = async () => {
+      const options = {
+        video: true,
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        systemAudio: 'include', selfBrowserSurface: 'exclude',
+      };
+      const stream = await navigator.mediaDevices.getDisplayMedia(options);
+      let context: AudioContext | undefined;
+      let channel: BroadcastChannel | undefined;
+      let clock: AudioWorkletNode | undefined;
+      const cleanup = () => {
+        if (clock) { clock.port.onmessage = null; clock.port.close(); clock.disconnect(); clock = undefined; }
+        if (channel) { channel.postMessage(null); channel.close(); channel = undefined; }
+        stream.getTracks().forEach(track => track.stop());
+        if (context) { void context.close().catch(() => {}); context = undefined; }
+      };
+      signal.addEventListener('abort', cleanup, { once: true });
+      try {
+        if (signal.aborted) return;
+        const track = stream.getAudioTracks()[0];
+        if (!track) {
+          status('所选来源没有音频。请选择正在播放的标签页，并勾选「共享音频」。');
+          return;
+        }
+        stream.getVideoTracks().forEach(video => video.stop());
+        const ended = () => { status('音频共享已结束'); session.abort(); };
+        track.addEventListener('ended', ended, { once: true, signal });
+        if (track.readyState === 'ended') { ended(); return; }
+        const audio = new AudioContext();
+        context = audio;
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && audio.state === 'suspended') void audio.resume().catch(() => {});
+        }, { signal });
+        await Promise.all([audio.resume(), audio.audioWorklet.addModule('wallpaper-audio-clock.js')]);
+        if (signal.aborted) return;
+        channel = new BroadcastChannel(WALLPAPER_AUDIO_CHANNEL);
+        clock = streamSpectrum(audio, track, channel, displaySound, signal);
+        clock.addEventListener('processorerror', () => {
+          status('频谱采集已中断，请重新连接壁纸音频');
+          session.abort();
+        }, { once: true, signal });
+        displaySound(false);
+        audioState.hidden = false;
+        button.setAttribute('aria-pressed', 'true');
+        button.textContent = '断开壁纸音频';
+        status('壁纸已连接音频，使用期间请保持此壁纸库页面打开');
+        await stopped;
+      } finally {
+        signal.removeEventListener('abort', cleanup);
+        cleanup();
+      }
+    };
 
     try {
       await navigator.locks.request(WALLPAPER_AUDIO_CHANNEL, { ifAvailable: true }, async lock => {
@@ -79,62 +143,15 @@ export function wireWallpaperAudio(button: HTMLButtonElement, status: (message: 
           status('另一个壁纸库页面正在共享音频。更换来源前，请先在那个页面断开。');
           return;
         }
-        const options = {
-          video: true,
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          systemAudio: 'include', selfBrowserSurface: 'exclude',
-        };
-        const stream = await navigator.mediaDevices.getDisplayMedia(options);
-        let context: AudioContext | undefined;
-        let channel: BroadcastChannel | undefined;
-        let clock: AudioWorkletNode | undefined;
-        const cleanup = () => {
-          if (clock) { clock.port.onmessage = null; clock.port.close(); clock.disconnect(); clock = undefined; }
-          if (channel) { channel.postMessage(null); channel.close(); channel = undefined; }
-          stream.getTracks().forEach(track => track.stop());
-          if (context) { void context.close().catch(() => {}); context = undefined; }
-        };
-        signal.addEventListener('abort', cleanup, { once: true });
-        try {
-          if (signal.aborted) return;
-          const track = stream.getAudioTracks()[0];
-          if (!track) {
-            status('所选来源没有音频。请选择正在播放的标签页，并勾选「共享音频」。');
-            return;
-          }
-          stream.getVideoTracks().forEach(video => video.stop());
-          const ended = () => { status('音频共享已结束'); session.abort(); };
-          track.addEventListener('ended', ended, { once: true, signal });
-          if (track.readyState === 'ended') { ended(); return; }
-          context = new AudioContext();
-          await Promise.all([context.resume(), context.audioWorklet.addModule('wallpaper-audio-clock.js')]);
-          if (signal.aborted) return;
-          channel = new BroadcastChannel(WALLPAPER_AUDIO_CHANNEL);
-          clock = streamSpectrum(context, track, channel, displaySound);
-          context.addEventListener('statechange', () => {
-            if (context?.state !== 'running') displaySound(false);
-          }, { signal });
-          track.addEventListener('mute', () => displaySound(false), { signal });
-          clock.addEventListener('processorerror', () => {
-            status('频谱采集已中断，请重新连接壁纸音频');
-            session.abort();
-          }, { once: true, signal });
-          button.disabled = false;
-          displaySound(false);
-          audioState.hidden = false;
-          button.setAttribute('aria-pressed', 'true');
-          button.textContent = '断开壁纸音频';
-          status('壁纸已连接音频，使用期间请保持此壁纸库页面打开');
-          await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
-        } finally {
-          signal.removeEventListener('abort', cleanup);
-          cleanup();
-        }
+        // A picker can remain unanswered, even when this document is cached. Release the
+        // owner immediately on cancel; capture() stops any stream that arrives afterwards.
+        await Promise.race([capture(), stopped]);
       });
     } catch (error) {
       if (!signal.aborted) status((error as DOMException).name === 'NotAllowedError'
         ? '未获音频共享授权，可再次连接并选择带声音的标签页。' : '音频连接失败，请重新选择音频来源。');
     } finally {
+      session.abort();
       active = undefined;
       audioState.hidden = true;
       audioState.textContent = '';

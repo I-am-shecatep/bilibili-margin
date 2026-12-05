@@ -4,6 +4,20 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
+## [v0.7.11](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.11) · 2026-12-06
+
+### Added
+
+- Remove a conversation from the header of a private chat in Messages. Confirmation removes it from the session list and preserves the chat history.
+- In Edge and Chrome, import the Steam Workshop Audio Visualizer and compatible presets such as 电摇. Scan a directory containing the original project and preset to play the author's artwork offline and drive its spectrum from a shared audio source.
+
+### Fixed
+
+- Fixed the HD split-view header bouncing at the bottom of the video pane and the player's rounded backing slipping during scrolling. Windowed playback reduces toolbar compositing and repeated document scans.
+- Community sponsor skips now work with the updated player and in-site video dialogs. Transient requests retry a limited number of times, and skips can be undone.
+- Repair legacy wallpaper entries that had only a poster or a single video layer from their Steam directory. Repair preserves the active wallpaper and rotation choices. Fixed playback retries, rapid switching and interrupted audio sessions.
+- Fixed chat text overlapping the expanded viewer rankings in live rooms.
+
 ## [v0.7.10](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.10) · 2026-12-06
 
 ### Added

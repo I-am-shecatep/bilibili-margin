@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -121,10 +121,12 @@ try {
   const activeId = await preview.locator('.slot.on').getAttribute('data-wp-id');
   await preview.locator('video').evaluate(video => { video.src = 'data:video/mp4;base64,AAAA'; });
   await preview.locator('video').waitFor({state:'detached'});
-  await page.evaluate(id => {
-    document.getElementById('stageFrame').contentWindow.postMessage({margin:'wp-config',config:{
-      wallpaperId:id, rotate:'off', fit:'cover', rate:1, blur:0, paused:false, reducedMotion:false,
-    }}, location.origin);
+  const failedVideo = page.locator('#libGrid .wcard[data-id="' + activeId + '"]');
+  await failedVideo.locator('.wbadge').getByText('无法播放').waitFor();
+  await failedVideo.locator('.wthumb').click();
+  await page.waitForFunction(async id => {
+    const revision = (await chrome.storage.local.get('margin:wallpaper-rev'))['margin:wallpaper-rev'];
+    return revision.replacedId === id;
   }, activeId);
   await preview.waitForFunction(() => document.querySelector('video')?.currentTime > 0.05, null, {timeout:5000});
   console.log('PASS reselecting the same wallpaper recovers after a runtime media error');
@@ -289,6 +291,11 @@ try {
   const repairedCard = page.locator('#libGrid .wcard[data-id="we-2876797754"]');
   assert.match(await repairedCard.locator('.wbadge').textContent(), /静态/);
   assert.equal(await repairedCard.getByRole('button', { name: '加入轮播' }).getAttribute('aria-pressed'), 'false');
+  await repairedCard.locator('.wthumb').click();
+  await page.waitForFunction(async () => {
+    const revision = (await chrome.storage.local.get('margin:wallpaper-rev'))['margin:wallpaper-rev'];
+    return revision.activeId === 'we-2876797754' && !revision.replacedId;
+  });
   await page.locator('#fileInput').setInputFiles({ name: '原生.gif', mimeType: 'image/gif', buffer: gif });
   const rawCard = page.locator('#libGrid .wcard').filter({ has: page.getByRole('heading', { name: '原生', exact: true }) });
   await rawCard.scrollIntoViewIfNeeded();
@@ -299,6 +306,148 @@ try {
   assert.equal(await presentedType(rawGif), 'image/gif');
   console.log('PASS an animated project cover becomes a still backdrop while a native GIF keeps its frames');
 
+
+  // Old installs may have stored just one video layer, even with a stale "has package" flag.
+  // Use two imported records plus one unselected project and exercise both real picker APIs.
+  const repairRoot = join(fixtureDir, 'repair', '431960');
+  const missingId = '2876797755';
+  const untouchedId = '2876797756';
+  for (const id of [compoundId, missingId, untouchedId]) {
+    const dir = join(repairRoot, id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ title: '修复场景 ' + id, type: 'scene', file: 'scene.json', workshopid: id }));
+    writeFileSync(join(dir, 'scene.pkg'), id === missingId ? 'broken' : composition);
+  }
+  await page.evaluate(async ({ id, copyId }) => {
+    const db = await new Promise(resolve => { const r = indexedDB.open('margin-wallpapers'); r.onsuccess = () => resolve(r.result); });
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(['meta', 'media'], 'readwrite');
+        const meta = tx.objectStore('meta');
+        const lookup = meta.get('we-' + id);
+        lookup.onsuccess = () => {
+          const old = { ...lookup.result, id: 'we-' + copyId, workshopId: copyId, kind: 'scene-video',
+            inRotation: false, addedAt: 42, hasScenePkg: true };
+          meta.put(old);
+          tx.objectStore('media').put({ id: old.id, blob: new Blob(['old layer'], { type: 'video/mp4' }) });
+        };
+        tx.oncomplete = resolve; tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  }, { id: compoundId, copyId: missingId });
+
+  const repairState = () => page.evaluate(async ({ id, existing, unselected }) => {
+    const get = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+    const db = await get(indexedDB.open('margin-wallpapers'));
+    try {
+      const tx = db.transaction(['meta', 'media']);
+      const meta = tx.objectStore('meta'), media = tx.objectStore('media');
+      const [one, cached, good, absent, count] = await Promise.all([
+        get(meta.get('we-' + id)), get(media.get('we-' + id)), get(media.get('we-' + existing)),
+        get(meta.get('we-' + unselected)), get(meta.count()),
+      ]);
+      return { active: (await chrome.storage.local.get('margin:settings'))['margin:settings'].bg.wallpaperId,
+        count, absent: !absent, rotate: one.inRotation, added: one.addedAt, kind: one.kind,
+        oldMediaBytes: cached.blob?.size, pkgBytes: cached.scenePkg?.size, goodBytes: good.scenePkg.size,
+        originalProject: good.projectJson };
+    } finally { db.close(); }
+  }, { id: missingId, existing: compoundId, unselected: untouchedId });
+  const beforeRepair = await repairState();
+  await page.reload();
+  await page.locator('#dirInput').setInputFiles(repairRoot);
+  const repair = page.getByRole('button', { name: '检查并修复已导入场景' });
+  await repair.click();
+  await page.getByText('已修复 0 项，保留 1 项，失败 1 项，可重试').waitFor();
+  assert.deepEqual(await repairState(), beforeRepair);
+  truncateSync(join(repairRoot, missingId, 'scene.pkg'), 256 * 1024 * 1024 + 1);
+  await page.locator('#dirInput').setInputFiles(repairRoot);
+  await repair.click();
+  await page.getByText('已修复 0 项，保留 1 项，失败 1 项，可重试').waitFor();
+  await page.getByText('查看失败原因').click();
+  await page.getByText(/包大小.+超过实时场景上限/).waitFor();
+  assert.deepEqual(await repairState(), beforeRepair);
+  writeFileSync(join(repairRoot, missingId, 'scene.pkg'), composition);
+  await page.locator('#dirInput').setInputFiles(repairRoot);
+  await repair.waitFor();
+  // Stop during the bounded header read. The old media and flags must stay intact.
+  await page.evaluate(() => {
+    const read = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = async function () {
+      if (this.size === 65536) await new Promise(resolve => setTimeout(resolve, 400));
+      return read.call(this);
+    };
+    window.undoRepairDelay = () => { Blob.prototype.arrayBuffer = read; };
+  });
+  await repair.click();
+  await page.getByRole('button', { name: '停止修复' }).click();
+  await page.getByText(/已停止。已修复 0 项/).waitFor();
+  assert.deepEqual(await repairState(), beforeRepair);
+  await page.evaluate(() => window.undoRepairDelay());
+  await repair.click();
+  await page.getByText('已修复 1 项，保留 1 项').waitFor();
+  const fixed = await repairState();
+  assert.equal(fixed.pkgBytes, composition.byteLength);
+  assert.deepEqual({ ...fixed, oldMediaBytes: beforeRepair.oldMediaBytes, pkgBytes: beforeRepair.pkgBytes, kind: beforeRepair.kind }, beforeRepair);
+  assert.equal(fixed.kind, 'scene-image');
+  assert.equal(fixed.active, rawId);
+  assert.equal(fixed.rotate, false);
+  assert.equal(fixed.absent, true);
+  await repair.click();
+  await page.getByText('已修复 0 项，保留 2 项').waitFor();
+
+  // Route the native picker through an actual origin-private FileSystemDirectoryHandle,
+  // and truncate the old media record as in pre-fix installs.
+  await page.evaluate(async ({ id, pkg }) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('431960', { create: true });
+    const dir = await root.getDirectoryHandle(id, { create: true });
+    for (const [name, bytes] of [
+      ['project.json', JSON.stringify({ title: '原场景', type: 'scene', file: 'scene.json', workshopid: id })],
+      ['scene.pkg', Uint8Array.from(atob(pkg), ch => ch.charCodeAt(0))],
+    ]) {
+      const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(bytes); await w.close();
+    }
+    window.showDirectoryPicker = async () => root;
+    const db = await new Promise(resolve => { const r = indexedDB.open('margin-wallpapers'); r.onsuccess = () => resolve(r.result); });
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('media', 'readwrite');
+        tx.objectStore('media').put({ id: 'we-' + id });
+        tx.oncomplete = resolve; tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  }, { id: missingId, pkg: Buffer.from(composition).toString('base64') });
+  await page.locator('#scanBtn').click();
+  await page.locator('#scanCount').getByText('1 / 1 项').waitFor();
+  await repair.click();
+  await page.getByText('已修复 1 项，保留 0 项').waitFor();
+  assert.deepEqual(await repairState(), fixed);
+  // Delete while disk I/O is in flight; the final read/write transaction must not resurrect it.
+  await page.evaluate(async id => {
+    const db = await new Promise(resolve => { const r = indexedDB.open('margin-wallpapers'); r.onsuccess = () => resolve(r.result); });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('media', 'readwrite');
+      tx.objectStore('media').delete('we-' + id);
+      tx.oncomplete = resolve; tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    const read = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = async function () {
+      if (this.size === 65536) {
+        Blob.prototype.arrayBuffer = read;
+        await new Promise(resolve => { window.releaseRepair = resolve; });
+      }
+      return read.call(this);
+    };
+  }, missingId);
+  await repair.click();
+  await page.waitForFunction(() => typeof window.releaseRepair === 'function');
+  await page.locator('#libGrid .wcard[data-id="we-' + missingId + '"]').getByRole('button', { name: '删除' }).click();
+  await page.evaluate(() => window.releaseRepair());
+  await page.getByText('已修复 0 项，保留 1 项').waitFor();
+  await page.reload();
+  assert.equal(await page.locator('#libGrid .wcard[data-id="we-' + missingId + '"]').count(), 0);
+  console.log('PASS both scans repair only missing Scene packages, preserve selection, rotation and intact originals, and handle errors, cancellation and retry');
 
   // Exercise the capture pipeline without interacting with the OS sharing picker.
   await page.evaluate(() => {
