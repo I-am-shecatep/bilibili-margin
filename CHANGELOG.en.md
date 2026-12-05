@@ -4,87 +4,24 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
-## [v0.7.20](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.20) · 2026-12-06 · Local preview
-
-### Fixed
-
-- The library now recognises Workshop presets. Scanning the entire `431960` folder lets a preset use its installed Scene project and the preset author’s settings. Presets that require a web wallpaper, a missing parent or external assets show the reason and offer a static cover.
-- Interactive scenes such as Jake now receive pointer movement in the wallpaper library and on Bilibili pages, restoring effects such as eye tracking.
-
-## [v0.7.19](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.19) · 2026-12-06 · Local preview
-
-### Fixed
-
-- Wallpapers play the author's original motion. When a scene cannot run, the library identifies the still cover. Removed simulated pan and zoom and playback of animated previews in place of the scene.
-- Large scenes get more foreground time to produce their first frame. Rescan and apply a workshop scene to restore a package missing from an older import.
-- Fixed beat-driven scaling in scenes that return a single scale value, including Mafei audio wallpapers. The library shows whether it receives sound, uses the audio rendering clock for stereo sampling in the background, and supports older projects that omit the audio capability flag.
-
-## [v0.7.18](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.18) · 2026-12-05 · Local preview
-
-### Fixed
-
-- Live room activity and streamer information panels follow the glass setting. Fixed the bright activity tab border, opaque list surfaces and low-contrast announcement text. With a background enabled, wallpaper also shows through the player header, gift bar and chat sidebar.
-
-## [v0.7.17](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.17) · 2026-12-05 · Local preview
-
-### Fixed
-
-- Reimporting a Steam composition keeps its scene instead of playing a single video layer. The stage prefers the author's preview while loading and the library indicates when rendering falls back.
-- Connect tab or system audio in the wallpaper library to drive audio-responsive scenes. Keep the library page open during sharing.
-
-## [v0.7.16](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.16) · 2026-12-05 · Local preview
-
-### Fixed
-
-- Video wallpapers retry once after a read or decoding error and can be selected again after a failed attempt. Pausing the stage during Steam scene startup no longer consumes its first-frame timeout.
-
-## [v0.7.15](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.15) · 2026-12-05 · Local preview
-
-### Changed
-
-- In supported browsers, the Listening Mode lyric source menu now matches the active material and theme and marks the current source with a check.
-
-## [v0.7.14](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.14) · 2026-12-05 · Local preview
-
-### Changed
-
-- Upgraded Listening Mode to the unified Kora Liquid Glass system so surfaces dynamically follow Settings across Soft Frost, Apple Clear, Prism Refraction, and Flat styles as well as theme and accent changes; redesigned the editorial two-column layout with an uncramped title stack, a full-width glass Audio Spectrum Console, progressive-depth lyrics, and a sleek floating dock.
-- Redesigned all 5 spectrum visualizer modes (peak-hold studio bars, panoramic LED matrix grid, radial dial with resonance wings, dual-layer wave ribbon, and acoustic bead constellation) with calm static resting geometry when paused.
-- Upgraded the Opus/detail author card and action bar to Kora Liquid Glass with frosted translucent hover highlights and removed redundant native-popup helper text.
-
-### Fixed
-
-- Fixed native Opus vote cards showing a sharp nested outer gray box, clipped checkmark icons next to selected options, rounded pill lumps on low-percentage progress bars, and cramped inline vote link icons.
-- Fixed the Opus Comments / Likes & Reposts active underline cutting off trailing comment-count digits by tracking live tab widths with a smooth sliding indicator.
-
-## [v0.7.13](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.13) · 2026-12-05 · Local preview
-
-### Changed
-
-- Redesigned the search-page suggestions, history, and trending popover with a dedicated sibling Kora smoked-glass backdrop, gliding row selection highlight, leading search icons, hover return cues, high-contrast matched keywords, and a compact keyboard hint footer, while refining the focused search capsule and clear button.
-
-## [v0.7.12](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.12) · 2026-12-05 · Local preview
-
-### Changed
-
-- Added smooth FLIP transitions between the editorial homepage category bar and the floating liquid-glass sticky capsule, along with a sliding frosted selection pill that morphs continuously from the active underline.
-- Refined the expanded homepage hero search panel with a unified smoked glass surface, frameless history chips, and calibrated 135° bevel highlights.
-
-### Fixed
-
-- Fixed a brief blank video player frame when scrolling back to the top from watch-page comments by removing full-document `:has()` style recalculation storms.
-
-## [v0.7.11](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.11) · 2026-12-05 · Local preview
-
-### Changed
-
-- Search release history by version or date. Use the arrow keys and Enter, or click a version to read its notes.
-
-## [v0.7.10](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.10) · 2026-12-05 · Local preview
+## [v0.7.10](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.10) · 2026-12-06
 
 ### Added
 
-- Browse release notes by version offline from the toolbar popup, settings overview, or update notice.
+- Open release history from the extension popup, settings overview or update notice to read announcements offline. Search by version or date, then select a release with the arrow keys and Enter.
+- The wallpaper library can share tab or system audio with audio-responsive scenes. Keep the library page open while sharing.
+
+### Changed
+
+- Home search and the search results page use smoked glass panels and sliding highlights for suggestions, history and trending searches. The home category bar animates into a glass capsule when pinned.
+- Listening mode carries the selected glass material and theme through the lyrics panel, playback controls and lyrics source menu. All five spectrum styles hold still when playback pauses.
+- Author cards and action bars on post detail pages, plus activity, profile, chat and player panels in live rooms, now reflect the selected glass material.
+
+### Fixed
+
+- Steam Workshop compositions keep their original scene package, including audio-driven scaling and pointer tracking. Scanning the entire `431960` folder resolves installed parent scenes for presets and applies the preset author’s settings. Compatible Edge and Chrome builds render live scenes. Firefox displays a static cover.
+- Scene covers stay still. The library explains when a scene cannot run, retries video read or decode errors and suspends the scene startup timeout in background tabs. Scan again and apply to refresh an existing import.
+- Fixed a brief black screen when returning from video comments to the top, as well as poll card borders, clipped vote checkmarks and the underline beneath comment counts on post detail pages.
 
 ## [v0.7.9](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.9) · 2026-12-05
 
