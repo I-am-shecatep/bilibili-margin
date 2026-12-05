@@ -8,7 +8,11 @@
 .bar.stuck .eyebrow { max-height: 0; opacity: 0; margin-bottom: 0; }
 .bar.stuck .bar-row > * { pointer-events: auto; }
 .bar .tabs { border-radius: 99em; }
-.bar .tab { transition: color .2s var(--ease-out), background-color .2s var(--ease-out); border-radius: 99em; white-space: nowrap; }
+.tabs-ghost { position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none; border-radius: 99em; will-change: opacity, transform; }
+.bar :is(.refresh, .rank-link, .batch-bar, .classic-sources) {
+  transition: color .2s var(--ease-out), background-color .24s var(--ease-out), box-shadow .24s var(--ease-out), border-color .24s var(--ease-out);
+}
+.bar .tab { transition: color .2s var(--ease-out), background-color .2s var(--ease-out), transform .14s var(--ease-out); border-radius: 99em; white-space: nowrap; }
 .bar.stuck .tabs, .bar.stuck .refresh, .bar.stuck .rank-link, .bar.stuck .batch-bar, .bar.stuck .classic-sources {
   background-color: var(--surface);
   box-shadow: var(--ring), var(--sh-sm);
@@ -17,7 +21,10 @@
 .bar:not(.stuck) .tabs, .bar:not(.stuck) .refresh, .bar:not(.stuck) .rank-link, .bar:not(.stuck) .batch-bar, .bar:not(.stuck) .classic-sources { backdrop-filter: none !important; }
 .bar.stuck .tabs { gap: 2px; padding: 4px; }
 .bar.stuck .tab { font-size: 16px; padding: 8px 20px; color: color-mix(in srgb, var(--ink) 62%, transparent); }
+.bar.stuck .tab:active { transform: scale(.96); }
 .bar.stuck .tab[aria-selected="true"] { color: var(--ink); background-color: color-mix(in srgb, var(--ink) 9%, transparent); }
+.bar.stuck .tabs[data-ind="ready"] .tab[aria-selected="true"] { background-color: transparent; }
+.bar.stuck .tabs .tabs-ind { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .bar.stuck .tab[aria-selected="true"]::after { opacity: 0; }
 .bar.stuck .refresh, .bar.stuck .rank-link { height: 40px; color: color-mix(in srgb, var(--ink) 72%, transparent); }
 .bar.stuck .classic-sources { height: 40px; }

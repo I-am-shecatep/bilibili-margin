@@ -423,6 +423,27 @@
   backdrop-filter: blur(var(--kora-card-blur)) saturate(var(--kora-card-sat));
   box-shadow: var(--kora-rim), var(--kora-shadow);
 }
+.app:is([data-glass="liquid"], [data-glass="soft"]) .bar.stuck .tabs .tabs-ind {
+  background: rgb(255 255 255 / .68);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .86),
+    inset 0 -1px 1px rgb(24 22 20 / .06),
+    0 2px 8px -2px rgb(24 22 20 / .10);
+}
+.app:is([data-glass="liquid"], [data-glass="soft"])[data-theme="dark"] .bar.stuck .tabs .tabs-ind {
+  background: rgb(255 255 255 / .11);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / .18),
+    inset 0 -1px 1px rgb(0 0 0 / .16),
+    0 2px 8px -2px rgb(0 0 0 / .22);
+}
+.app[data-glass="liquid"][data-glass-preset="prism"][data-theme="dark"] .bar.stuck .tabs .tabs-ind {
+  background: rgb(255 255 255 / .13);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / .24),
+    inset 0 -1px 1px rgb(0 0 0 / .18),
+    0 2px 8px -2px rgb(0 0 0 / .26);
+}
 
 .app:is([data-glass="liquid"], [data-glass="soft"]) :is(.fp-card, .wx) {
   contain: layout style;
@@ -730,6 +751,7 @@
   .app .tt,
   .app .vm-layer[data-state="minimized"] .vm-panel,
   .app .bar.stuck :is(.tabs, .refresh, .rank-link, .batch-bar, .classic-sources) { background: var(--surface) !important; backdrop-filter: none !important; box-shadow: none !important; outline: 1px solid currentColor !important; text-shadow: none; }
+  .app .bar.stuck .tabs .tabs-ind { background: color-mix(in srgb, var(--ink) 14%, transparent) !important; box-shadow: none !important; }
   .app .top :is(.search, .et, .ts-c, .hd-settings, .upload, .top-command):focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px; }
   .app .lg-ripples { display: none; }
   .top .et-btn:is(:focus-visible, :hover, [data-selected]) { outline: 2px solid currentColor; outline-offset: -2px; }
@@ -742,8 +764,10 @@
   .app .lg-ripples { display: none; }
   .app .top .upload[data-material],
   .app :is(.hs-btn, .sp-msave, .sp-follow:not(.on), .wh-send, .fd-post, .dy-send, .ms-act:not(.ghost), .data-acts .primary) { background: var(--margin-primary, var(--ink)) !important; color: var(--margin-primary-fg, var(--canvas)); backdrop-filter: none !important; }
+  .app .bar.stuck .tabs .tabs-ind { background: color-mix(in srgb, var(--ink) 10%, transparent) !important; box-shadow: none !important; }
   .gf-front-rim { filter: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .app .lg-ripples, .et-sat { display: none; }
+  .tabs-ind, .bar .tabs, .bar .tab, .bar :is(.refresh, .rank-link, .batch-bar, .classic-sources) { transition: none !important; }
 }

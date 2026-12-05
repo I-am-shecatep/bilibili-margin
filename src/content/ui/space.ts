@@ -26,6 +26,7 @@ import { publicFolders, publicFolder, folderPlayUrl, folderUrl, folderVideos, ty
 import { nav } from '../api/http';
 import { favoriteActions } from './favorite-actions';
 import { ensureFolderPocket, folderPocketLayers } from './folder-pocket';
+import { attachTabsIndicator, setBarStuck } from './tabs-indicator';
 
 type Tab = 'video' | 'dynamic' | 'coin' | 'like' | 'collections' | 'article' | 'audio' | 'favorites';
 type Layout = 'grid' | 'list';
@@ -149,7 +150,8 @@ export class SpaceApp {
     // 吸顶时标签变成和首页一样的玻璃胶囊，不再直接压在封面上（v0.47.1）
     const barMark = h('div', { class: 'bar-mark', 'aria-hidden': 'true' });
     s.main.append(hero, barMark, bar, this.collectionHead, this.hitBox, this.list, this.status, this.sentinel);
-    new IntersectionObserver(([e]) => { bar.classList.toggle('stuck', !e.isIntersecting && e.boundingClientRect.top < 80); }, { root: s.app, rootMargin: '-72px 0px 0px 0px', threshold: 0 }).observe(barMark);
+    const tabsInd = attachTabsIndicator(tabs);
+    new IntersectionObserver(([e]) => { setBarStuck(bar, !e.isIntersecting && e.boundingClientRect.top < 80, tabsInd); }, { root: s.app, rootMargin: '-72px 0px 0px 0px', threshold: 0 }).observe(barMark);
 
     let profile: HTMLElement | null = null;
     spaceInfo(this.mid, (info) => {

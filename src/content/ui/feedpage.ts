@@ -16,6 +16,7 @@ import { uiReducedMotion as reducedMotion } from '../motion';
 import { createDynamicComposer } from './dynamic-composer';
 import { toast } from './controls';
 import { every } from '../sched';
+import { attachTabsIndicator } from './tabs-indicator';
 
 type FeedTab = FeedType | 'posts';
 const TYPES: [FeedTab, string][] = [['all', '全部'], ['posts', '图文'], ['video', '视频投稿'], ['pgc', '追番追剧'], ['article', '专栏']];
@@ -132,6 +133,7 @@ export class FeedApp {
       h('div', { class: 'bar-row fd-bar' }, this.tabs, h('div', { class: 'fd-bar-acts' }, refresh, this.autoButton)),
       this.newPill, this.list, this.status, this.sentinel);
     s.main.append(h('div', { class: 'fd' }, left, center, this.rightAside));
+    attachTabsIndicator(this.tabs);
     this.applyLayout();
     new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) this.load(); }, { root: s.app, rootMargin: '1200px 0px' }).observe(this.sentinel);
     // 动态流同时用 compileDynFilter（含转发内容）和 FilterRuntime，条件变化后重新拉取一次

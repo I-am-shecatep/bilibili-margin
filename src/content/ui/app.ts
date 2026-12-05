@@ -37,6 +37,7 @@ import { mountUpdateNotice } from './update-notice';
 import { mountUpdateReminder } from './update-reminder';
 import { attachNavigationGlass } from './navigation-glass';
 import { attachTakeoverScrollBridge } from './scroll-bridge';
+import { attachTabsIndicator, setBarStuck } from './tabs-indicator';
 
 type Tab = Settings['homeDefaultTab'];
 type Snap = { tab: Tab; items: Video[]; page: number; appIdx: BiliId; followOffset: string; done: boolean; batchStart: number };
@@ -430,7 +431,8 @@ export class MarginApp {
     }, { passive: true });
     const lg = filtersIn(this.root);
     attachNavigationGlass(head, lg);
-    void tabs; void refresh; void rank; void classicSources;
+    const tabsInd = attachTabsIndicator(tabs);
+    void refresh; void rank; void classicSources;
     bindCardMenu(this.grid, cm, () => this.app, { onBlock: (x) => this.blockUp(x), onLater: () => later.open(), onDislike: (x, el) => this.nope(x, el) });
     const favGrid = this.fav.el.querySelector('.fav-grid') as HTMLElement | null;
     if (favGrid) bindCardMenu(favGrid, cm, () => this.app, { onLater: () => later.open() });
@@ -438,8 +440,8 @@ export class MarginApp {
       const top = e.rootBounds?.top;
       if (top == null) return;
       // 标记完全越过才收拢，完全回到视口才展开，避免吸顶临界处反复切换。
-      if (e.boundingClientRect.bottom <= top) bar.classList.add('stuck');
-      else if (e.boundingClientRect.top >= top) bar.classList.remove('stuck');
+      if (e.boundingClientRect.bottom <= top) setBarStuck(bar, true, tabsInd);
+      else if (e.boundingClientRect.top >= top) setBarStuck(bar, false, tabsInd);
     }, { root: this.app, rootMargin: '-72px 0px 0px 0px', threshold: [0, 1] }).observe(barMark);
     // 大搜索框进入顶栏前交接，避免透过透明顶栏看到两个搜索框；滚出首屏后跳过逐帧几何读取。
     new IntersectionObserver(([e]) => {

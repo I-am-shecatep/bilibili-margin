@@ -84,10 +84,26 @@
 /* 英文眉标：克制等宽大写，与中文小注保持同一冷静编辑部气质 */
 .eyebrow .en { font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
 .bar-row { display: flex; align-items: center; justify-content: space-between; }
-.tabs { display: flex; gap: 28px; }
-.tab { position: relative; font: 500 24px/1.2 var(--serif); color: var(--faint); padding-bottom: 8px; transition: color .2s var(--ease-out); }
+.tabs { position: relative; isolation: isolate; display: flex; gap: 28px; }
+.tab { position: relative; z-index: 1; font: 500 24px/1.2 var(--serif); color: var(--faint); padding-bottom: 8px; transition: color .2s var(--ease-out); }
 .tab[aria-selected="true"] { color: var(--ink); }
-.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); transition: opacity .2s var(--ease-out); }
+.tabs[data-ind="ready"] .tab[aria-selected="true"]::after { opacity: 0; }
+.tabs-ind {
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+  border-radius: 999px; background: var(--accent); opacity: 0;
+  will-change: transform, width;
+}
+.tabs[data-ind="ready"] .tabs-ind { opacity: 1; }
+.tabs[data-ind-anim="on"] .tabs-ind {
+  transition:
+    transform .36s cubic-bezier(.25, 1.04, .35, 1),
+    width .34s cubic-bezier(.22, 1, .36, 1),
+    height .32s cubic-bezier(.22, 1, .36, 1),
+    background-color .28s var(--ease-out),
+    box-shadow .28s var(--ease-out),
+    opacity .18s var(--ease-out);
+}
 .tab:hover { color: var(--ink); }
 .ghost { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 13px; transition: color .2s var(--ease-out), background .2s var(--ease-out); }
 .ghost:hover { color: var(--ink); background: var(--chip); }
