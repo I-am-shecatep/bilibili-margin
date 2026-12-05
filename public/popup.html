@@ -30,6 +30,12 @@
   .upd b{color:var(--accent);font:600 11px/1 ui-monospace,Menlo,monospace;margin-left:4px}
   .upd.on{display:block}
   .cycle{margin:0 0 12px;font-size:11px;color:var(--muted)}
+  .release-history{margin:12px 0;color:var(--ink)}
+  .release-history summary{cursor:pointer;font-weight:600}
+  .release-reader{padding-top:10px;overflow-wrap:anywhere}
+  .release-reader select{max-width:100%;font:inherit}
+  .release-reader article{max-height:240px;overflow:auto;overscroll-behavior:contain}
+  .release-reader ul{padding-left:19px}.release-reader li+li{margin-top:6px}
   .foot{margin-top:6px;font-size:11px;color:var(--muted)}
 </style>
 </head>
@@ -43,6 +49,7 @@
   <details><summary>按页面重设计</summary><div id="pages"></div></details>
   <div class="row"><span>主题</span><div class="seg" id="theme"><button data-v="auto">自动</button><button data-v="light">亮</button><button data-v="dark">暗</button></div></div>
   <div class="row"><div class="row-copy"><span>动态壁纸库</span><small id="wpSub">本地视频 / Steam 431960</small></div><button type="button" class="act-btn" id="openWallpaper">打开</button></div>
+  <div id="release-history"></div>
   <div class="foot">非 B 站官方扩展 · 设置即时生效</div>
   <script src="popup.js"></script>
 </body>

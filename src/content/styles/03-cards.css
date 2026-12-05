@@ -70,6 +70,12 @@
 .update-notes { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .update-notes li + li { margin-top: 10px; }
 .update-layer section + section { margin-top: 16px; }
+.release-history { margin: 16px 0; color: var(--ink); }
+.release-history summary { cursor: pointer; font-weight: 600; }
+.release-reader { padding-top: 12px; overflow-wrap: anywhere; }
+.release-reader select { max-width: 100%; padding: 5px 8px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.release-reader article h4 { margin: 16px 0 6px; }
+.release-reader .release-meta { color: var(--muted); }
 .update-actions { display: flex; align-items: center; gap: 12px; justify-content: flex-end; margin-top: 24px; }
 .sheet-body { scrollbar-width: thin; scrollbar-color: var(--line) transparent; flex: 1; overflow-y: auto; padding: 8px 24px 28px; overscroll-behavior: contain; }
 .fav-body { min-height: 0; }

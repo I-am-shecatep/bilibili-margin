@@ -1,6 +1,7 @@
 import { loadSettings, saveSettings, REDESIGN_PAGES, REDESIGN_LABELS, type Settings, type Theme } from '../shared/settings';
 import { checkRelease, checkViaReleasePage, RELEASE_PERMISSION, newerRelease } from '../shared/releases';
 import { BG_WALLPAPER_SUMMARY_KEY, type WallpaperSummary } from '../shared/wallpaper';
+import { releaseHistory } from '../content/ui/release-history';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 
@@ -48,6 +49,7 @@ function paint(s: Settings): void {
     return;
   }
   const manifest = chrome.runtime.getManifest();
+  $('#release-history').append(releaseHistory());
   $('#ver').textContent = manifest.version_name || manifest.version;
   let s = await loadSettings();
   const hours = s.updateInterval;

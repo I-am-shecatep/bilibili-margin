@@ -2,6 +2,7 @@ import { UPDATE_PENDING, UPDATE_SEEN } from '../../shared/updates';
 import { h } from '../dom';
 import { createSheet, type Sheet } from './sheet';
 import { introActive, onIntroEnd } from '../intro-gate';
+import { releaseHistory } from './release-history';
 import { toast } from './controls';
 
 declare const __MARGIN_RELEASE_NOTES__: { title: string; items: string[] }[];
@@ -35,6 +36,7 @@ export function mountUpdateNotice(app: HTMLElement): void {
       notice.body.append(h('p', { class: 'update-version' }, manifest.version_name || manifest.version),
         ...__MARGIN_RELEASE_NOTES__.map(group => h('section', {}, h('h3', {}, group.title),
           h('ul', { class: 'update-notes' }, ...group.items.map(text => h('li', {}, text))))),
+        releaseHistory(),
         h('div', { class: 'update-actions' }, h('a', { class: 'ghost small', href: 'https://github.com/jiuyang5354/bilibili-margin/blob/main/CHANGELOG.md', target: '_blank', rel: 'noopener' }, '完整更新日志'), done));
       app.append(notice.el); notice.open();
     } catch { /* A storage failure must not prevent the page from starting. */ }
