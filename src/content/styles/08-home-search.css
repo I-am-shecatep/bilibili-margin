@@ -7,17 +7,17 @@
 .app[data-theme="dark"] .hs-scrim, :host([data-theme="dark"]) .hs-scrim { background: rgb(0 0 0 / .5); }
 .app.hs-open .hs-scrim { opacity: 1; pointer-events: auto; }
 /* The 56px row caps the outside arc; the button sits 6px inside it.
-   双层分离结构：上层 .hs-row 始终维持完整对称胶囊，下层 .hs-drop 留出 10px 缝隙独立浮出读面卡片。 */
-.hero-search { --hs-outer-radius: min(28px, calc(28px * var(--margin-rk, 1))); --hs-button-radius: max(0px, calc(var(--hs-outer-radius) - 6px)); position: absolute; top: 0; left: 0; right: 0; display: flex; flex-direction: column; border-radius: var(--hs-outer-radius); corner-shape: round; border: 0; background: transparent; backdrop-filter: none; box-shadow: none; overflow: visible;
-  transition: opacity .16s var(--ease-out), transform .16s var(--ease-out), visibility 0s; }
+   一体展开结构：收起时为对称大胶囊，展开时上缘维持左右对称 28px 圆角贴合按钮，下方平滑长出烟熏玻璃面板。 */
+.hero-search { --hs-outer-radius: min(28px, calc(28px * var(--margin-rk, 1))); --hs-button-radius: max(0px, calc(var(--hs-outer-radius) - 6px)); position: absolute; top: 0; left: 0; right: 0; display: flex; flex-direction: column; border-radius: var(--hs-outer-radius); corner-shape: round; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(18px) saturate(1.4); box-shadow: var(--sh-sm); overflow: hidden;
+  transition: border-radius .3s var(--ease-out), corner-shape .3s var(--ease-out), box-shadow .3s var(--ease-out), border-color .2s var(--ease-out), background-color .3s var(--ease-out), opacity .16s var(--ease-out), transform .16s var(--ease-out), visibility 0s; }
 .app.home.hs-away .hs-slot,
 .app.home:has(.cp[data-open="true"]) .hs-slot { pointer-events: none; }
 .app.home.hs-away .hero-search { opacity: 0; transform: translateY(-8px) scale(.985); visibility: hidden; pointer-events: none;
-  transition: opacity .14s var(--ease-out), transform .14s var(--ease-out), visibility 0s .14s; }
+  transition: border-radius .3s var(--ease-out), corner-shape .3s var(--ease-out), box-shadow .3s var(--ease-out), border-color .2s var(--ease-out), background-color .3s var(--ease-out), opacity .14s var(--ease-out), transform .14s var(--ease-out), visibility 0s .14s; }
 .app.home:has(.cp[data-open="true"]) .hero-search { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
-.hs-row { display: flex; align-items: center; gap: 12px; height: 56px; box-sizing: border-box; flex: none; padding: 0 5px 0 24px; border-radius: var(--hs-outer-radius); corner-shape: round; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(18px) saturate(1.4); box-shadow: var(--sh-sm);
-  transition: box-shadow .24s var(--ease-out), border-color .2s var(--ease-out), background-color .24s var(--ease-out); }
-.hero-search:focus-within .hs-row { border-color: color-mix(in srgb, var(--ink) 24%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 6%, transparent), var(--sh-sm); }
+.hero-search:focus-within { border-color: color-mix(in srgb, var(--ink) 24%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 6%, transparent), var(--sh-sm); }
+.hero-search[data-open="true"].has-list { border-radius: var(--hs-outer-radius) var(--hs-outer-radius) 24px 24px; corner-shape: round round squircle squircle; background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: var(--ring), var(--sh-lg); }
+.hs-row { display: flex; align-items: center; gap: 12px; height: 54px; flex: none; padding: 0 5px 0 24px; transition: background-color .24s var(--ease-out); }
 .hs-row > svg { width: 18px; height: 18px; flex: none; color: var(--faint); transition: color .2s var(--ease-out); }
 .hero-search:focus-within .hs-row > svg { color: var(--ink); }
 .hs-field { position: relative; flex: 1; min-width: 0; height: 100%; }
@@ -53,12 +53,12 @@
 .hs-btn { position: relative; overflow: hidden; flex: none; height: 44px; min-width: 92px; border: 0; border-radius: var(--hs-button-radius); corner-shape: round; background: var(--ink); color: var(--canvas); font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: .1em; cursor: pointer; transition: filter .16s var(--ease-out), transform .14s var(--ease-out), box-shadow .18s var(--ease-out), background .18s var(--ease-out); }
 .hs-btn:hover { filter: brightness(1.06); }
 .hs-btn:active { transform: scale(.97); filter: brightness(.96); }
-/* 下拉读面：与上方胶囊隔出 10px 呼吸缝，独立浮出烟熏玻璃卡片；收起时零高度零投影 */
-.hs-drop { display: grid; grid-template-rows: 0fr; margin-top: 0; border-radius: 22px; overflow: hidden; opacity: 0; transform: translateY(-6px); pointer-events: none; background: transparent; box-shadow: none;
-  transition: grid-template-rows .28s var(--ease-out), margin-top .28s var(--ease-out), opacity .2s var(--ease-out), transform .28s var(--ease-out), box-shadow .24s var(--ease-out), background-color .24s var(--ease-out); }
-.hero-search[data-open="true"].has-list .hs-drop { grid-template-rows: 1fr; margin-top: 10px; opacity: 1; transform: none; pointer-events: auto; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(20px) saturate(1.35); box-shadow: var(--ring), var(--sh-lg); }
+/* 面板：同一个容器向下平滑长出来（grid 0fr→1fr），整块连贯玻璃 */
+.hs-drop { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s var(--ease-out); }
+.hero-search[data-open="true"] .hs-drop { grid-template-rows: 1fr; }
 .hs-drop-in { min-height: 0; overflow: hidden; }
-.hs-list { max-height: min(60vh, 440px); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 8px 8px 14px; }
+.hs-list { max-height: min(60vh, 440px); overflow-y: auto; overscroll-behavior: contain; margin: 0 12px; padding: 4px 0 14px; border-top: 1px solid transparent; transition: border-color .3s var(--ease-out); }
+.hero-search[data-open="true"].has-list .hs-list { border-top-color: var(--line); }
 .hs-hist-hint { display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--muted); font: 12px/1.4 var(--sans); }
 .hs-hist-hint svg { width: 14px; height: 14px; flex: none; }
 .hs-hist-enable { flex: none; margin-left: auto; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--chip); color: var(--ink); font: 500 12px/1.3 var(--sans); cursor: pointer; }
@@ -188,7 +188,7 @@
 .fp-seg-b, .fp-mnav button { transition: color .15s var(--ease-out), background-color .2s var(--ease-out), scale .15s var(--ease-out); }
 .fp-day-b { transition: background-color .2s var(--ease-out), scale .15s var(--ease-out), box-shadow .2s var(--ease-out); }
 /* 滚动时（GPU 最忙的时候）暂时摘掉大块毛玻璃：底下只有本来就很柔的背景，换成同色实底几乎看不出差别，停下 160ms 后恢复 */
-.app.scrolling :is(.hero-search, .hs-row, .hs-drop) { backdrop-filter: none; }
+.app.scrolling .hero-search { backdrop-filter: none; }
 /* 视口外的卡片跳过布局和绘制（无限加载后几百张卡也不拖慢滚动） */
 .grid > .card:not(.sk) { content-visibility: auto; contain-intrinsic-size: auto 300px; }
 

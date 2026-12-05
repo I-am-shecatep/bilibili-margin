@@ -358,34 +358,43 @@
   transform: translateX(12px);
 }
 
-/* ── 中型面：首页主搜索（双层融合：上层晶透液态胶囊 .hs-row + 下层独立烟熏厚玻璃读面 .hs-drop）、吸顶分类胶囊、足迹/天气卡 ── */
+/* ── 中型面：首页主搜索（一体烟熏厚玻璃展开 + 135° 斜向高光 + 柔化内嵌按钮 + 无框玻璃芯片）、吸顶分类胶囊、足迹/天气卡 ── */
 .app:is([data-glass="liquid"], [data-glass="soft"]) .hs-scrim {
   background: var(--kora-scrim);
 }
-.app:is([data-glass="liquid"], [data-glass="soft"]) .hs-row {
+.app:is([data-glass="liquid"], [data-glass="soft"]) .hero-search {
   border-color: transparent;
   background: var(--kora-card-bg);
   backdrop-filter: blur(var(--kora-card-blur)) saturate(var(--kora-card-sat));
   box-shadow: var(--kora-rim), var(--kora-shadow);
 }
-.app:is([data-glass="liquid"], [data-glass="soft"]) .hero-search:focus-within .hs-row {
+.app:is([data-glass="liquid"], [data-glass="soft"]) .hero-search:focus-within {
   box-shadow:
     inset 1px 1px 0 -0.25px rgb(255 255 255 / min(1, calc(var(--kora-arc-hi) + .14))),
     inset -1px -1px 0 -0.25px rgb(255 255 255 / min(1, calc(var(--kora-arc-end) + .08))),
     inset 0 -1.5px 2px -0.5px var(--kora-meniscus),
     0 8px 24px -6px rgb(24 22 20 / .16);
 }
-.app:is([data-glass="liquid"], [data-glass="soft"])[data-theme="dark"] .hero-search:focus-within .hs-row {
+.app:is([data-glass="liquid"], [data-glass="soft"])[data-theme="dark"] .hero-search:focus-within {
   box-shadow:
     inset 1px 1px 0 -0.25px rgb(255 255 255 / min(1, calc(var(--kora-arc-hi) + .12))),
     inset -1px -1px 0 -0.25px rgb(255 255 255 / min(1, calc(var(--kora-arc-end) + .06))),
     inset 0 -1.5px 2px -0.5px var(--kora-meniscus),
     0 10px 28px -6px rgb(0 0 0 / .44);
 }
-.app:is([data-glass="liquid"], [data-glass="soft"]) .hero-search[data-open="true"].has-list .hs-drop {
+.app:is([data-glass="liquid"], [data-glass="soft"]) .hero-search[data-open="true"].has-list {
   background: var(--kora-drop-bg);
   backdrop-filter: blur(var(--kora-drop-blur)) saturate(var(--kora-drop-sat));
   box-shadow: var(--kora-rim), inset 1.5px 1.5px 2px -1px var(--kora-sub), var(--kora-panel-shadow);
+}
+.app:is([data-glass="liquid"], [data-glass="soft"]) .hero-search[data-open="true"].has-list .hs-row {
+  background: rgb(255 255 255 / .22);
+}
+.app:is([data-glass="liquid"], [data-glass="soft"])[data-theme="dark"] .hero-search[data-open="true"].has-list .hs-row {
+  background: rgb(255 255 255 / .028);
+}
+.app:is([data-glass="liquid"], [data-glass="soft"]) .hero-search[data-open="true"].has-list .hs-list {
+  border-top-color: var(--kora-line);
 }
 .app:is([data-glass="liquid"], [data-glass="soft"]) .hs-chip {
   border-color: transparent;
@@ -708,8 +717,7 @@
 
 @media (prefers-contrast: more), (forced-colors: active) {
   .app .top :is(.search, .et, .ts-c, .hd-settings, .upload, .top-command),
-  .app .hs-row,
-  .app .hero-search[data-open="true"].has-list .hs-drop,
+  .app .hero-search,
   .app .hs-btn,
   .app .cp-panel,
   .app .cm,
@@ -729,8 +737,7 @@
 @media (prefers-reduced-transparency: reduce) {
   .app .top [data-material]:not(.upload),
   .app .top .top-command,
-  .app .hs-row,
-  .app .hero-search[data-open="true"].has-list .hs-drop,
+  .app .hero-search,
   .app :is(.cp-panel, .cm, .sheet.stg, .update-layer .sheet, .fp-card, .wx, .dp, .gf-menu, .vm-controls, .home-exit, .page-back-top, .sr-pct, .fm-fill, .toast, .tt, .fav-select-menu, .vm-layer[data-state="minimized"] .vm-panel) { background: var(--surface) !important; backdrop-filter: none !important; text-shadow: none; }
   .app .lg-ripples { display: none; }
   .app .top .upload[data-material],
