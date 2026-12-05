@@ -69,6 +69,9 @@ try {
   await sender.goto(url);
   await sender.evaluate(() => {
     window.pickerMode = 'denied';
+    window.AudioContext = class extends AudioContext {
+      constructor(...options) { super(...options); window.latestAudioContext = this; }
+    };
     const originalInterval = window.setInterval.bind(window);
     window.setInterval = (fn, delay, ...args) =>
       delay === 40 ? 0 : originalInterval(fn, delay, ...args);
@@ -76,6 +79,7 @@ try {
       if (!navigator.userActivation.isActive) throw new Error('User activation lost before the picker');
       if (window.pickerMode === 'denied') throw new DOMException('cancelled', 'NotAllowedError');
       if (window.pickerMode === 'no-audio') return new MediaStream();
+      if (window.pickerMode === 'pending') return new Promise(resolve => { window.finishPending = resolve; });
       const audio = new AudioContext();
       const stream = audio.createMediaStreamDestination();
       const oscillator = audio.createOscillator();
@@ -100,6 +104,26 @@ try {
     assert.equal(await button.getAttribute('aria-pressed'), 'false');
     assert.equal(await button.isEnabled(), true);
   }
+  for (const cancel of ['button', 'pagehide']) {
+    await sender.evaluate(() => { window.finishPending = null; window.pickerMode = 'pending'; });
+    await button.click();
+    await sender.waitForFunction(() => typeof window.finishPending === 'function');
+    if (cancel === 'button') await button.click();
+    else await sender.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    await sender.waitForFunction(() => document.querySelector('#wallpaperAudioBtn').textContent === '连接壁纸音频');
+    assert.equal(await receiver.evaluate(() =>
+      navigator.locks.request('margin-wallpaper-audio', { ifAvailable: true }, lock => !!lock)), true);
+    // A late grant must release every track without starting a replacement capture.
+    await sender.evaluate(async () => {
+      const ac = new AudioContext();
+      const stream = ac.createMediaStreamDestination().stream;
+      window.lateTrack = stream.getAudioTracks()[0];
+      window.finishPending(stream);
+      await ac.close();
+    });
+    await sender.waitForFunction(() => window.lateTrack.readyState === 'ended');
+  }
+  console.log('PASS pending picker releases ownership on cancellation or pagehide and discards a late grant');
   await sender.evaluate(() => { window.pickerMode = 'tone'; });
   await button.click();
   await sender.waitForFunction(() => document.querySelector('#wallpaperAudioBtn').ariaPressed === 'true');
@@ -116,6 +140,13 @@ try {
   assert.equal(x, y);
   assert.equal(x, z);
   assert.equal(await sender.locator('#wallpaperAudioState').textContent(), '正在接收声音');
+  await sender.evaluate(() => window.latestAudioContext.suspend());
+  await receiver.waitForFunction(() => window.framesHeard.last === null);
+  await sender.bringToFront();
+  await sender.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expectTone(0);
+  assert.equal(await sender.evaluate(() => window.captureTrack.readyState), 'live');
+  console.log('PASS suspended capture clears the spectrum and resumes on foreground without a new picker');
   await sender.evaluate(() => window.switchSide());
   await expectTone(1);
   await receiver.locator('#wallpaperAudioBtn').click();

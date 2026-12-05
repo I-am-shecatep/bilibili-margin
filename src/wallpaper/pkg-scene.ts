@@ -27,7 +27,7 @@ class BinaryReader {
 
   private need(n: number): void {
     if (n < 0 || this.pos + n > this.view.byteLength) {
-      throw new Error(`${this.label}: unexpected EOF`);
+      throw new RangeError(`${this.label}: unexpected EOF`);
     }
   }
 
@@ -179,30 +179,49 @@ export interface PkgArchive {
   entries: PkgEntry[];
 }
 
-/** 解析 Wallpaper Engine `scene.pkg` 头与索引表。 */
+const MAX_PKG_ENTRIES = 20_000;
+const MAX_PKG_PATH_BYTES = 1024;
+
+function readPkgDirectory(bytes: Uint8Array, archiveSize: number, rejectTruncated = false): PkgArchive | null {
+  const r = new BinaryReader(bytes, 'pkg');
+  const magic = r.sizedString(32);
+  if (!/^PKGV\d{4}$/.test(magic)) return null;
+  const count = r.i32();
+  if (count < 0 || count > MAX_PKG_ENTRIES) return null;
+  const entries: PkgEntry[] = [];
+  for (let i = 0; i < count; i++) {
+    const path = r.sizedString(MAX_PKG_PATH_BYTES);
+    const offset = r.u32();
+    const size = r.u32();
+    entries.push({ path, offset, size });
+  }
+  const dataStart = r.pos;
+  if (rejectTruncated && entries.some(e => e.size > 0 && dataStart + e.offset + e.size > archiveSize)) return null;
+  const valid = entries.filter(e => e.size > 0 && e.size <= MAX_PKG_ENTRY_BYTES
+    && dataStart + e.offset + e.size <= archiveSize);
+  return { magic, dataStart, entries: valid };
+}
+
 export function parsePkgIndex(bytes: Uint8Array): PkgArchive | null {
-  if (bytes.length < 16) return null;
   try {
-    const r = new BinaryReader(bytes, 'pkg');
-    const magic = r.sizedString(32);
-    if (!/^PKGV\d{4}$/.test(magic)) return null;
-    const count = r.i32();
-    if (count < 0 || count > 20_000) return null;
-    const entries: PkgEntry[] = [];
-    for (let i = 0; i < count; i++) {
-      const path = r.sizedString(1024);
-      const offset = r.u32();
-      const size = r.u32();
-      entries.push({ path, offset, size });
-    }
-    const dataStart = r.pos;
-    const valid = entries.filter((e) =>
-      e.size > 0
-      && e.size <= MAX_PKG_ENTRY_BYTES
-      && dataStart + e.offset + e.size <= bytes.length);
-    return { magic, dataStart, entries: valid };
+    return readPkgDirectory(bytes, bytes.length);
   } catch {
     return null;
+  }
+}
+
+/** Read just the directory when deciding whether to import or restore a full scene. */
+export async function readScenePackageIndex(blob: Blob): Promise<PkgArchive | null> {
+  const limit = Math.min(blob.size, 40 + MAX_PKG_ENTRIES * (12 + MAX_PKG_PATH_BYTES));
+  let length = Math.min(limit, 64 * 1024);
+  for (;;) {
+    const prefix = new Uint8Array(await blob.slice(0, length).arrayBuffer());
+    try {
+      return readPkgDirectory(prefix, blob.size, true);
+    } catch (err) {
+      if (!(err instanceof RangeError) || length >= limit) return null;
+      length = Math.min(limit, length * 2);
+    }
   }
 }
 

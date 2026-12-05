@@ -107,6 +107,35 @@ export async function putWallpaper(
   await txDone(tx);
 }
 
+/** Replace only a missing Scene package. The final check and writes share one transaction
+ * so a concurrent rotation edit, reimport or deletion is respected. */
+export async function repairWallpaperScene(
+  id: string,
+  workshopId: string,
+  scenePkg: Blob,
+  projectJson: string,
+  poster: Blob | undefined,
+  thumb: Blob | undefined,
+  details: Pick<WallpaperMeta, 'dependencyId' | 'importNote'>,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const db = await openDb();
+  signal.throwIfAborted();
+  const tx = db.transaction([STORE_META, STORE_MEDIA], 'readwrite');
+  const [meta, media] = await Promise.all([
+    reqPromise<WallpaperMeta | undefined>(tx.objectStore(STORE_META).get(id)),
+    reqPromise<WallpaperMediaRecord | undefined>(tx.objectStore(STORE_MEDIA).get(id)),
+  ]);
+  if (signal.aborted || !meta || meta.workshopId !== workshopId || meta.source !== 'steam-431960' || media?.scenePkg?.size) return false;
+  tx.objectStore(STORE_META).put({
+    ...meta, ...details, kind: 'scene-image', hasScenePkg: true, previewOnly: undefined,
+    sceneSourceBytes: scenePkg.size, mime: poster?.type || 'image/webp', size: (poster?.size || 0) + scenePkg.size,
+  } satisfies WallpaperMeta);
+  tx.objectStore(STORE_MEDIA).put({ id, blob: poster, thumb, scenePkg, projectJson } satisfies WallpaperMediaRecord);
+  await txDone(tx);
+  return true;
+}
+
 export async function updateWallpaperMeta(id: string, patch: Partial<WallpaperMeta>): Promise<WallpaperMeta | null> {
   const db = await openDb();
   const tx = db.transaction(STORE_META, 'readwrite');

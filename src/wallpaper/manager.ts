@@ -26,6 +26,7 @@ import {
   listWallpapers,
   makeWallpaperId,
   putWallpaper,
+  repairWallpaperScene,
   saveScanDir,
   syncWallpaperSummary,
   totalWallpaperBytes,
@@ -33,7 +34,7 @@ import {
   type SavedScanDir,
 } from './db';
 import { wireWallpaperAudio } from './audio-input';
-import { extractSceneFromPkg, MAX_PKG_ENTRY_BYTES, parsePkgIndex } from './pkg-scene';
+import { extractSceneFromPkg, MAX_PKG_ENTRY_BYTES, readScenePackageIndex, type PkgArchive } from './pkg-scene';
 import { IMAGE_EXTS, VIDEO_EXTS, parseProjectJson, scanDirectoryHandle, scanFileList, type ScanStats, type ScannedItem, type ScannedKind } from './we-scanner';
 
 const KIND_LABELS: Record<WallpaperKind, string> = {
@@ -113,6 +114,9 @@ let scanKindFilter: 'all' | ScannedKind = 'all';
 let scanLimit = SCAN_PAGE_SIZE;
 let scanAbort: AbortController | null = null;
 let scanningActive = false;
+let repairAbort: AbortController | null = null;
+let repairProgress = '';
+let repairNotes: string[] = [];
 let stageReady = false;
 let statusTimer = 0;
 const libObjectUrls = new Set<string>();
@@ -484,24 +488,45 @@ async function renderStats(): Promise<void> {
   const reducedNote = settings.bg.mode === 'wallpaper' && reduced ? ' | 已因「减少动画」暂停动态' : '';
   text.textContent = `${modeText} | 共 ${library.length} 项 | 已用 ${formatBytes(bytes)}${reducedNote}`;
   statsEl.append(dot, text);
+  if (!lastScanStats && library.some(item => item.source === 'steam-431960' && item.workshopId)) {
+    const locate = document.createElement('button');
+    locate.type = 'button';
+    locate.className = 'btn ghost-quiet small';
+    locate.textContent = '扫描原目录以修复旧场景';
+    locate.onclick = () => scanBtn.click();
+    statsEl.append(locate);
+  }
   modeToggleBtn.textContent = settings.bg.mode === 'wallpaper' ? '暂停动态壁纸' : '启用动态壁纸';
   modeToggleBtn.classList.toggle('mode-live', settings.bg.mode === 'wallpaper');
 }
 
 async function activateWallpaper(id: string): Promise<void> {
   const cached = library.find(item => item.id === id);
+  const retryable = cached?.hasScenePkg || cached?.kind === 'video' || cached?.kind === 'scene-video' ||
+    (cached?.kind === 'url' && cached.mime.startsWith('video/'));
+  let reload = !!retryable && playback?.id === id && (playback.status === 'error' || !!playback.sceneFallback);
   if (cached?.workshopId) {
     const source = scanned.find(item => item.workshopId === cached.workshopId);
     if (source?.kind === 'scene' && !cached.hasScenePkg && (
       cached.sceneSourceBytes !== source.size || source.importNote !== cached.importNote ||
       source.dependencyId !== cached.dependencyId || (source.dependencyId && source.scenePackage)
     )) {
-      await importScannedItem(source, true);
-      return;
+      if (source.scenePackage) {
+        try {
+          const result = await restoreMissingScene(cached, source, new AbortController().signal);
+          if (result === 'repaired') reload = true;
+        } catch (err) {
+          showStatus(`保留原缓存：${describeImportError(err)}`);
+          return;
+        }
+      } else if (cached.kind === 'image' || cached.previewOnly) {
+        await importScannedItem(source, true);
+        return;
+      }
     }
   }
   settings = await saveSettings({ bg: { mode: 'wallpaper', wallpaperId: id } });
-  await syncWallpaperSummary(id);
+  await syncWallpaperSummary(id, reload ? id : undefined);
   applyTheme();
   syncStage();
   await renderLibrary();
@@ -771,6 +796,27 @@ async function importLocalFiles(files: FileList | File[]): Promise<void> {
   showStatus(failedMsg ? `已导入 ${count} 项（另有部分失败：${failedMsg}）` : `已导入 ${count} 项动态壁纸并应用`);
 }
 
+function hasSceneComposition(archive: PkgArchive | null, projectJson?: string): boolean {
+  const declared = parseProjectJson(projectJson || '')?.file?.replace(/\\/g, '/').toLowerCase();
+  return !!archive?.entries.some(entry => {
+    const path = entry.path.replace(/\\/g, '/').toLowerCase();
+    return path === 'scene.json' || path.endsWith('/scene.json') || (path === declared && path.endsWith('.json'));
+  });
+}
+
+// Read one chunk at a time so Chromium can spill immutable blobs to disk and
+// cancellation never waits for an entire large file to become an ArrayBuffer.
+async function copyScenePackage(blob: Blob, signal?: AbortSignal): Promise<Blob> {
+  const parts: Blob[] = [];
+  const chunk = 4 * 1024 * 1024;
+  for (let start = 0; start < blob.size; start += chunk) {
+    signal?.throwIfAborted();
+    parts.push(new Blob([await blob.slice(start, start + chunk).arrayBuffer()]));
+  }
+  signal?.throwIfAborted();
+  return new Blob(parts, { type: 'application/octet-stream' });
+}
+
 async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTMLButtonElement): Promise<void> {
   if (btn) btn.disabled = true;
   try {
@@ -788,17 +834,16 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       const primary = await item.loadPrimary();
       if (primary && /\.pkg$/i.test(primary.name)) {
         showStatus(`正在解析 ${item.title} 的场景包…`);
-        const bytes = new Uint8Array(await primary.blob.arrayBuffer());
-        const archive = parsePkgIndex(bytes);
+        if (primary.blob.size > MAX_PKG_ENTRY_BYTES) {
+          showStatus(`场景包为 ${formatBytes(primary.blob.size)}，超过当前 ${formatBytes(MAX_PKG_ENTRY_BYTES)} 的实时场景上限`);
+          return;
+        }
+        const archive = await readScenePackageIndex(primary.blob);
         const project = parseProjectJson(item.projectJson || '');
-        const scenePath = project?.file?.replace(/\\/g, '/').toLowerCase();
-        const hasComposition = archive?.entries.some(entry => {
-          const path = entry.path.replace(/\\/g, '/').toLowerCase();
-          return path === 'scene.json' || path.endsWith('/scene.json') || (path === scenePath && path.endsWith('.json'));
-        });
         audioResponsive = project?.general?.supportsaudioprocessing === true;
-        const useComposition = !!archive && (hasComposition || audioResponsive);
-        const extracted = useComposition ? null : await extractSceneFromPkg(bytes);
+        const useComposition = hasSceneComposition(archive, item.projectJson);
+        const extracted = archive && !useComposition && !audioResponsive
+          ? await extractSceneFromPkg(new Uint8Array(await primary.blob.arrayBuffer())) : null;
         if (extracted) {
           mediaBlob = extracted.blob;
           kind = extracted.kind;
@@ -806,9 +851,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
           width = extracted.width;
           height = extracted.height;
         }
-        if (useComposition && bytes.byteLength > 0 && bytes.byteLength <= MAX_PKG_ENTRY_BYTES) {
-          scenePkgBlob = new Blob([bytes], { type: 'application/octet-stream' });
-        }
+        if (useComposition) scenePkgBlob = await copyScenePackage(primary.blob);
       } else if (primary) {
         showStatus(`正在导入 ${item.title}…`);
         mediaBlob = primary.blob;
@@ -862,6 +905,10 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     const id = item.workshopId ? `we-${item.workshopId}` : makeWallpaperId('dir');
     const previous = library.find(w => w.id === id);
     const hasScenePkg = !!scenePkgBlob;
+    if (previous?.hasScenePkg && !hasScenePkg && (await getWallpaperMedia(id))?.scenePkg?.size) {
+      showStatus('此目录没有可替换的原场景，已保留库中的完整场景');
+      return;
+    }
     // A video inside a composition is a layer. Use its sampled frame only as the loading poster.
     let fallbackBlob = probed.playable ? storedBlob : undefined;
     if (hasScenePkg) kind = 'scene-image';
@@ -979,6 +1026,94 @@ function formatScanSummary(stats: ScanStats, items: ScannedItem[], inProgress: b
   return parts.join(' | ');
 }
 
+function resetRepair(): void {
+  repairAbort?.abort();
+  repairAbort = null;
+  repairProgress = '';
+  repairNotes = [];
+}
+
+function matchedSceneSources(): { meta: WallpaperMeta; source: ScannedItem }[] {
+  const sources = new Map<string, ScannedItem | null>();
+  for (const source of scanned) {
+    if (source.kind !== 'scene' || !source.scenePackage || !source.workshopId) continue;
+    // A Workshop ID must identify exactly one source inside the selected directory.
+    sources.set(source.workshopId, sources.has(source.workshopId) ? null : source);
+  }
+  return library.flatMap(meta => {
+    const source = meta.workshopId && sources.get(meta.workshopId);
+    return source && meta.source === 'steam-431960' ? [{ meta, source }] : [];
+  });
+}
+
+async function restoreMissingScene(
+  meta: WallpaperMeta,
+  source: ScannedItem,
+  signal: AbortSignal,
+): Promise<'repaired' | 'kept' | 'media-only'> {
+  if (!meta.workshopId || !source.scenePackage || !source.projectJson) return 'kept';
+  if ((await getWallpaperMedia(meta.id))?.scenePkg?.size) return 'kept';
+  signal.throwIfAborted();
+  const primary = await source.loadPrimary();
+  if (!primary?.blob?.size) throw new Error('原场景包读取失败，请重新扫描目录');
+  if (primary.blob.size > MAX_PKG_ENTRY_BYTES) {
+    throw new Error(`包大小 ${formatBytes(primary.blob.size)} 超过实时场景上限 ${formatBytes(MAX_PKG_ENTRY_BYTES)}`);
+  }
+  const archive = await readScenePackageIndex(primary.blob);
+  if (!archive) throw new Error('原场景包索引无效');
+  if (!hasSceneComposition(archive, source.projectJson)) return 'media-only';
+  signal.throwIfAborted();
+  const preview = await source.loadPreview();
+  const still = await stillScenePoster(preview ?? undefined).catch(() => undefined);
+  const poster = still ? await detachBlob(still, still.type) : undefined;
+  const thumb = await stillScenePoster(poster, 480).catch(() => undefined);
+  const pkg = await copyScenePackage(primary.blob, signal);
+  const changed = await repairWallpaperScene(meta.id, meta.workshopId, pkg, source.projectJson, poster, thumb,
+    { dependencyId: source.dependencyId, importNote: source.importNote }, signal);
+  if (changed) legacySceneThumbs.delete(meta.id);
+  return changed ? 'repaired' : 'kept';
+}
+
+async function repairScannedScenes(): Promise<void> {
+  if (repairAbort || scanningActive) return;
+  const matched = matchedSceneSources();
+  if (!matched.length) return;
+  const ac = new AbortController();
+  repairAbort = ac;
+  repairNotes = [];
+  const changed: string[] = [];
+  let kept = 0;
+  let failed = 0;
+  try {
+    for (const { meta, source } of matched) {
+      if (ac.signal.aborted) break;
+      repairProgress = `正在检查 ${changed.length + kept + failed + 1}/${matched.length} · ${meta.title}`;
+      renderScanMeta(lastScanStats, false);
+      try {
+        const result = await restoreMissingScene(meta, source, ac.signal);
+        if (result === 'repaired') changed.push(meta.id);
+        else kept++;
+      } catch (err) {
+        if (ac.signal.aborted) break;
+        failed++;
+        repairNotes.push(`${meta.title} · ${describeImportError(err)}`);
+      }
+    }
+  } finally {
+    if (repairAbort === ac) {
+      repairProgress = `${ac.signal.aborted ? '已停止。' : ''}已修复 ${changed.length} 项，保留 ${kept} 项${failed ? `，失败 ${failed} 项，可重试` : ''}`;
+      repairAbort = null;
+    }
+    if (changed.length) {
+      const activeId = (await loadSettings()).bg.wallpaperId || '';
+      const visible = playback?.id;
+      await syncWallpaperSummary(activeId, visible && changed.includes(visible) ? visible : changed.includes(activeId) ? activeId : undefined);
+      await renderLibrary();
+    }
+    renderScanMeta(lastScanStats, scanningActive);
+  }
+}
+
 function renderScanMeta(stats: ScanStats | null, inProgress: boolean): void {
   if (!stats) {
     scanMetaEl.hidden = true;
@@ -990,6 +1125,34 @@ function renderScanMeta(stats: ScanStats | null, inProgress: boolean): void {
   const txt = document.createElement('span');
   txt.textContent = formatScanSummary(stats, scanned, inProgress);
   scanMetaEl.append(txt);
+  if (!inProgress && matchedSceneSources().length) {
+    const repair = document.createElement('button');
+    repair.type = 'button';
+    repair.className = 'btn small';
+    repair.textContent = repairAbort ? '停止修复' : '检查并修复已导入场景';
+    repair.onclick = () => {
+      if (repairAbort) repairAbort.abort();
+      else void repairScannedScenes().catch(err => showStatus(describeImportError(err)));
+    };
+    scanMetaEl.append(repair);
+  }
+  if (repairProgress) {
+    const state = document.createElement('span');
+    state.textContent = repairProgress;
+    scanMetaEl.append(state);
+    if (repairNotes.length) {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = '查看失败原因';
+      details.append(summary);
+      for (const note of repairNotes) {
+        const line = document.createElement('div');
+        line.textContent = note;
+        details.append(line);
+      }
+      scanMetaEl.append(details);
+    }
+  }
   if (inProgress && scanAbort) {
     const stopBtn = document.createElement('button');
     stopBtn.type = 'button';
@@ -1071,6 +1234,7 @@ async function rescanSavedDir(dir: SavedScanDir): Promise<void> {
 }
 
 async function runDirectoryScan(handle: FileSystemDirectoryHandle): Promise<void> {
+  resetRepair();
   scanAbort?.abort();
   const ac = new AbortController();
   scanAbort = ac;
@@ -1314,6 +1478,7 @@ function wireEvents(): void {
   dirInput.onchange = async () => {
     const files = dirInput.files;
     if (!files?.length) return;
+    resetRepair();
     scanAbort?.abort();
     const ac = new AbortController();
     scanAbort = ac;
@@ -1425,7 +1590,10 @@ function wireEvents(): void {
   );
   scanSearch.oninput = () => { scanLimit = SCAN_PAGE_SIZE; renderScanGrid(); };
   scanClearBtn.onclick = () => {
+    resetRepair();
     scanAbort?.abort();
+    scanAbort = null;
+    scanningActive = false;
     scanned = [];
     lastScanStats = null;
     clearScanGrid();

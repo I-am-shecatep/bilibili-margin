@@ -80,8 +80,10 @@ let visitPickedId = '';
 let rotateTimer = 0;
 const playingInFlight = new WeakSet<HTMLVideoElement>();
 const retiringSlots = new Set<() => void>();
-/** 当前会话中 WebGL2 实时渲染失败的壁纸 ID，失败时显示静态封面 */
-const failedWebglIds = new Set<string>();
+let lastError: Extract<StageToParentMessage, { margin: 'wp-state' }> | undefined;
+// Preserve a pending replacement across overlapping asynchronous target lookups.
+const replacedMedia = new Set<string>();
+let reloadRequested = false;
 
 function shouldPauseNow(): boolean {
   return config.paused || config.reducedMotion || document.hidden;
@@ -117,12 +119,12 @@ function syncSandboxSlot(scene = sandbox, paused = shouldPauseNow()): void {
 function reportState(meta: WallpaperMeta): void {
   const sceneFallback = current?.el.dataset.sceneState === 'preview';
   const loadingScene = current?.el.dataset.sceneState === 'poster';
-  const paused = sceneFallback || loadingScene || config.paused || config.reducedMotion || autoplayBlocked;
+  const paused = sceneFallback || loadingScene || shouldPauseNow() || autoplayBlocked;
   const reason = config.reducedMotion
     ? 'reduced-motion'
     : autoplayBlocked
       ? 'autoplay'
-      : config.paused
+      : config.paused || document.hidden
         ? 'paused'
         : undefined;
   postToParent({
@@ -289,6 +291,23 @@ function disposeSlot(slot: ActiveSlot | null, delayMs = 0): void {
   }
 }
 
+function clearStageSlots(): void {
+  stopWatchdog();
+  disposeSlot(pending);
+  pending = null;
+  loadingId = '';
+  if (sandbox && sandbox.slot !== current) disposeSlot(sandbox.slot);
+  disposeSlot(current);
+  current = null;
+  for (const cleanup of retiringSlots) cleanup();
+}
+
+function failWallpaper(meta: WallpaperMeta, reason: string): void {
+  clearStageSlots();
+  lastError = { margin: 'wp-state', status: 'error', id: meta.id, title: meta.title, kind: meta.kind, reason };
+  postToParent(lastError);
+}
+
 async function resolveTargetMeta(preferNext = false): Promise<WallpaperMeta | null> {
   if (!preferNext && config.rotate !== 'visit' && config.wallpaperId) {
     const exact = await getWallpaperMeta(config.wallpaperId).catch(() => null);
@@ -396,6 +415,7 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
   let posterFailed = false;
   let ready = false;
   let failed = false;
+  let failureMessage = '';
 
   const project = parseProjectJson(projectJson || '');
   if (project?.general?.supportsaudioprocessing !== false && typeof BroadcastChannel !== 'undefined') {
@@ -431,17 +451,11 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
     reportState(meta);
   };
   const failWithoutPoster = () => {
-    loadingId = '';
-    if (current !== slot) disposeSlot(current);
-    current = null;
-    stopWatchdog();
-    disposeSlot(slot);
-    postToParent({ margin: 'wp-state', status: 'error', id: meta.id, title: meta.title, kind: meta.kind, reason: '场景与底图加载失败' });
+    failWallpaper(meta, failureMessage || '场景与底图加载失败');
   };
   const fallback = () => {
     if (!active() || failed) return;
     failed = true;
-    failedWebglIds.add(meta.id);
     stopSlotTimers(slot);
     pkgBuffer = null;
     if (poster) finishFallback(poster);
@@ -510,15 +524,17 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
 
   window.addEventListener('message', (ev: MessageEvent) => {
     if (ev.source !== frame.contentWindow) return;
-    const data = ev.data as { margin?: string; run?: number } | null;
+    const data = ev.data as { margin?: string; run?: number; message?: unknown } | null;
     if (data?.margin === 'wwgl-boot') {
       scene.booted = true;
       sendLoad();
       return;
     }
     if (!active() || failed || data?.run !== run) return;
-    if (data.margin === 'wwgl-error') fallback();
-    else if (data.margin === 'wwgl-ready' && !ready) {
+    if (data.margin === 'wwgl-error') {
+      if (typeof data.message === 'string') failureMessage = data.message.slice(0, 250);
+      fallback();
+    } else if (data.margin === 'wwgl-ready' && !ready) {
       ready = true;
       stopSlotTimers(slot);
       loadingId = '';
@@ -556,24 +572,28 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
   }).catch(fallback);
 }
 
-async function loadWallpaper(preferNext = false, forceReload = false): Promise<void> {
+async function loadWallpaper(preferNext = false): Promise<void> {
   if (pageHidden) return;
   const request = ++loadRequest;
   const meta = await resolveTargetMeta(preferNext);
   if (request !== loadRequest) return;
   if (!meta) {
+    lastError = undefined;
+    replacedMedia.clear();
+    reloadRequested = false;
     ++renderRun;
-    stopWatchdog();
-    disposeSlot(pending);
-    pending = null;
-    loadingId = '';
-    if (sandbox && sandbox.slot !== current) disposeSlot(sandbox.slot);
-    disposeSlot(current);
-    current = null;
+    clearStageSlots();
     postToParent({ margin: 'wp-state', status: 'empty' });
     return;
   }
 
+  const forceReload = replacedMedia.delete(meta.id) || reloadRequested;
+  reloadRequested = false;
+  if (!forceReload && lastError?.id === meta.id) {
+    postToParent(lastError);
+    return;
+  }
+  lastError = undefined;
   if (!forceReload && current?.meta.id === meta.id && !pending && !loadingId) {
     applyOptics();
     if (meta.accent) postToParent({ margin: 'wp-accent', colors: meta.accent });
@@ -600,14 +620,19 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
   if (meta.kind === 'url') {
     const safe = meta.url ? isSafeHttpsMediaUrl(meta.url) : null;
     if (!safe) {
-      if (run === renderRun) loadingId = '';
-      postToParent({ margin: 'wp-state', status: 'error', id: meta.id, title: meta.title, kind: meta.kind, reason: '无效的 HTTPS 链接' });
+      failWallpaper(meta, '无效的 HTTPS 链接');
       return;
     }
     src = safe;
     isVideo = meta.mime.startsWith('video/') || /\.(?:mp4|webm|m4v|mov|ogv)(?:[?#]|$)/i.test(safe);
   } else {
-    const rec = await getWallpaperMedia(meta.id).catch(() => null);
+    let rec: Awaited<ReturnType<typeof getWallpaperMedia>>;
+    try {
+      rec = await getWallpaperMedia(meta.id);
+    } catch (error) {
+      if (run === renderRun) failWallpaper(meta, error instanceof Error ? error.message : '读取本地壁纸数据失败');
+      return;
+    }
     if (run !== renderRun) return;
 
     let blob = rec?.blob && (!rec.blob.type || rec.blob.type === 'application/octet-stream') && meta.mime
@@ -617,18 +642,14 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
       blob = await stillScenePoster(poster).catch(() => undefined);
       if (run !== renderRun) return;
     }
-    if (!isVideo && meta.hasScenePkg && rec?.scenePkg?.size && !failedWebglIds.has(meta.id)
+    if (!isVideo && meta.hasScenePkg && rec?.scenePkg?.size
       && chrome.runtime.getManifest().sandbox?.pages?.includes('wallpaper-sandbox.html')) {
       loadScene(run, meta, rec.scenePkg, blob, rec.projectJson);
       return;
     }
     if (!blob?.size) {
-      loadingId = '';
-      disposeSlot(current);
-      current = null;
-      stopWatchdog();
       const reason = meta.kind === 'scene-image' ? '场景未运行，静态封面不可用，请重新导入原作品' : '本地媒体已丢失，请重新导入';
-      postToParent({ margin: 'wp-state', status: 'error', id: meta.id, title: meta.title, kind: meta.kind, reason });
+      failWallpaper(meta, reason);
       return;
     }
     if (!isVideo && blob.type.startsWith('video/')) isVideo = true;
@@ -711,9 +732,6 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
       if (!shouldPauseNow()) ensureVideoPlaying(media, meta);
       return;
     }
-    if (current === nextSlot) { current = null; stopWatchdog(); }
-    if (pending === nextSlot) pending = null;
-    loadingId = '';
     let reason = '媒体加载失败';
     if (media instanceof HTMLVideoElement && media.error) {
       const codeMap: Record<number, string> = {
@@ -724,8 +742,7 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
       };
       reason = codeMap[media.error.code] || media.error.message || reason;
     }
-    disposeSlot(nextSlot);
-    postToParent({ margin: 'wp-state', status: 'error', id: meta.id, title: meta.title, kind: meta.kind, reason });
+    failWallpaper(meta, reason);
   };
 
   if (media instanceof HTMLVideoElement) {
@@ -806,25 +823,25 @@ window.addEventListener('message', (event: MessageEvent<ParentToStageMessage>) =
     syncStagePlayback();
   } else if (data.margin === 'wp-reload') {
     visitPickedId = '';
-    void loadWallpaper(false, true);
+    reloadRequested = true;
+    void loadWallpaper();
   }
 });
 
-document.addEventListener('visibilitychange', syncStagePlayback);
+document.addEventListener('visibilitychange', () => {
+  syncStagePlayback();
+  if (current) reportState(current.meta);
+});
 
 window.addEventListener('pagehide', () => {
   pageHidden = true;
   ++loadRequest;
   ++renderRun;
   clearInterval(rotateTimer);
-  stopWatchdog();
-  disposeSlot(pending);
-  pending = null;
-  loadingId = '';
-  if (sandbox && sandbox.slot !== current) disposeSlot(sandbox.slot);
-  disposeSlot(current);
-  current = null;
-  for (const cleanup of retiringSlots) cleanup();
+  lastError = undefined;
+  replacedMedia.clear();
+  reloadRequested = false;
+  clearStageSlots();
 });
 
 window.addEventListener('pageshow', (event) => {
@@ -835,34 +852,35 @@ window.addEventListener('pageshow', (event) => {
 });
 
 async function handleLibraryChange(activeId?: string, replacedId?: string): Promise<void> {
-  visitPickedId = '';
-  if (replacedId) failedWebglIds.delete(replacedId);
+  if (replacedId && (current?.meta.id === replacedId || loadingId === replacedId || lastError?.id === replacedId)) {
+    replacedMedia.add(replacedId);
+  }
   if (activeId && config.rotate !== 'visit') {
     config.wallpaperId = activeId;
   } else if (!config.wallpaperId && typeof chrome !== 'undefined' && chrome.storage?.local) {
     const r = await chrome.storage.local.get('margin:settings').catch(() => null);
     const savedId = (r?.['margin:settings'] as { bg?: { wallpaperId?: unknown } } | undefined)?.bg?.wallpaperId;
-    if (typeof savedId === 'string' && savedId) config.wallpaperId = savedId;
+    if (!config.wallpaperId && typeof savedId === 'string' && savedId) config.wallpaperId = savedId;
   }
-  const mustForce = !!replacedId && (current?.meta.id === replacedId || loadingId === replacedId);
-  void loadWallpaper(false, mustForce);
+  void loadWallpaper();
 }
 
-try {
+if (chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[BG_WALLPAPER_REV_KEY]) {
+      const val = changes[BG_WALLPAPER_REV_KEY].newValue as { activeId?: string; replacedId?: string } | number | undefined;
+      const activeId = typeof val === 'object' && val ? val.activeId : undefined;
+      const replacedId = typeof val === 'object' && val ? val.replacedId : undefined;
+      void handleLibraryChange(activeId, replacedId);
+    }
+  });
+} else if (typeof BroadcastChannel !== 'undefined') {
+  // The writer broadcasts after the storage revision is committed. Consume only one copy.
   const ch = new BroadcastChannel(WALLPAPER_CHANNEL);
   ch.addEventListener('message', (e) => {
     const d = e.data as { activeId?: string; replacedId?: string } | null;
     void handleLibraryChange(d?.activeId, d?.replacedId);
   });
-} catch { /* ignore */ }
-
-chrome.storage?.onChanged?.addListener((changes, area) => {
-  if (area === 'local' && changes[BG_WALLPAPER_REV_KEY]) {
-    const val = changes[BG_WALLPAPER_REV_KEY].newValue as { activeId?: string; replacedId?: string } | number | undefined;
-    const activeId = typeof val === 'object' && val ? val.activeId : undefined;
-    const replacedId = typeof val === 'object' && val ? val.replacedId : undefined;
-    void handleLibraryChange(activeId, replacedId);
-  }
-});
+}
 
 postToParent({ margin: 'wp-ready' });

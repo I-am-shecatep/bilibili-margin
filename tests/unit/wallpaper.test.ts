@@ -9,7 +9,7 @@ import {
 } from '../../src/shared/wallpaper';
 import { DEFAULTS, sanitizeSettings } from '../../src/shared/settings';
 import { accentFromWeSchemeColor, buildWallpaperAccent, contrastRatio, extractAccentFromRgba, hasOpaquePixels, hexToRgb } from '../../src/wallpaper/accent';
-import { decodeDxt1, extractSceneFromPkg, extractTexMedia, lz4DecompressBlock, parsePkgIndex } from '../../src/wallpaper/pkg-scene';
+import { decodeDxt1, extractSceneFromPkg, extractTexMedia, lz4DecompressBlock, parsePkgIndex, readScenePackageIndex } from '../../src/wallpaper/pkg-scene';
 import { parseProjectJson, scanDirectoryHandle, scanFileList } from '../../src/wallpaper/we-scanner';
 
 const makeFileHandle = (name: string, content: string, type: string) => ({
@@ -419,6 +419,21 @@ describe('Wallpaper Engine project.json and scene.pkg / LZ4 / TEXB parser', () =
     expect(Array.from(rgba.slice(0, 4))).toEqual([0, 0, 0, 0]);
     expect(Array.from(rgba.slice(16, 20))).toEqual([85, 0, 170, 255]);
     expect(Array.from(rgba.slice(32, 36))).toEqual([0, 0, 0, 0]);
+  });
+
+  it('reads a scene directory across prefix boundaries without reading its media payload', async () => {
+    const files = Array.from({ length: 1000 }, (_, i) => ({
+      path: 'materials/' + 'x'.repeat(80) + i + '.tex', data: new Uint8Array(1),
+    }));
+    files.push({ path: 'scene.json', data: new Uint8Array(1024 * 1024) });
+    const bytes = buildSyntheticPkg(files);
+    const blob = new Blob([bytes as BlobPart]);
+    const reads = vi.spyOn(blob, 'slice');
+    expect(await readScenePackageIndex(blob)).toEqual(parsePkgIndex(bytes));
+    expect(reads.mock.calls.length).toBeGreaterThan(1);
+    expect(reads.mock.calls.every(([, end]) => end !== undefined && end < bytes.length)).toBe(true);
+    expect(await readScenePackageIndex(blob.slice(0, 42))).toBeNull();
+    expect(await readScenePackageIndex(blob.slice(0, -1))).toBeNull();
   });
 
   it('extracts embedded MP4 from PKGV + TEXB0004 scene.pkg', async () => {
