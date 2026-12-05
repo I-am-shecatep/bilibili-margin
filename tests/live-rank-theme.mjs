@@ -132,9 +132,20 @@ try {
     await rank.hover({ position: { x: 16, y: 16 } });
     const box = await rank.boundingBox(), chatBox = await chat.boundingBox();
     assert.ok(box && chatBox && box.y + box.height > chatBox.y + 30);
-    const rankBefore = await rank.screenshot();
+    // Only the overlapping interior can reveal chat text. Rounded edges and the
+    // animated wallpaper outside the covered area can change between frames.
+    const x = Math.ceil(Math.max(box.x, chatBox.x)) + 8;
+    const y = Math.ceil(Math.max(box.y, chatBox.y)) + 4;
+    const width = Math.floor(Math.min(box.x + box.width, chatBox.x + chatBox.width)) - x - 8;
+    const height = Math.min(32, Math.floor(Math.min(box.y + box.height, chatBox.y + chatBox.height)) - y - 8);
+    assert.ok(width > 0 && height > 0);
+    assert.equal(await rank.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), { x, y }), true);
+    assert.equal(await rank.evaluate(el => getComputedStyle(el).backgroundColor),
+      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(26, 26, 28)');
+    const captureOverlap = () => page.screenshot({ clip: { x, y, width, height }, animations: 'disabled' });
+    const rankBefore = await captureOverlap();
     await chat.evaluate(el => { el.style.visibility = 'hidden'; });
-    const rankAfter = await rank.screenshot();
+    const rankAfter = await captureOverlap();
     await chat.evaluate(el => { el.style.visibility = ''; });
     assert.ok(rankBefore.equals(rankAfter), `${theme}: messages are visible through the expanded rank panel`);
     await page.mouse.move(0, 0);
