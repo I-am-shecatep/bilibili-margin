@@ -12,7 +12,7 @@ Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/e
 
 ### Changed
 
-- Kora is the part of MARGIN that gives its controls a liquid-glass appearance. This update refines the refraction and highlights along the edges of header buttons and restores the frosted background of the watch-page command palette. It also restores the hanging ID card's rounded corners and transparent backdrop.
+- Refined the liquid-glass finish with edge refraction and rim highlights on header buttons. Restored the watch-page command palette’s frosted finish and corrected the hanging ID card’s rounded corners and transparent background.
 
 ### Fixed
 
