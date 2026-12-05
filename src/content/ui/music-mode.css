@@ -1,3 +1,10 @@
+/* 映间 MARGIN · 聆听模式（Apple Music Tahoe Liquid Glass × Editorial Hi-Fi Console）
+ * 完全复用全站 Kora 液态玻璃光学系统：跟随 data-glass / data-glass-preset / data-theme 实时切换
+ * - Apple 极清（liquid + clear）
+ * - 强折射棱镜（liquid + prism）
+ * - 柔和磨砂（soft / 兼容旧 liquid + frost）
+ * - 简洁平面（flat）
+ */
 :host {
   all: initial;
   position: fixed;
@@ -6,151 +13,412 @@
   display: block;
 }
 :host([hidden]) { display: none; }
+
+/* ── 基础色板 + 默认深色 Kora 极清光学 Token ── */
 .fv-app {
-  --line: #ffffff12;
-  --accent: #ccd7cd;
+  --ink: #f2f4f7;
+  --muted: rgb(237 239 243 / .70);
+  --quiet: rgb(225 229 235 / .48);
+  --line: rgb(255 255 255 / .10);
+  --accent: #e4eaf2;
   --ease: cubic-bezier(.22, .8, .25, 1);
+  --spring: cubic-bezier(.2, .82, .24, 1.08);
+
+  --k-nav-bg: rgb(20 20 24 / .40);
+  --k-card-bg: rgb(20 20 24 / .48);
+  --k-card-blur: 12px;
+  --k-card-sat: 1.28;
+  --k-panel-bg: rgb(18 19 23 / .52);
+  --k-panel-blur: 14px;
+  --k-panel-sat: 1.30;
+  --k-dock-bg: rgb(20 21 25 / .52);
+  --k-pop-bg: rgb(22 23 27 / .76);
+  --k-pop-blur: 20px;
+  --k-pop-sat: 1.46;
+  --k-field-bg: rgb(255 255 255 / .06);
+  --k-field-ring: inset 0 0 0 1px rgb(255 255 255 / .08);
+  --k-chip-bg: rgb(255 255 255 / .07);
+  --k-item-hl: rgb(255 255 255 / .13);
+  --k-item-hl-ring: inset 0 1px 0 rgb(255 255 255 / .22), 0 2px 8px rgb(0 0 0 / .20);
+  --k-spec: .95;
+  --k-meniscus: rgb(0 0 0 / .30);
+  --k-sub: transparent;
+  --k-shadow: 0 2px 8px rgb(0 0 0 / .26), 0 12px 30px -8px rgb(0 0 0 / .42);
+  --k-panel-shadow: 0 24px 58px -14px rgb(0 0 0 / .58), 0 4px 16px -2px rgb(0 0 0 / .34);
+  --k-arc-hi: calc(.34 * var(--k-spec));
+  --k-arc-end: calc(.16 * var(--k-spec));
+  --k-crystal: 0 0 0 0 transparent;
+  --k-rim:
+    inset 1px 1px 0 -0.25px rgb(255 255 255 / var(--k-arc-hi)),
+    inset -1px -1px 0 -0.25px rgb(255 255 255 / var(--k-arc-end)),
+    inset 0 -1.5px 2px -0.5px var(--k-meniscus);
+  --k-scrim: radial-gradient(ellipse 88% 78% at 26% 42%, rgb(12 13 16 / .22), rgb(9 10 13 / .66) 78%);
+  --k-stage-bg: rgb(18 19 22 / .72);
+  --k-stage-shadow: 0 28px 64px -20px rgb(0 0 0 / .66), 0 0 0 1px rgb(255 255 255 / .11), inset 0 1px 0 rgb(255 255 255 / .18);
+  --k-play-bg: linear-gradient(150deg, #ffffff 0%, #e4e7ec 100%);
+  --k-play-fg: #14161a;
+  --k-play-shadow: inset 0 1px 1.5px #ffffff, inset 0 -2px 3px rgb(0 0 0 / .10), 0 6px 18px rgb(0 0 0 / .36);
+  --k-track-bg: rgb(255 255 255 / .16);
+  --k-lyric-glow: 0 1px 14px rgb(0 0 0 / .28);
+
   position: fixed;
   inset: 0;
   min-width: 720px;
   overflow: auto;
+  background-color: transparent;
   color: var(--ink);
   color-scheme: dark;
-  font: 13px/1.5 'Geist', 'Margin Sans SC', 'Microsoft YaHei', sans-serif;
+  font: 13px/1.5 'Geist', 'Margin Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  --ink: #faf8f2;
-  --muted: #b6c1c0;
-  --quiet: #899796;
-  --glass: #26343158;
-  --spring: cubic-bezier(.2, .8, .24, 1.12);
 }
+
+/* ── 亮色 Kora 极清光学 Token ── */
+.fv-app.fv-light {
+  --ink: #17181c;
+  --muted: rgb(23 24 28 / .64);
+  --quiet: rgb(23 24 28 / .44);
+  --line: rgb(23 24 28 / .09);
+  --accent: #242831;
+  color-scheme: light;
+
+  --k-nav-bg: rgb(252 251 248 / .44);
+  --k-card-bg: rgb(252 251 248 / .58);
+  --k-panel-bg: rgb(252 251 248 / .62);
+  --k-dock-bg: rgb(252 251 248 / .62);
+  --k-pop-bg: rgb(252 251 248 / .84);
+  --k-field-bg: rgb(23 24 28 / .055);
+  --k-field-ring: inset 0 0 0 1px rgb(23 24 28 / .08);
+  --k-chip-bg: rgb(255 255 255 / .54);
+  --k-item-hl: rgb(255 255 255 / .76);
+  --k-item-hl-ring: inset 0 1px 0 rgb(255 255 255 / .92), 0 1px 5px rgb(24 22 20 / .09);
+  --k-meniscus: rgb(24 22 20 / .11);
+  --k-sub: rgb(24 22 20 / .07);
+  --k-shadow: 0 2px 6px rgb(24 22 20 / .07), 0 10px 26px -6px rgb(24 22 20 / .12);
+  --k-panel-shadow: 0 18px 46px -10px rgb(24 22 20 / .20), 0 2px 10px -2px rgb(24 22 20 / .09);
+  --k-arc-hi: calc(.80 * var(--k-spec));
+  --k-arc-end: calc(.40 * var(--k-spec));
+  --k-scrim: radial-gradient(ellipse 88% 78% at 26% 42%, rgb(248 247 244 / .44), rgb(241 239 234 / .80) 78%);
+  --k-stage-bg: rgb(255 255 255 / .64);
+  --k-stage-shadow: 0 26px 56px -22px rgb(24 22 20 / .28), 0 0 0 1px rgb(23 24 28 / .08), inset 0 1px 0 rgb(255 255 255 / .80);
+  --k-play-bg: linear-gradient(150deg, #2b2e36 0%, #16181d 100%);
+  --k-play-fg: #f8f8f6;
+  --k-play-shadow: inset 0 1px 1px rgb(255 255 255 / .24), 0 6px 16px rgb(24 22 20 / .26);
+  --k-track-bg: rgb(23 24 28 / .13);
+  --k-lyric-glow: none;
+}
+
+/* ── 强折射棱镜（liquid + prism）：更高通透度 + 更锐石英切面高光 ── */
+.fv-app[data-glass="liquid"][data-glass-preset="prism"] {
+  --k-nav-bg: rgb(18 18 22 / .24);
+  --k-card-bg: rgb(18 19 22 / .34);
+  --k-card-blur: 7px;
+  --k-card-sat: 1.40;
+  --k-panel-bg: rgb(16 17 21 / .38);
+  --k-panel-blur: 8px;
+  --k-panel-sat: 1.42;
+  --k-dock-bg: rgb(18 19 23 / .36);
+  --k-pop-bg: rgb(18 19 24 / .64);
+  --k-pop-blur: 14px;
+  --k-pop-sat: 1.56;
+  --k-spec: 1.22;
+  --k-crystal: 0 0 0 .5px rgb(255 255 255 / .22);
+}
+.fv-app.fv-light[data-glass="liquid"][data-glass-preset="prism"] {
+  --k-nav-bg: rgb(252 251 248 / .26);
+  --k-card-bg: rgb(252 251 248 / .40);
+  --k-panel-bg: rgb(252 251 248 / .44);
+  --k-dock-bg: rgb(252 251 248 / .44);
+  --k-pop-bg: rgb(252 251 248 / .72);
+  --k-crystal: 0 0 0 .5px rgb(255 255 255 / .46);
+}
+
+/* ── 柔和磨砂（soft / 兼容旧 liquid + frost）：柔雾厚磨砂 ── */
+.fv-app:is([data-glass="soft"], [data-glass="liquid"][data-glass-preset="frost"]) {
+  --k-nav-bg: rgb(24 24 28 / .54);
+  --k-card-bg: rgb(24 24 28 / .60);
+  --k-card-blur: 14px;
+  --k-card-sat: 1.20;
+  --k-panel-bg: rgb(22 23 27 / .64);
+  --k-panel-blur: 16px;
+  --k-panel-sat: 1.20;
+  --k-dock-bg: rgb(24 25 29 / .66);
+  --k-pop-bg: rgb(24 25 29 / .84);
+  --k-pop-blur: 16px;
+  --k-pop-sat: 1.22;
+  --k-spec: .78;
+}
+.fv-app.fv-light:is([data-glass="soft"], [data-glass="liquid"][data-glass-preset="frost"]) {
+  --k-nav-bg: rgb(250 249 246 / .60);
+  --k-card-bg: rgb(250 249 246 / .72);
+  --k-panel-bg: rgb(250 249 246 / .76);
+  --k-dock-bg: rgb(250 249 246 / .76);
+  --k-pop-bg: rgb(250 249 246 / .90);
+}
+
+/* ── 简洁平面（flat）：纯净实底，零玻璃模糊与高光 ── */
+.fv-app[data-glass="flat"] {
+  --k-nav-bg: #1d1e21;
+  --k-card-bg: #1a1b1e;
+  --k-card-blur: 0px;
+  --k-card-sat: 1;
+  --k-panel-bg: #1a1b1e;
+  --k-panel-blur: 0px;
+  --k-panel-sat: 1;
+  --k-dock-bg: #1c1d20;
+  --k-pop-bg: #222327;
+  --k-pop-blur: 0px;
+  --k-pop-sat: 1;
+  --k-field-bg: rgb(255 255 255 / .05);
+  --k-chip-bg: rgb(255 255 255 / .06);
+  --k-item-hl: rgb(255 255 255 / .12);
+  --k-item-hl-ring: none;
+  --k-rim: inset 0 0 0 1px var(--line);
+  --k-crystal: 0 0 0 0 transparent;
+  --k-shadow: 0 2px 10px rgb(0 0 0 / .24);
+  --k-panel-shadow: 0 12px 32px -6px rgb(0 0 0 / .44);
+}
+.fv-app.fv-light[data-glass="flat"] {
+  --k-nav-bg: #ffffff;
+  --k-card-bg: #ffffff;
+  --k-panel-bg: #ffffff;
+  --k-dock-bg: #ffffff;
+  --k-pop-bg: #ffffff;
+  --k-field-bg: #f3f3f1;
+  --k-chip-bg: #f3f3f1;
+  --k-item-hl: #e9e9e5;
+  --k-shadow: 0 2px 10px rgb(24 22 20 / .07);
+  --k-panel-shadow: 0 12px 32px -6px rgb(24 22 20 / .14);
+}
+
+/* ── 中性大气底幕 + 柔和封面环境光晕 ── */
 .fv-app::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(110deg, #121b1b2b, #121b20b5 76%);
+  background: var(--k-scrim);
 }
+.fv-artwork {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .22;
+  filter: blur(44px) saturate(1.32);
+  transform: scale(1.08);
+  mask-image: radial-gradient(ellipse 84% 78% at 32% 45%, #000c 0%, transparent 82%);
+  pointer-events: none;
+}
+.fv-light .fv-artwork { opacity: .13; filter: blur(48px) saturate(1.22); }
+.fv-app[data-view=video] .fv-artwork { display: none; }
+.fv-app[data-glass="flat"] .fv-artwork { opacity: .08; }
+
 .fv-app * { box-sizing: border-box; }
 .fv-app [hidden] { display: none !important; }
 button, input, select { font: inherit; }
-button, input, select, [tabindex] { outline-offset: 5px; }
+button, input, select, [tabindex] { outline-offset: 4px; }
 button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); }
 button {
   cursor: pointer;
   color: inherit;
   -webkit-tap-highlight-color: transparent;
-  transition: color 180ms, background-color 180ms, transform 350ms var(--spring);
+  transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 320ms var(--spring);
 }
-button:active { transform: scale(.94); }
-button:disabled { cursor: default; opacity: .45; }
+button:active { transform: scale(.95); }
+button:disabled { cursor: default; opacity: .42; }
 button svg { pointer-events: none; flex-shrink: 0; }
+
+/* ── Kora GPU 指针光池层（仅 liquid / soft 生效） ── */
+.lg-ripples {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.lg-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 220ms var(--ease);
+  background: radial-gradient(circle, rgb(255 255 255 / .11) 0%, rgb(255 255 255 / .03) 46%, transparent 72%);
+}
+.lg-glow--lg {
+  width: 440px;
+  height: 440px;
+  background: radial-gradient(circle, rgb(255 255 255 / .085) 0%, rgb(255 255 255 / .02) 48%, transparent 74%);
+}
+.fv-light .lg-glow {
+  background: radial-gradient(circle, rgb(255 255 255 / .40) 0%, rgb(255 255 255 / .12) 46%, transparent 72%);
+}
+.fv-light .lg-glow--lg {
+  background: radial-gradient(circle, rgb(255 255 255 / .30) 0%, rgb(255 255 255 / .07) 48%, transparent 74%);
+}
+.fv-app[data-glass="flat"] .lg-ripples,
+.lv-reduce .lg-ripples { display: none; }
+
+/* ── 顶栏（76px，严格对齐视频裁剪顶距） ── */
 .fv-head {
   position: relative;
   z-index: 4;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  height: 96px;
-  padding: 0 clamp(32px, 4.4vw, 88px);
+  height: 76px;
+  padding: 0 clamp(28px, 4vw, 68px);
 }
-.fv-brand { display: flex; align-items: baseline; font-weight: 550; letter-spacing: 1px; gap: 14px; font-size: 22px; }
-.fv-brand small { font-weight: 400; color: var(--muted); letter-spacing: 3px; font-size: 11px; }
-.fv-tools { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.fv-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font: 500 20px/1 'Margin Serif SC', 'Songti SC', serif;
+  letter-spacing: .04em;
+}
+.fv-brand small {
+  font: 500 10px/1 'Geist Mono', monospace;
+  color: var(--muted);
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.fv-tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .fv-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 38px;
-  padding: 8px 13px;
+  min-height: 36px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 22px;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
   white-space: nowrap;
   font-size: 12px;
+  font-weight: 500;
 }
-.fv-button:hover { background: #ffffff0b; color: var(--ink); }
-.fv-button svg { width: 18px; height: 18px; }
-.fv-theme { width: 40px; padding: 0; border: 1px solid var(--line); }
-.fv-back { padding-right: 0; }
+.fv-button:hover { background: var(--k-chip-bg); color: var(--ink); }
+.fv-button svg { width: 17px; height: 17px; }
+.fv-theme,
+.fv-back {
+  background: var(--k-nav-bg);
+  color: var(--ink);
+  backdrop-filter: blur(var(--k-card-blur)) saturate(var(--k-card-sat));
+  box-shadow: var(--k-rim), var(--k-crystal), var(--k-shadow);
+}
+.fv-app[data-glass="flat"] :is(.fv-theme, .fv-back) { backdrop-filter: none; }
+.fv-theme { width: 38px; height: 38px; padding: 0; }
+.fv-back { height: 38px; padding: 0 16px 0 12px; }
+.fv-theme:hover,
+.fv-back:hover { background: color-mix(in srgb, var(--ink) 8%, var(--k-nav-bg)); }
+
+/* 顶栏「视频 | 聆听」Kora 液态玻璃分段胶囊 */
 .lv-tabs {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  padding: 5px;
-  border-radius: 26px;
-  background: #141b1b3b;
-  box-shadow: inset 0 1px 2px #0002, 0 1px 0 #ffffff08;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--k-nav-bg);
+  backdrop-filter: blur(var(--k-card-blur)) saturate(var(--k-card-sat));
+  box-shadow: var(--k-rim), var(--k-crystal), var(--k-shadow);
 }
+.fv-app[data-glass="flat"] .lv-tabs { backdrop-filter: none; }
 .lv-tabs button {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   width: 92px;
-  height: 36px;
+  height: 34px;
   padding: 0;
   color: var(--muted);
   border: 0;
-  border-radius: 22px;
+  border-radius: 999px;
   background: transparent;
   font-size: 12px;
+  font-weight: 500;
 }
-.lv-tabs button svg { width: 17px; height: 17px; }
+.lv-tabs button svg { width: 16px; height: 16px; }
 .lv-tabs button[aria-selected=true], .lv-tabs button:hover { color: var(--ink); }
 .lv-tab-indicator {
   position: absolute;
-  left: 5px;
-  top: 5px;
+  left: 4px;
+  top: 4px;
   width: 92px;
-  height: 36px;
-  border-radius: 22px;
-  background: linear-gradient(155deg, #ffffff16, #ffffff04), #6775792a;
-  box-shadow: inset 0 1px 1px #ffffff24, inset 0 -1px 2px #ffffff0a, 0 3px 8px #0002;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--k-item-hl);
+  box-shadow: var(--k-item-hl-ring);
   pointer-events: none;
-  transition: transform 520ms var(--spring);
+  transition: transform 480ms var(--spring);
 }
 .fv-app[data-view=listen] .lv-tab-indicator { transform: translateX(100%); }
+
+/* ── 主舞台（黄金双栏编辑布局） ── */
 .fv-main {
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
   margin: auto;
-  width: min(1440px, calc(100% - 144px));
-  min-height: calc(100dvh - 96px);
-  padding: 32px 0 160px;
+  width: min(1380px, calc(100% - 112px));
+  min-height: calc(100dvh - 76px);
+  padding: 12px 0 128px;
   justify-content: center;
 }
 .fv-scene { flex: 1; min-width: 0; }
-.fv-left { min-width: 0; }
+.fv-left { display: flex; flex-direction: column; min-width: 0; }
 .fv-app[data-view=listen] .fv-scene {
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
-  gap: clamp(48px, 5vw, 96px);
+  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+  gap: clamp(36px, 4.6vw, 80px);
   align-items: center;
 }
+
+/* ── 左侧：封面舞台 ── */
 .fv-stage {
   position: relative;
   width: 100%;
   aspect-ratio: var(--cover-ratio, 16/9);
   border-radius: 22px;
-  background: #1e2728;
-  box-shadow: 0 24px 56px -18px #0006, 0 1px 1px #ffffff1a;
+  background: var(--k-stage-bg);
+  box-shadow: var(--k-stage-shadow);
   overflow: hidden;
 }
 .fv-app[data-view=listen] .fv-stage {
-  max-height: calc(100dvh - 350px);
+  max-height: clamp(220px, calc(100dvh - 440px), 390px);
   border-radius: 24px;
-  box-shadow: 0 32px 70px -20px #020e0f88, 0 1px 0 #eafff315; }
-.lv-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform 850ms cubic-bezier(.16, 1, .3, 1); }
+}
+.lv-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 850ms cubic-bezier(.16, 1, .3, 1);
+}
+.is-playing .lv-cover { transform: scale(1.014); }
 .lv-cover-note { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
-.fv-meta { margin-top: 28px; }
+
+/* ── 左侧：曲目信息 + 全宽音频频谱控制台（垂直层次，彻底解除 210px 挤压） ── */
+.fv-app[data-view=listen] .fv-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 22px;
+}
+.fv-info { min-width: 0; }
 .fv-title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -158,57 +426,199 @@ button svg { pointer-events: none; flex-shrink: 0; }
   overflow: hidden;
   overflow-wrap: anywhere;
   margin: 0;
-  font: 500 clamp(28px, 2.6vw, 38px)/1.45 'Margin Serif SC', 'Songti SC', 'SimSun', serif;
-  letter-spacing: .02em;
-  font-size: clamp(30px, 3vw, 45px);
-  font-weight: 400;
-  line-height: 1.35;
+  font: 500 clamp(22px, 2.05vw, 30px)/1.34 'Margin Serif SC', 'Songti SC', 'SimSun', serif;
+  letter-spacing: .01em;
+  color: var(--ink);
 }
-.fv-author { margin: 10px 0 0; color: var(--muted); margin-top: 9px; font-size: 12px; letter-spacing: .015em; }
-.fv-spectrum-card { position: relative; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); margin: 0; padding: 0; border: 0; }
-.lv-signal-head { display: flex; align-items: center; justify-content: space-between; }
-.lv-wave-tabs { display: flex; align-items: center; gap: 8px; }
-.lv-wave-tab { padding: 4px 0; border: 0; background: transparent; color: var(--quiet); font-size: 10px; }
-.lv-wave-tab[aria-selected=true], .lv-wave-tab:hover { color: var(--ink); }
-.lv-signal { color: var(--quiet); font-size: 9px; }
-.lv-signal[data-live=true]::before { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 6px 2px 0; border-radius: 50%; background: var(--accent); }
-.fv-visual canvas { display: block; width: 100%; margin: 4px 0 0; color: var(--accent); height: 64px; margin-top: 8px; }
-.lv-signal-foot { position: absolute; right: 0; bottom: -19px; }
-.fv-spectrum-toggle { color: var(--quiet); min-height: 24px; padding: 0; font-size: 9px; }
-.lv-lyrics { display: flex; flex-direction: column; min-width: 0;
+.fv-author {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: .01em;
+}
+
+/* 全宽 Kora 液态玻璃音频频谱控制台 */
+.fv-spectrum-card {
   position: relative;
-  padding: 25px 28px 15px;
-  border-radius: 32px;
-  background: linear-gradient(135deg, #e4f7ec05, #0c191907 80%);
-  box-shadow: inset 0 1px 0 #ffffff08; }
-.lv-lyric-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 14px; }
-.lv-lyric-head > div { display: flex; gap: 20px; }
-.lv-lyric-head select {
-  min-height: 34px;
-  max-width: 150px;
-  padding: 5px 20px 5px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 14px;
+  border-radius: 20px;
+  background: var(--k-card-bg);
+  backdrop-filter: blur(var(--k-card-blur)) saturate(var(--k-card-sat));
+  box-shadow: var(--k-rim), var(--k-crystal), var(--k-shadow);
+  overflow: hidden;
+}
+.fv-app[data-glass="flat"] .fv-spectrum-card { backdrop-filter: none; }
+.fv-spectrum-card > :not(.lg-ripples) { position: relative; z-index: 1; }
+
+.lv-signal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+.lv-wave-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--k-field-bg);
+  box-shadow: var(--k-field-ring);
+}
+.lv-wave-tab {
+  padding: 4px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.lv-wave-tab:hover { color: var(--ink); }
+.lv-wave-tab[aria-selected=true] {
+  background: var(--k-item-hl);
+  color: var(--ink);
+  box-shadow: var(--k-item-hl-ring);
+}
+.lv-signal-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.lv-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--quiet);
+  font: 500 11px/1 'Geist Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lv-signal[data-live=true] { color: var(--ink); }
+.lv-signal[data-live=true]::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.fv-spectrum-toggle {
+  position: relative;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--k-chip-bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.fv-spectrum-toggle:hover {
+  background: var(--k-item-hl);
+  color: var(--ink);
+}
+.fv-visual canvas {
+  display: block;
+  width: 100%;
+  height: 82px;
+  margin: 0;
+  border-radius: 10px;
+  color: var(--accent);
+}
+
+/* ── 右侧：Kora 液态玻璃歌词主面板（Apple Music 渐进景深排版） ── */
+.lv-lyrics {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 28px 16px;
+  border-radius: 28px;
+  background: var(--k-panel-bg);
+  backdrop-filter: blur(var(--k-panel-blur)) saturate(var(--k-panel-sat));
+  box-shadow: var(--k-rim), var(--k-crystal), inset 1.5px 1.5px 2px -1px var(--k-sub), var(--k-panel-shadow);
+}
+.fv-app[data-glass="flat"] .lv-lyrics { backdrop-filter: none; }
+.lv-lyric-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  gap: 12px;
+}
+.lv-lyric-head select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 32px;
+  max-width: 156px;
+  padding: 5px 28px 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--k-chip-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23e8ecf2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  box-shadow: var(--k-field-ring);
+  color: var(--ink);
   cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 160ms ease;
+}
+.lv-lyric-head select:hover { background-color: var(--k-item-hl); }
+.fv-light .lv-lyric-head select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%2317181c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.lv-lyric-head option { color: var(--ink); background: #202226; }
+.fv-light .lv-lyric-head option { background: #f8f7f4; }
+.lv-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--k-chip-bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.lv-text:hover { background: var(--k-item-hl); color: var(--ink); }
+.lv-text svg { width: 14px; height: 14px; }
+.lv-source-note {
+  margin: 8px 0 6px;
+  color: var(--quiet);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
   font-size: 11px;
 }
-.lv-lyric-head option { color: var(--ink); background: #232929; }
-.lv-text { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; }
-.lv-text:hover { color: var(--ink); }
-.lv-text svg { width: 14px; height: 14px; }
-.lv-source-note { margin: 2px 0 8px; color: var(--quiet); line-height: 1.8; overflow-wrap: anywhere; font-size: 10px; margin-bottom: 4px; }
+
 .lv-lyric-window {
   position: relative;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  height: clamp(340px, calc(100dvh - 345px), 580px);
-  mask-image: linear-gradient(transparent, black 17%, black 79%, transparent);
+  height: clamp(300px, calc(100dvh - 372px), 508px);
+  mask-image: linear-gradient(transparent 0%, black 14%, black 82%, transparent 100%);
 }
 .lv-lyric-window::-webkit-scrollbar { display: none; }
-.lv-lines { position: relative; display: flex; flex-direction: column; padding: 150px 0 330px; gap: 28px; }
+.lv-lines {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 110px 0 260px;
+  gap: 24px;
+}
 .fv-app .lv-line {
   width: 100%;
   padding: 0;
@@ -216,29 +626,120 @@ button svg { pointer-events: none; flex-shrink: 0; }
   border: 0;
   background: transparent;
   text-align: left;
-  font: 500 clamp(24px, 2.15vw, 32px)/1.65 'Geist', 'Margin Sans SC', 'Microsoft YaHei', sans-serif;
+  font: 550 clamp(22px, 2.15vw, 32px)/1.5 'Geist', 'Margin Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  letter-spacing: -.018em;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   transform-origin: left center;
-  font-size: clamp(28px, 2.65vw, 42px);
-  font-weight: 600;
-  line-height: 1.52;
-  letter-spacing: -.025em;
-  color: color-mix(in srgb, var(--ink) 35%, transparent);
-  transform: scale(.94);
-  transition: color 550ms, transform 650ms cubic-bezier(.16, 1, .3, 1);
+  color: color-mix(in srgb, var(--ink) 32%, transparent);
+  transform: scale(.955);
+  transition: color 480ms ease, transform 560ms cubic-bezier(.16, 1, .3, 1);
 }
-.fv-app .lv-line[aria-current=true] { transform: scale(1); color: var(--ink); }
-.fv-app .lv-line:hover { color: color-mix(in srgb, var(--ink) 78%, transparent); }
-.fv-app .lv-line:focus-visible { outline-offset: -2px; }
-.lv-lyric-foot { display: flex; align-items: center; gap: 16px; min-height: 30px; padding-top: 0; }
-.lv-offset { display: flex; align-items: center; gap: 7px; color: var(--quiet); font-size: 10px; }
-.lv-offset input { width: 54px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 11px; }
-.lv-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 350px; }
-.lv-empty p { margin: 0 0 12px; color: var(--ink); font: 28px/1.6 'Margin Serif SC', 'SimSun', serif; }
-.lv-empty span { color: var(--muted); }
-.lv-empty .lv-text { margin-top: 24px; }
-.lv-original { position: relative; width: min(100%, calc(360px * var(--original-ratio,1.77778))); aspect-ratio: var(--original-ratio,1.77778); margin: 30px 0; border-radius: 18px; background: #111; }
+.fv-light .lv-line { color: color-mix(in srgb, var(--ink) 44%, transparent); }
+.fv-app .lv-line[aria-current=true] {
+  transform: scale(1);
+  color: var(--ink);
+  font-weight: 650;
+  text-shadow: var(--k-lyric-glow);
+}
+.fv-app .lv-line:hover { color: color-mix(in srgb, var(--ink) 76%, transparent); }
+.fv-app .lv-line[aria-current=true]:hover { color: var(--ink); }
+.fv-app .lv-line:focus-visible { outline-offset: -2px; border-radius: 8px; }
+
+.lv-lyric-foot { display: flex; align-items: center; gap: 12px; min-height: 30px; padding-top: 8px; }
+.lv-lyric-foot:empty { display: none; }
+.lv-lyric-foot .fv-button { font-size: 11px; background: var(--k-chip-bg); }
+.lv-offset { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.lv-offset input {
+  width: 58px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--k-field-bg);
+  color: var(--ink);
+  font: 12px/1 'Geist Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+.lv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 340px;
+}
+.lv-empty p {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font: 400 26px/1.5 'Margin Serif SC', 'Songti SC', serif;
+}
+.lv-empty span { color: var(--muted); font-size: 13px; }
+.lv-empty .lv-text { margin-top: 22px; }
+.lv-original {
+  position: relative;
+  width: min(100%, calc(340px * var(--original-ratio, 1.77778)));
+  aspect-ratio: var(--original-ratio, 1.77778);
+  margin: 24px 0;
+  border-radius: 18px;
+  background: #111;
+}
+
+/* 歌词选项 Popover（Kora 液态玻璃浮层，顶层显示高于原画视频） */
+.lv-options { position: relative; flex-shrink: 0; }
+.lv-options summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--k-chip-bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.lv-options summary:hover,
+.lv-options[open] summary { background: var(--k-item-hl); color: var(--ink); }
+.lv-options summary::-webkit-details-marker { display: none; }
+.lv-options summary::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-bottom: 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 300ms var(--spring);
+}
+.lv-options[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.lv-options summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lv-options-panel {
+  position: relative;
+  margin: 6px 0 0;
+  z-index: 6;
+  width: min(244px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  border: 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: var(--ink);
+  background: var(--k-pop-bg);
+  backdrop-filter: blur(var(--k-pop-blur)) saturate(var(--k-pop-sat));
+  box-shadow: var(--k-rim), var(--k-crystal), var(--k-panel-shadow);
+  animation: lv-options-enter 200ms var(--ease);
+}
+.fv-app[data-glass="flat"] .lv-options-panel { backdrop-filter: none; }
+.lv-options-panel[popover] { position: fixed; inset: auto; margin: 0; }
+.lv-options-actions { display: flex; justify-content: space-between; gap: 8px; }
+.lv-options-actions .lv-text { flex: 1; justify-content: center; }
+.lv-options .lv-offset { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* ── 底部悬浮播控台（Kora Squircle-Dome 液态玻璃） ── */
 .fv-dock {
   position: fixed;
   z-index: 3;
@@ -246,50 +747,76 @@ button svg { pointer-events: none; flex-shrink: 0; }
   transform: translateX(-50%);
   isolation: isolate;
   display: grid;
-  grid-template-columns: auto minmax(130px, 1fr) auto auto;
+  grid-template-columns: auto minmax(140px, 1fr) auto auto;
   align-items: center;
-  gap: 26px;
-  width: min(1100px, calc(100% - 128px));
-  min-height: 86px;
-  bottom: 36px;
-  padding: 16px 25px;
-  border-radius: 30px;
-  box-shadow: 0 20px 54px -18px #020f1280;
+  gap: 24px;
+  width: min(1060px, calc(100% - 96px));
+  min-height: 76px;
+  bottom: 28px;
+  padding: 12px 24px;
+  border-radius: 28px;
+  box-shadow: var(--k-panel-shadow);
 }
+.fv-dock > :not(.fv-dock-lens):not(.lg-ripples) { position: relative; z-index: 1; }
 .fv-dock-lens {
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  box-shadow: inset 0 1px 1px #ffffff1c, inset 0 -1px 1px #ffffff07;
   pointer-events: none;
-  background: linear-gradient(155deg, #ffffff0b, #ffffff01 60%), var(--glass);
+  background: var(--k-dock-bg);
+  backdrop-filter: blur(var(--k-panel-blur)) saturate(var(--k-panel-sat));
+  box-shadow: var(--k-rim), var(--k-crystal);
 }
-.fv-top { grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; display: contents; }
-.fv-secondary, .fv-transport, .fv-volume { display: flex; align-items: center; gap: 12px; }
-.fv-secondary { justify-content: flex-start; grid-column: 3; grid-row: 1; gap: 8px; }
-.fv-transport { grid-column: 1; grid-row: 1; gap: 12px; }
-.fv-volume { justify-content: flex-end; grid-column: 4; grid-row: 1; gap: 7px; }
-.fv-icon { display: grid; place-items: center; padding: 7px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); width: 34px; height: 34px; }
-.fv-icon svg { width: 19px; height: 19px; }
-.fv-icon:hover { background: #ffffff09; color: var(--ink); }
-.fv-icon[aria-pressed=true] { color: var(--accent); background: #ffffff0b; }
+.fv-app[data-glass="flat"] .fv-dock-lens { backdrop-filter: none !important; }
+.fv-top { display: contents; }
+.fv-secondary, .fv-transport, .fv-volume { display: flex; align-items: center; gap: 10px; }
+.fv-transport { grid-column: 1; grid-row: 1; gap: 10px; }
+.fv-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 0;
+  grid-column: 2;
+  grid-row: 1;
+}
+.fv-secondary { justify-content: flex-start; grid-column: 3; grid-row: 1; gap: 6px; }
+.fv-volume { justify-content: flex-end; grid-column: 4; grid-row: 1; gap: 8px; }
+.fv-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.fv-icon svg { width: 18px; height: 18px; }
+.fv-icon:hover { background: var(--k-chip-bg); color: var(--ink); }
+.fv-icon[aria-pressed=true] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
 .fv-play {
   display: grid;
   place-items: center;
+  width: 46px;
+  height: 46px;
   border: 0;
   border-radius: 50%;
-  color: #202928;
-  background: linear-gradient(150deg, #fffef6, #d4dad3);
-  box-shadow: inset 0 1px 2px #ffffffe0, inset 0 -2px 3px #73858336, 0 4px 12px #0003;
-  transition: transform 450ms var(--spring);
-  width: 50px;
-  height: 50px;
+  color: var(--k-play-fg);
+  background: var(--k-play-bg);
+  box-shadow: var(--k-play-shadow);
+  transition: transform 380ms var(--spring), filter 160ms ease;
 }
-.fv-play:hover { transform: scale(1.065); }
-.fv-play:active { transform: scale(.9); transition-duration: 140ms; }
-.fv-play svg { width: 25px; height: 25px; animation: lv-icon-enter 280ms var(--ease); }
-.fv-volume input { width: 70px; }
+.fv-play:hover { transform: scale(1.06); filter: brightness(1.03); }
+.fv-play:active { transform: scale(.92); transition-duration: 130ms; }
+.fv-play svg { width: 22px; height: 22px; animation: lv-icon-enter 260ms var(--ease); }
+
+.fv-volume input { width: 72px; }
 .fv-app input[type=range] {
   appearance: none;
   -webkit-appearance: none;
@@ -297,176 +824,244 @@ button svg { pointer-events: none; flex-shrink: 0; }
   min-width: 0;
   margin: 0;
   cursor: pointer;
-  background: linear-gradient(to right, var(--ink) var(--fill,0%), var(--line) var(--fill,0%)) center / 100% 2px no-repeat;
+  background: linear-gradient(to right, var(--ink) var(--fill, 0%), var(--k-track-bg) var(--fill, 0%)) center / 100% 3px no-repeat;
 }
-.fv-app input[type=range]::-webkit-slider-thumb { appearance: none; width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--ink); transition: transform 200ms var(--spring); }
-.fv-app input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.4); }
-.fv-app input[type=range]::-moz-range-thumb { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--ink); }
-.fv-progress { display: flex; align-items: center; margin-top: 8px; grid-column: 2; grid-row: 1; flex-wrap: wrap; gap: 0; margin: 0; }
-.fv-progress input { order: -1; flex: 1 0 100%; height: 26px; }
-.fv-progress span { color: var(--muted); font: 10px 'Geist Mono', monospace; font-variant-numeric: tabular-nums; width: 50%; font-size: 10px; }
+.fv-app input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 4px rgb(0 0 0 / .35);
+  transition: transform 180ms var(--spring);
+}
+.fv-app input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); }
+.fv-app input[type=range]::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.fv-progress input { order: -1; flex: 1 0 100%; height: 22px; }
+.fv-progress span {
+  color: var(--muted);
+  font: 500 10px/1.2 'Geist Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  width: 50%;
+}
 .fv-progress span:last-child { text-align: right; }
-.fv-status { position: fixed; left: 24px; right: 24px; color: var(--quiet); text-align: center; bottom: 13px; font-size: 9px; }
-.fv-app[data-view=video] .fv-main { padding-top: 12px; width: min(1600px, calc(100% - 112px)); padding: 8px 0 154px; }
-.fv-app[data-view=video] .fv-stage { min-height: 200px; aspect-ratio: auto; background: #111; height: min(calc(100dvh - 322px), calc((100vw - 112px) * .5625)); }
-.fv-app[data-view=video] .lv-cover, .fv-app[data-view=video] .lv-cover-note, .fv-app[data-view=video] .lv-lyrics { display: none; }
-.fv-app[data-view=video] .fv-meta { display: flex; align-items: center; justify-content: space-between; gap: 40px; margin-top: 17px; }
-.fv-app[data-view=video] .fv-info { min-width: 0; }
-.fv-app[data-view=video] .fv-title { -webkit-line-clamp: 1; font: 500 18px/1.6 'Geist', 'Margin Sans SC', sans-serif; }
-.fv-app[data-view=video] .fv-author { font-size: 12px; margin-top: 4px; }
-.fv-app[data-view=video] .fv-spectrum-card { flex: 0 0 280px; border: 0; padding: 0; margin: 0; flex-basis: 230px; }
-.fv-app[data-view=video] .fv-visual canvas { height: 30px; }
-.fv-app[data-view=video] .lv-signal-foot { position: static; display: none; }
-.fv-light {
-  --line: #25372c19;
-  --accent: #536e5b;
-  color-scheme: light;
-  --ink: #263833;
-  --muted: #526861;
-  --quiet: #697b75;
-  --glass: #f1f6ef80;
-}
-.fv-light::before { background: linear-gradient(110deg, #f3f0e85c, #f3f0e8ba 76%); }
-.fv-light .lv-tabs { background: #26362f08; box-shadow: inset 0 1px 2px #25362f0c; }
-.fv-light .lv-tab-indicator { background: linear-gradient(155deg, #ffffffb8, #ffffff30); box-shadow: inset 0 1px 1px #ffffffe0, 0 2px 7px #24372e10; }
-.fv-light .fv-button:hover, .fv-light .fv-icon:hover { background: #ffffff40; }
-.fv-light .fv-icon[aria-pressed=true] { background: #273b2909; }
-.fv-light .fv-play { color: #f2f2e9; background: linear-gradient(150deg, #52615a, #273a33); box-shadow: inset 0 1px 1px #ffffff44, 0 4px 12px #15281c29; }
-.fv-light .fv-dock { box-shadow: 0 20px 54px -18px #243f3c38; }
-.fv-light .fv-dock-lens { box-shadow: inset 0 1px 1px #ffffff80, inset 0 -1px 1px #ffffff25; }
-.fv-light .lv-lyric-head option { background: #f4f2ec; }
-@keyframes lv-icon-enter { from { opacity: .2; transform: scale(.76); } to { opacity: 1; transform: scale(1); } }
-@supports (corner-shape: squircle) {
-  .fv-stage { corner-shape: squircle; border-radius: 32px; }
-  .fv-dock, .fv-dock-lens { corner-shape: squircle; border-radius: 40px; }
-  .fv-app[data-view=listen] .fv-stage { corner-shape: squircle; border-radius: 32px; }
-  .lv-lyrics { corner-shape: squircle; border-radius: 48px; }
-}
-.lv-reduce *, .lv-reduce *::before, .lv-reduce *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
-:host(#margin-listen-crop){z-index:2147483200;pointer-events:none;background:transparent;font-family:'Geist','Margin Sans SC',system-ui,sans-serif;color:#f1f1eb}
-.lv-crop-stage{position:fixed;width:min(900px,calc(100vw - 120px));aspect-ratio:16/9;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none}
-.lv-crop-area{position:absolute;border:1.5px solid #e7ede1;background:#dce7d00c;box-shadow:0 0 0 300vmax #121613d9;cursor:move;box-sizing:border-box;outline-offset:5px}
-.lv-crop-handle{position:absolute;width:16px;height:16px;border:2px solid #fff;border-radius:50%;background:#394d32;pointer-events:auto;cursor:nwse-resize;padding:0}
-.lv-crop-handle.nw{left:-8px;top:-8px}.lv-crop-handle.ne{right:-8px;top:-8px;cursor:nesw-resize}.lv-crop-handle.sw{left:-8px;bottom:-8px;cursor:nesw-resize}.lv-crop-handle.se{right:-8px;bottom:-8px}
-.lv-crop-title{position:fixed;z-index:1;top:35px;left:50%;transform:translateX(-50%);text-align:center;font-size:18px;white-space:nowrap}.lv-crop-title span{display:block;color:#b8beb1;font-size:11px;margin-top:8px}
-.lv-crop-actions{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;padding:12px 18px;border-radius:25px;background:#343b32c9;border:1px solid #ffffff14;pointer-events:auto;z-index:2}
-.lv-crop-actions button{color:#f1f1eb;font:12px system-ui;cursor:pointer}.lv-crop-actions button:focus-visible,.lv-crop-area:focus-visible,.lv-crop-handle:focus-visible{outline:2px solid #e7ede1;outline-offset:4px}.lv-crop-readout{font:11px monospace;color:#bec5b6;white-space:nowrap}
-.fv-artwork {
+.fv-status {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: .17;
-  mask-image: linear-gradient(110deg, #000b, transparent 77%);
+  left: 24px;
+  right: 24px;
+  bottom: 7px;
+  color: var(--quiet);
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: .02em;
   pointer-events: none;
 }
-.is-playing .lv-cover { transform: scale(1.012); }
-.fv-app[data-view=listen] .fv-meta {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 210px;
-  align-items: center;
-  gap: 28px;
-  margin-top: 30px;
+
+/* ── 视频视图：完整舞台 + 紧凑玻璃元数据/频谱条 ── */
+.fv-app[data-view=video] .fv-main {
+  width: min(1600px, calc(100% - 112px));
+  padding: 6px 0 128px;
 }
-.fv-app .lv-line[aria-current=true]:hover { color: var(--ink); }
-.lv-lyric-foot:empty { display: none; }
-.lv-lyric-foot .fv-button { font-size: 11px; }
-.lv-options { position: relative; flex-shrink: 0; }
-.lv-options summary {
-  list-style: none;
-  padding: 9px 0 9px 12px;
-  color: var(--muted);
-  font-size: 11px;
-  cursor: pointer;
-  user-select: none;
-}
-.lv-options summary::-webkit-details-marker { display: none; }
-.lv-options summary::after {
-  content: '';
-  display: inline-block;
-  width: 4px;
-  height: 4px;
-  margin: 0 2px 3px 8px;
-  border-right: 1px solid;
-  border-bottom: 1px solid;
-  transform: rotate(45deg);
-  transition: transform 350ms var(--spring);
-}
-.lv-options[open] summary::after { transform: rotate(225deg); }
-.lv-options summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
-.lv-options-panel {
-  position: relative;
-  margin: 6px 0 0;
-  z-index: 6;
-  width: min(220px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  overflow: auto;
-  border: 0;
-  padding: 14px 18px;
-  border-radius: 18px;
-  color: var(--ink);
-  background: #263431f5;
-  box-shadow: inset 0 1px 0 #ffffff12, 0 16px 36px #0004;
-  animation: lv-options-enter 220ms var(--ease);
-}
-.lv-options-panel[popover] { position: fixed; inset: auto; margin: 0; }
-.lv-lyric-head { align-items: flex-start; }
-.lv-options-actions { display: flex; justify-content: space-between; gap: 16px; }
-.lv-options .lv-offset { margin-top: 10px; padding-top: 13px; border-top: 1px solid var(--line); }
-.fv-app[data-view=video] .fv-artwork { display: none; }
 .fv-app[data-view=video] .fv-scene { flex: 0 0 auto; }
-.fv-light .fv-artwork { opacity: .11; }
-.fv-light .lv-line { color: color-mix(in srgb, var(--ink) 60%, transparent); }
-.fv-light .lv-lyrics { background: linear-gradient(130deg, #ffffff0c, #ffffff05); box-shadow: inset 0 1px 0 #ffffff20; }
-.fv-light .fv-stage { box-shadow: 0 30px 60px -24px #243f3c55, 0 1px 0 #ffffff6b; }
-.fv-light .lv-options-panel { background: #f3f5eff8; box-shadow: 0 16px 36px #243f3c26; }
-.fv-app[data-view=video] .fv-visual canvas { height: 40px; }
+.fv-app[data-view=video] .fv-stage {
+  min-height: 200px;
+  aspect-ratio: auto;
+  background: #111;
+  height: min(calc(100dvh - 312px), calc((100vw - 112px) * .5625));
+}
+.fv-app[data-view=video] .lv-cover,
+.fv-app[data-view=video] .lv-cover-note,
+.fv-app[data-view=video] .lv-lyrics { display: none; }
+.fv-app[data-view=video] .fv-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: 16px;
+}
+.fv-app[data-view=video] .fv-info { min-width: 0; }
+.fv-app[data-view=video] .fv-title {
+  -webkit-line-clamp: 1;
+  font: 500 18px/1.5 'Geist', 'Margin Sans SC', sans-serif;
+}
+.fv-app[data-view=video] .fv-author { font-size: 12px; margin-top: 3px; }
+.fv-app[data-view=video] .fv-spectrum-card {
+  flex: 0 0 310px;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-radius: 16px;
+}
+.fv-app[data-view=video] .lv-wave-tab { padding: 3px 7px; font-size: 10px; }
+.fv-app[data-view=video] .fv-spectrum-toggle { display: none; }
+.fv-app[data-view=video] .fv-visual canvas { height: 34px; }
+
+/* ── 动画与 Squircle 增强 ── */
+@keyframes lv-icon-enter { from { opacity: .2; transform: scale(.76); } to { opacity: 1; transform: scale(1); } }
 @keyframes lv-options-enter { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+@supports (corner-shape: squircle) {
+  .fv-stage,
+  .fv-app[data-view=listen] .fv-stage { corner-shape: squircle; border-radius: 30px; }
+  .fv-spectrum-card { corner-shape: squircle; border-radius: 26px; }
+  .fv-dock, .fv-dock-lens { corner-shape: squircle; border-radius: 36px; }
+  .lv-lyrics { corner-shape: squircle; border-radius: 40px; }
+}
+.lv-reduce *, .lv-reduce *::before, .lv-reduce *::after {
+  scroll-behavior: auto !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ── 原画歌词框选浮层（同步 Kora 玻璃控制条） ── */
+:host(#margin-listen-crop) {
+  z-index: 2147483200;
+  pointer-events: none;
+  background: transparent;
+  font-family: 'Geist', 'Margin Sans SC', system-ui, sans-serif;
+  color: #f2f4f7;
+}
+.lv-crop-stage {
+  position: fixed;
+  width: min(900px, calc(100vw - 120px));
+  aspect-ratio: 16/9;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+.lv-crop-area {
+  position: absolute;
+  border: 1.5px solid #f2f4f7;
+  background: rgb(255 255 255 / .05);
+  box-shadow: 0 0 0 300vmax rgb(10 11 14 / .82);
+  cursor: move;
+  box-sizing: border-box;
+  outline-offset: 5px;
+}
+.lv-crop-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #22252b;
+  pointer-events: auto;
+  cursor: nwse-resize;
+  padding: 0;
+}
+.lv-crop-handle.nw { left: -8px; top: -8px; }
+.lv-crop-handle.ne { right: -8px; top: -8px; cursor: nesw-resize; }
+.lv-crop-handle.sw { left: -8px; bottom: -8px; cursor: nesw-resize; }
+.lv-crop-handle.se { right: -8px; bottom: -8px; }
+.lv-crop-title {
+  position: fixed;
+  z-index: 1;
+  top: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 17px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lv-crop-title span { display: block; color: rgb(237 239 243 / .66); font-size: 12px; font-weight: 400; margin-top: 6px; }
+.lv-crop-actions {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgb(22 23 27 / .76);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: inset 1px 1px 0 -.25px rgb(255 255 255 / .28), 0 12px 32px rgb(0 0 0 / .48);
+  pointer-events: auto;
+  z-index: 2;
+}
+:host(#margin-listen-crop[data-glass="flat"]) .lv-crop-actions {
+  background: #1c1d20;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12), 0 8px 24px rgb(0 0 0 / .42);
+}
+.lv-crop-actions button { color: #f2f4f7; font: 500 12px/1 system-ui; cursor: pointer; }
+.lv-crop-actions button:focus-visible, .lv-crop-area:focus-visible, .lv-crop-handle:focus-visible { outline: 2px solid #f2f4f7; outline-offset: 4px; }
+.lv-crop-readout { font: 500 11px/1 'Geist Mono', monospace; font-variant-numeric: tabular-nums; color: rgb(237 239 243 / .68); white-space: nowrap; }
+
+/* ── 响应式断点 ── */
 @media (min-width: 1700px) {
-  .fv-app[data-view=listen] .fv-scene { grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 110px; }
+  .fv-app[data-view=listen] .fv-scene { grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); gap: 96px; }
 }
-@media (max-width: 1100px) {
-  .fv-main { width: calc(100% - 80px); }
-  .fv-app[data-view=listen] .fv-scene { grid-template-columns: 1.1fr 1fr; gap: 32px; }
-  .fv-app[data-view=listen] .fv-meta { display: block; margin-top: 22px; }
-  .fv-title { font-size: 32px; }
-  .fv-spectrum-card { margin-top: 22px; }
-  .fv-visual canvas { height: 64px; }
-  .lv-lyrics { padding: 20px 18px 10px; }
-  .fv-app .lv-line { font-size: 28px; }
-  .fv-dock { width: calc(100% - 80px); gap: 16px; padding: 14px 20px; }
-  .fv-transport { gap: 7px; }
-  .fv-volume input { width: 54px; }
+@media (max-width: 1120px) {
+  .fv-main { width: calc(100% - 72px); }
+  .fv-app[data-view=listen] .fv-scene { grid-template-columns: 1fr 1fr; gap: 28px; }
+  .fv-title { font-size: 24px; }
+  .fv-visual canvas { height: 68px; }
+  .lv-lyrics { padding: 18px 20px 12px; }
+  .fv-app .lv-line { font-size: 24px; }
+  .fv-dock { width: calc(100% - 72px); gap: 16px; padding: 12px 18px; }
+  .fv-transport { gap: 6px; }
+  .fv-volume input { width: 56px; }
 }
-@media (max-width: 820px) {
-  .fv-head { padding: 0 28px; }
-  .fv-main { width: calc(100% - 56px); }
-  .fv-app[data-view=listen] .fv-scene { grid-template-columns: 1fr 1fr; gap: 20px; }
-  .lv-lyrics { padding: 18px 12px 10px; }
-  .fv-app .lv-line { font-size: 25px; }
-  .fv-dock { width: calc(100% - 48px); gap: 12px; padding-inline: 16px; }
-  .fv-app[data-view=video] .fv-main { width: calc(100% - 56px); }.fv-brand small { display: none; }
+@media (max-width: 860px) {
+  .fv-head { padding: 0 24px; }
+  .fv-main { width: calc(100% - 48px); }
+  .fv-app[data-view=listen] .fv-scene { grid-template-columns: 1fr 1fr; gap: 18px; }
+  .fv-spectrum-card { padding: 10px 12px 12px; }
+  .lv-wave-tab { padding: 3px 7px; font-size: 10px; }
+  .fv-spectrum-toggle { padding: 0 7px; font-size: 10px; }
+  .lv-lyrics { padding: 16px 14px 10px; }
+  .fv-app .lv-line { font-size: 21px; }
+  .fv-dock { width: calc(100% - 44px); gap: 10px; padding: 10px 14px; }
+  .fv-app[data-view=video] .fv-main { width: calc(100% - 48px); }
+  .fv-brand small { display: none; }
 }
 @media (max-height: 760px) {
-  .fv-visual canvas { height: 48px; }
-  .fv-head { height: 76px; }
-  .fv-main { min-height: calc(100dvh - 76px); padding-top: 12px; padding-bottom: 144px; }
-  .fv-app[data-view=listen] .fv-scene { grid-template-columns: 1.1fr 1fr; }
-  .lv-lyric-window { height: 300px; }
-  .lv-lines { padding-top: 100px; padding-bottom: 200px; }
-  .fv-app .lv-line { font-size: 28px; }
-  .fv-title { font-size: 30px; }
-  .fv-app[data-view=listen] .fv-meta { margin-top: 20px; }
-  .fv-dock { bottom: 29px; }
+  .fv-head { height: 68px; }
+  .fv-main { min-height: calc(100dvh - 68px); padding-top: 8px; padding-bottom: 116px; }
+  .fv-app[data-view=listen] .fv-stage { max-height: 240px; }
+  .fv-app[data-view=listen] .fv-meta { margin-top: 14px; gap: 12px; }
+  .fv-visual canvas { height: 58px; }
+  .lv-lyric-window { height: 290px; }
+  .lv-lines { padding-top: 90px; padding-bottom: 190px; }
+  .fv-app .lv-line { font-size: 24px; }
+  .fv-title { font-size: 22px; }
+  .fv-dock { bottom: 24px; min-height: 68px; }
 }
+
+/* ── 无障碍降级（减少动态 / 降低透明 / 高对比度） ── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .lg-ripples { display: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .fv-artwork { display: none; }
-  .fv-app::before { background: #192322; }
+  .fv-app::before { background: #141518; }
   .fv-light::before { background: #f3f1eb; }
-  .fv-dock-lens { background: #293632; }
-  .fv-light .fv-dock-lens { background: #f7f8ef; }
+  .lv-tabs, .fv-theme, .fv-back, .fv-spectrum-card, .lv-lyrics, .lv-options-panel, .fv-dock-lens {
+    background: #1e2024 !important;
+    backdrop-filter: none !important;
+  }
+  .fv-light :is(.lv-tabs, .fv-theme, .fv-back, .fv-spectrum-card, .lv-lyrics, .lv-options-panel, .fv-dock-lens) {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+  .lg-ripples { display: none; }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .lv-tabs, .fv-theme, .fv-back, .fv-spectrum-card, .lv-lyrics, .lv-options-panel, .fv-dock-lens {
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    outline: 1px solid currentColor !important;
+  }
+  .lg-ripples { display: none; }
 }
