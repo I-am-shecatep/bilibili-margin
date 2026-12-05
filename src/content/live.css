@@ -50,6 +50,72 @@ html.margin-live[data-margin-theme="dark"] #gift-control-vm .gift-panel-switch >
   background: currentColor !important; clip-path: polygon(0 64%, 50% 18%, 100% 64%, 92% 73%, 50% 35%, 8% 73%);
 }
 
+/* 直播间动态与主播资料各有独立滚动区。材质放在外壳上，避免每条动态再次模糊。 */
+html.margin-live {
+  --live-panel-fill: var(--m-surface);
+  --live-panel-filter: none;
+  --live-panel-edge: var(--m-line);
+  --live-panel-muted: color-mix(in srgb, var(--m-ink) 65%, var(--m-muted));
+}
+@supports (backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    html.margin-live:is([data-margin-glass="soft"], [data-margin-glass="liquid"]) {
+      --live-panel-fill: color-mix(in srgb, var(--m-surface) 78%, transparent);
+      --live-panel-filter: blur(12px) saturate(1.22);
+      --live-panel-edge: color-mix(in srgb, var(--m-ink) 12%, transparent);
+    }
+    html.margin-live[data-margin-glass="liquid"] {
+      --live-panel-fill: color-mix(in srgb, var(--m-surface) 69%, transparent);
+      --live-panel-filter: blur(8px) saturate(1.28);
+    }
+    html.margin-live[data-margin-glass="liquid"][data-margin-glass-preset="prism"] {
+      --live-panel-filter: blur(11px) saturate(1.48);
+      --live-panel-edge: color-mix(in srgb, var(--m-accent) 26%, var(--m-line));
+    }
+    html.margin-live[data-margin-glass="liquid"][data-margin-glass-preset="frost"] {
+      --live-panel-fill: color-mix(in srgb, var(--m-surface) 82%, transparent);
+      --live-panel-filter: blur(18px) saturate(1.16);
+    }
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  html.margin-live[data-margin-glass][data-margin-glass-preset] {
+    --live-panel-fill: var(--m-surface);
+    --live-panel-filter: none;
+    --live-panel-edge: currentColor;
+  }
+}
+html.margin-live #sections-vm :is(.room-feed, .room-info-cntr) {
+  background: var(--live-panel-fill) !important;
+  backdrop-filter: var(--live-panel-filter) !important;
+  border-radius: var(--m-radius);
+  box-shadow: inset 0 0 0 1px var(--live-panel-edge);
+  scrollbar-color: var(--m-faint) transparent;
+  scrollbar-width: thin;
+}
+html.margin-live #sections-vm .room-feed :is(.new-tabs, .feed-card, .bili-dyn-list__item, .bili-dyn-item, .bili-dyn-list-loading, .bili-dyn-list-empty, .room-feed-content .card),
+html.margin-live #sections-vm .room-info-cntr :is(.announce-cntr, .room-announce-empty) {
+  background-color: transparent !important;
+  border-color: var(--m-line) !important;
+}
+html.margin-live #sections-vm .room-feed :is(.bili-dyn-content__orig.reference, .bili-dyn-card-video__body, .bili-dyn-card-live, .bili-dyn-card-live__body, .bili-dyn-card-vote) {
+  background-color: var(--m-chip) !important;
+  border-color: var(--m-line) !important;
+}
+html.margin-live #sections-vm .new-tabs { border-radius: var(--m-radius) var(--m-radius) 0 0; }
+html.margin-live #sections-vm .room-info-cntr .a-content-text { color: var(--m-ink) !important; }
+html.margin-live #sections-vm :is(.room-announce-empty .txt, .button-edit .ctime, .bili-dyn-list-empty__text) { color: var(--live-panel-muted) !important; }
+
+/* 背景开启时只在播放器上下栏取样，画面及其弹幕层保留原生合成。 */
+html.margin-live.margin-has-bg:not(.margin-webscreen):not(.margin-watch-compact) #player-ctnr { background: transparent !important; }
+html.margin-live.margin-has-bg:not(.margin-webscreen):not(.margin-watch-compact) :is(#head-info-vm, #gift-control-vm, #aside-area-vm) {
+  background: var(--live-panel-fill) !important;
+  backdrop-filter: var(--live-panel-filter) !important;
+}
+html.margin-live.margin-has-bg:not(.margin-webscreen):not(.margin-watch-compact) #aside-area-vm :is(.chat-history-panel, #chat-history-list, #chat-control-panel-vm, .rank-list-section, .rank-list-ctnr) {
+  background: transparent !important;
+}
+
 /* 直播首页复用原生分区、卡片与导航，通过它们已有的颜色变量适配主题。 */
 html.margin-live-home {
   --Ga0: var(--m-surface); --Ga1: var(--m-canvas); --Ga2: var(--m-line); --Ga3: var(--graph_bg_thick);

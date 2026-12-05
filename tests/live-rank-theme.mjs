@@ -33,7 +33,7 @@ try {
       <div class="tabs"><div class="tab-list"><span class="item active">高能榜</span><span class="item">大航海</span></div></div>
       <div class="rank-list-content guard-rank-cntr"><div class="list"><div class="item gift-rank-list-item"><span class="rank">1</span><span class="fans-medal">粉丝牌</span><span class="uname name"><a class="live-skin-main-a-text" href="https://space.bilibili.com/1">排行榜用户</a></span><span class="score">1280</span></div></div></div>
       <div class="own">我的排名</div>
-    </div></section><div class="chat-history-panel">聊天区</div></aside></main></body></html>` }));
+    </div></section><div class="chat-history-panel"><div id="chat-history-list" style="background-color:#292929">聊天区</div></div></aside></main></body></html>` }));
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
   const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
   for (const theme of ['dark', 'light']) {
@@ -70,5 +70,51 @@ try {
       console.log(`PASS ${theme} rank skin=${skin}`);
     }
   }
+  // The native room mounts both scrolling panels after the player.
+  await page.locator('.app-body').evaluate(main => main.insertAdjacentHTML('afterend', `
+    <section id="sections-vm"><div class="room-feed trends" style="height:140px;overflow:auto">
+      <ul class="new-tabs" style="background-color:#292929;border:1px solid #eee"><li>TA 的动态</li></ul>
+      <div class="room-feed-content"><div class="bili-dyn-list__item" style="background-color:#292929">
+        <article class="bili-dyn-item" style="height:190px;background-color:#292929"><img alt="直播封面"><div class="bili-dyn-card-video__body" style="background-color:#292929">直播标题</div></article>
+      </div></div></div>
+      <div class="room-info-cntr" style="background-color:#292929">
+        <div class="announce-cntr" style="background-color:#292929"><p class="a-content-text" style="color:#2f3238">主播公告</p></div>
+      </div></section>`));
+  const setMaterial = async (glass, glassPreset, theme) => {
+    await worker.evaluate(async patch => {
+      const key = 'margin:settings', last = (await chrome.storage.local.get(key))[key];
+      await chrome.storage.local.set({ [key]: { ...last, ...patch, bg: { mode: 'mesh' } } });
+    }, { glass, glassPreset, theme });
+    await page.locator(`html.margin-has-bg[data-margin-theme="${theme}"][data-margin-glass="${glass}"][data-margin-glass-preset="${glassPreset}"]`).waitFor();
+  };
+  for (const theme of ['light', 'dark']) {
+    for (const [mode, preset] of [['soft','clear'], ['liquid','clear'], ['liquid','prism'], ['liquid','frost'], ['flat','clear']]) {
+      await setMaterial(mode, preset, theme);
+      const panels = await page.evaluate(() => {
+        const css = s => getComputedStyle(document.querySelector(s));
+        const feed = document.querySelector('.room-feed'); feed.scrollTop = 28;
+        return {
+          filter: css('.room-feed').backdropFilter, infoFilter: css('.room-info-cntr').backdropFilter,
+          fill: css('.room-feed').backgroundColor, card: css('.bili-dyn-card-video__body').backgroundColor,
+          nested: ['.new-tabs','.bili-dyn-list__item','.bili-dyn-item','.announce-cntr','#chat-history-list'].map(s => css(s).backgroundColor),
+          border: css('.new-tabs').borderColor, scroll: feed.scrollTop, video: css('#player-ctnr video').backdropFilter,
+          text: css('.a-content-text').color,
+        };
+      });
+      assert.equal(panels.filter, panels.infoFilter);
+      assert.equal(panels.filter === 'none', mode === 'flat');
+      assert.equal(panels.fill.includes(' / '), mode !== 'flat');
+      assert.match(panels.card, /^rgba\(/);
+      assert.ok(panels.nested.every(c => c === 'rgba(0, 0, 0, 0)'));
+      assert.notEqual(panels.border, 'rgb(238, 238, 238)');
+      assert.equal(panels.scroll, 28);
+      assert.equal(panels.video, 'none');
+      assert.equal(panels.text, theme === 'dark' ? 'rgb(237, 237, 238)' : 'rgb(23, 24, 26)');
+    }
+    console.log(`PASS ${theme} live room materials, announcement text, nested cards and scrolling`);
+  }
+  await setMaterial('liquid', 'prism', 'dark');
+  await page.emulateMedia({ contrast: 'more' });
+  assert.equal(await page.locator('.room-feed').evaluate(e => getComputedStyle(e).backdropFilter), 'none');
   assert.deepEqual(errors, []);
 } finally { writeFileSync(join(out, 'results.json'), JSON.stringify({ results, errors }, null, 2)); await context.close(); }
