@@ -107,6 +107,27 @@ try {
   });
   console.log('PASS manager imports local MP4 and plays live in zero-copy stage iframe');
 
+  // A terminal error after the first decoded frame must not leave a detached "playing" slot.
+  const preview = page.frames().find(frame => frame.url().endsWith('/wallpaper-stage.html'));
+  await preview.locator('video').evaluate(video => {
+    window.retryLoadStarted = false;
+    video.addEventListener('loadstart', () => { window.retryLoadStarted = true; }, {once:true});
+    Object.defineProperty(video, 'error', {configurable:true, value:{code:2}});
+    video.dispatchEvent(new Event('error'));
+    delete video.error;
+  });
+  await preview.waitForFunction(() => window.retryLoadStarted && document.querySelector('video')?.currentTime > 0.05);
+  const activeId = await preview.locator('.slot.on').getAttribute('data-wp-id');
+  await preview.locator('video').evaluate(video => { video.src = 'data:video/mp4;base64,AAAA'; });
+  await preview.locator('video').waitFor({state:'detached'});
+  await page.evaluate(id => {
+    document.getElementById('stageFrame').contentWindow.postMessage({margin:'wp-config',config:{
+      wallpaperId:id, rotate:'off', fit:'cover', rate:1, blur:0, paused:false, reducedMotion:false,
+    }}, location.origin);
+  }, activeId);
+  await preview.waitForFunction(() => document.querySelector('video')?.currentTime > 0.05, null, {timeout:5000});
+  console.log('PASS reselecting the same wallpaper recovers after a runtime media error');
+
   // 2) 通过文件夹扫描导入 Steam 431960 scene.pkg（内嵌 TEXB0004 MP4），验证解包与提取
   await page.locator('#dirInput').setInputFiles(steamRoot);
   await page.locator('#scanSection .wcard').first().waitFor();

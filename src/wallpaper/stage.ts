@@ -50,6 +50,7 @@ interface SceneSandbox {
   frame: HTMLIFrameElement;
   slot: ActiveSlot;
   fx: HTMLDivElement;
+  updateLoadTimeout?: (paused: boolean) => void;
   booted: boolean;
   run: number;
 }
@@ -109,6 +110,7 @@ function sandboxControls() {
 }
 
 function syncSandboxSlot(scene = sandbox, paused = shouldPauseNow()): void {
+  scene?.updateLoadTimeout?.(paused);
   if (!scene?.run) return;
   try {
     scene.frame.contentWindow?.postMessage({
@@ -545,7 +547,15 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
     }
   }, { signal });
   frame.addEventListener('error', fallback, { once: true, signal });
-  slot.timers.push(window.setTimeout(fallback, 15000));
+  // Background tabs can suspend the sandbox's first animation frame indefinitely.
+  let loadTimer = 0;
+  const clearLoadTimer = () => { clearTimeout(loadTimer); loadTimer = 0; };
+  signal.addEventListener('abort', clearLoadTimer, { once: true });
+  scene.updateLoadTimeout = paused => {
+    if (paused || ready || failed) clearLoadTimer();
+    else if (!loadTimer) loadTimer = window.setTimeout(fallback, 15000);
+  };
+  scene.updateLoadTimeout(shouldPauseNow());
   loadPoster();
   void pkg.arrayBuffer().then((buffer) => {
     if (!active() || failed) return;
@@ -696,15 +706,28 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
     reportState(meta);
   };
 
+  let retried = false;
   const fail = () => {
+    // Even an outgoing video can fail while its replacement is still loading.
+    if (current === nextSlot && run !== renderRun) {
+      current = null;
+      stopWatchdog();
+    }
     if (run !== renderRun) { disposeSlot(nextSlot); return; }
+    if (media instanceof HTMLVideoElement && media.error && media.error.code <= 3 && !retried) {
+      retried = true;
+      media.load();
+      if (!shouldPauseNow()) ensureVideoPlaying(media, meta);
+      return;
+    }
+    if (current === nextSlot) { current = null; stopWatchdog(); }
     if (pending === nextSlot) pending = null;
     loadingId = '';
     let reason = '媒体加载失败';
     if (media instanceof HTMLVideoElement && media.error) {
       const codeMap: Record<number, string> = {
         1: '视频加载被中断',
-        2: '文件读取失败（可能是原文件句柄已失效，请删除后重新导入）',
+        2: meta.kind === 'url' ? '网络媒体读取失败，请检查连接或直链后重试' : '本地媒体读取失败，请重试或重新导入',
         3: '视频解码失败',
         4: '浏览器不支持该视频编码格式（常见如 HEVC/H.265）',
       };
@@ -740,7 +763,7 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
         }, 250));
       }
     }, sig);
-    media.addEventListener('error', fail, { once: true, signal: events.signal });
+    media.addEventListener('error', fail, sig);
     media.src = src;
     if (!shouldPauseNow()) ensureVideoPlaying(media, meta);
   } else {
