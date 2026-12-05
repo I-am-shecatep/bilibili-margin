@@ -24,6 +24,187 @@ function attachSearchLens(el: HTMLElement, filters: SVGSVGElement): () => void {
   return () => { optics.disconnect(); release(); };
 }
 
+/**
+ * 搜索联想 / 历史 / 热搜浮层的独立 Kora 烟熏磨砂玻璃底板与跨行滑动高亮：
+ * - 挂在 .search-input-wrap 的同级父容器下（绕过输入框 backdrop-filter 的 Backdrop Root，确保真正模糊后方壁纸与卡片）；
+ * - 内部托管 Caliper UI 风格的滑动行高亮（.ms-row-hl）与底栏键盘提示（.ms-panel-foot），完全不侵入 Vue 管理的 .search-panel DOM。
+ */
+function attachSearchPanelGlass(wrap: HTMLElement): () => void {
+  const host = wrap.parentElement;
+  if (!host) return () => {};
+
+  const glass = document.createElement('div');
+  glass.className = 'ms-panel-glass';
+  glass.setAttribute('aria-hidden', 'true');
+  glass.dataset.open = 'false';
+
+  const hl = document.createElement('span');
+  hl.className = 'ms-row-hl';
+  hl.setAttribute('aria-hidden', 'true');
+
+  const foot = document.createElement('div');
+  foot.className = 'ms-panel-foot';
+  foot.setAttribute('aria-hidden', 'true');
+  foot.innerHTML =
+    '<span class="ms-foot-keys"><kbd>↑</kbd><kbd>↓</kbd><span>选择</span></span>'
+    + '<span class="ms-foot-keys"><kbd>↵</kbd><span>搜索</span></span>'
+    + '<span class="ms-foot-keys"><kbd>Esc</kbd><span>关闭</span></span>';
+
+  glass.append(hl, foot);
+  let mounted = false;
+  let activePanel: HTMLElement | null = null;
+  let hoveredItem: HTMLElement | null = null;
+  let hlReady = false;
+  let raf = 0;
+  let disposed = false;
+
+  const ROW_SEL = '.suggest-item, .trending-item';
+  const offsetIn = (el: HTMLElement, ancestor: HTMLElement) => {
+    let x = 0, y = 0;
+    let cur: HTMLElement | null = el;
+    while (cur && cur !== ancestor) {
+      x += cur.offsetLeft;
+      y += cur.offsetTop;
+      cur = cur.offsetParent as HTMLElement | null;
+    }
+    return cur === ancestor ? { x, y, w: el.offsetWidth, h: el.offsetHeight } : null;
+  };
+  const ensureMounted = () => {
+    if (mounted || !host.isConnected) return;
+    host.insertBefore(glass, wrap);
+    mounted = true;
+  };
+
+  const hideHighlight = () => {
+    hl.dataset.on = 'false';
+    hlReady = false;
+  };
+
+  const placeHighlight = (item: HTMLElement | null, panel: HTMLElement) => {
+    if (!item || !item.isConnected || !panel.contains(item)) {
+      hideHighlight();
+      return;
+    }
+    const box = offsetIn(item, panel);
+    if (!box || box.w < 4 || box.h < 4) {
+      hideHighlight();
+      return;
+    }
+    const { x, y, w, h } = box;
+    if (!hlReady) {
+      hl.dataset.instant = 'true';
+      hl.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      hl.style.width = `${w}px`;
+      hl.style.height = `${h}px`;
+      hl.dataset.on = 'true';
+      hlReady = true;
+      void hl.offsetWidth;
+      delete hl.dataset.instant;
+      return;
+    }
+    hl.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    hl.style.width = `${w}px`;
+    hl.style.height = `${h}px`;
+    hl.dataset.on = 'true';
+  };
+
+  const sync = () => {
+    raf = 0;
+    if (disposed) return;
+    const panel = wrap.querySelector<HTMLElement>('.search-panel, .search-panel-popover');
+    if (panel !== activePanel) {
+      if (activePanel) panelRo.unobserve(activePanel);
+      activePanel = panel;
+      if (panel) panelRo.observe(panel);
+      hoveredItem = null;
+      hideHighlight();
+    }
+    if (!panel) {
+      glass.dataset.open = 'false';
+      wrap.removeAttribute('data-ms-panel-open');
+      hideHighlight();
+      return;
+    }
+    const pw = panel.offsetWidth;
+    const ph = panel.offsetHeight;
+    const visible = pw > 20 && ph > 20 && getComputedStyle(panel).display !== 'none';
+    if (!visible) {
+      glass.dataset.open = 'false';
+      wrap.removeAttribute('data-ms-panel-open');
+      hideHighlight();
+      return;
+    }
+    ensureMounted();
+    const hr = host.getBoundingClientRect();
+    const wr = wrap.getBoundingClientRect();
+    const left = Math.round((wr.left - hr.left + wrap.clientLeft + panel.offsetLeft) * 10) / 10;
+    const top = Math.round((wr.top - hr.top + wrap.clientTop + panel.offsetTop) * 10) / 10;
+    glass.style.left = `${left}px`;
+    glass.style.top = `${top}px`;
+    glass.style.width = `${pw}px`;
+    glass.style.height = `${ph}px`;
+    if (glass.dataset.open !== 'true') {
+      glass.dataset.open = 'true';
+      wrap.setAttribute('data-ms-panel-open', 'true');
+    }
+    const focused = panel.querySelector<HTMLElement>('.suggest-item.is-focus, .trending-item.is-focus, .suggest-item:focus, .trending-item:focus');
+    const target = focused || (hoveredItem && panel.contains(hoveredItem) ? hoveredItem : null);
+    placeHighlight(target, panel);
+  };
+
+  const schedule = () => {
+    if (!disposed && !raf) raf = requestAnimationFrame(sync);
+  };
+
+  const onPointerOver = (e: Event) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const row = target.closest<HTMLElement>(ROW_SEL);
+    if (!row || !activePanel?.contains(row)) return;
+    hoveredItem = row;
+    placeHighlight(row, activePanel);
+  };
+  const onPointerLeave = () => {
+    hoveredItem = null;
+    if (!activePanel) { hideHighlight(); return; }
+    const focused = activePanel.querySelector<HTMLElement>('.suggest-item.is-focus, .trending-item.is-focus, .suggest-item:focus, .trending-item:focus');
+    placeHighlight(focused, activePanel);
+  };
+  const onFocusIn = (e: Event) => {
+    const target = e.target;
+    if (target instanceof HTMLElement && target.matches(ROW_SEL) && activePanel?.contains(target)) {
+      placeHighlight(target, activePanel);
+    } else {
+      schedule();
+    }
+  };
+
+  const panelRo = new ResizeObserver(schedule);
+  panelRo.observe(wrap);
+  const mo = new MutationObserver(schedule);
+  mo.observe(wrap, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  wrap.addEventListener('pointerover', onPointerOver);
+  wrap.addEventListener('pointerleave', onPointerLeave);
+  wrap.addEventListener('focusin', onFocusIn);
+  wrap.addEventListener('keyup', schedule);
+  window.addEventListener('resize', schedule, { passive: true });
+  schedule();
+
+  return () => {
+    disposed = true;
+    cancelAnimationFrame(raf);
+    panelRo.disconnect();
+    mo.disconnect();
+    wrap.removeEventListener('pointerover', onPointerOver);
+    wrap.removeEventListener('pointerleave', onPointerLeave);
+    wrap.removeEventListener('focusin', onFocusIn);
+    wrap.removeEventListener('keyup', schedule);
+    window.removeEventListener('resize', schedule);
+    wrap.removeAttribute('data-ms-panel-open');
+    glass.remove();
+  };
+}
+
 /** Decorate native controls in place; framework-owned nodes and handlers stay untouched. */
 export function mountSearchControls(): () => void {
   const filters = glassFilters(); document.documentElement.append(filters);
@@ -78,6 +259,7 @@ export function mountSearchControls(): () => void {
     el.setAttribute('data-margin-search-controls', '');
     const search = el.matches('.search-input-wrap');
     const releaseGlass = search ? attachSearchLens(el, filters) : attachGlass(el, filters, { profile: 'gradient', blur: 1, strength: .4, sat: '130%' });
+    const releasePanel = search ? attachSearchPanelGlass(el) : null;
     const state = el.matches('.vui_tabs--nav, .search-condition-row') ? new MutationObserver(schedule) : null;
     if (state) {
       tracks.add(el);
@@ -86,6 +268,7 @@ export function mountSearchControls(): () => void {
       schedule();
     }
     groups.set(el, () => {
+      releasePanel?.();
       releaseGlass(); el.removeAttribute('data-margin-search-controls');
       if (state) {
         state.disconnect(); sizes.unobserve(el); tracks.delete(el);
