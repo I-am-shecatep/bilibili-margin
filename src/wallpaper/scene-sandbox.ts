@@ -12,7 +12,7 @@ type LoadMsg = SceneControls & {
   run: number;
   id: string;
   pkgBuffer: ArrayBuffer;
-  project?: unknown;
+  project?: { general?: { supportsaudioprocessing?: boolean } } | null;
 };
 
 type CtrlMsg = SceneControls & {
@@ -29,7 +29,13 @@ type PointerMsg = {
 
 type DisposeMsg = { margin: 'wwgl-dispose' };
 
-type HostToSandboxMsg = LoadMsg | CtrlMsg | PointerMsg | DisposeMsg;
+type AudioMsg = { margin: 'wwgl-audio'; run: number; bands: Float32Array | null };
+type HostToSandboxMsg = LoadMsg | CtrlMsg | PointerMsg | DisposeMsg | AudioMsg;
+
+const silence = new Float32Array(64);
+const silentFrame = { left: silence, right: silence };
+let spectrum: { left: Float32Array; right: Float32Array } = silentFrame;
+let sampleTime = 0;
 
 const host = document.getElementById('host')!;
 let instance: SceneInstance | null = null;
@@ -45,6 +51,8 @@ function post(msg: Record<string, unknown>): void {
 function teardown(): void {
   const prev = instance;
   instance = null;
+  spectrum = silentFrame;
+  sampleTime = 0;
   controls = applied = null;
   if (prev) {
     try { prev.destroy({ releasePkgCache: true }); } catch { /* ignore */ }
@@ -98,6 +106,9 @@ async function handleLoad(msg: LoadMsg): Promise<void> {
       renderDpr: renderDpr(msg.blur),
       fps: sceneFps(msg.fps),
       volume: 0,
+      audio: msg.project?.general?.supportsaudioprocessing
+        ? { snapshot: () => performance.now() - sampleTime < 500 ? spectrum : silentFrame }
+        : undefined,
       autoplay: !msg.paused,
       scripts: true,
       localAssets: 'off',
@@ -128,6 +139,11 @@ window.addEventListener('message', (event: MessageEvent<HostToSandboxMsg>) => {
   if (!data || typeof data !== 'object') return;
   if (data.margin === 'wwgl-load') {
     void handleLoad(data);
+  } else if (data.margin === 'wwgl-audio' && data.run === activeRun) {
+    const bands = data.bands;
+    spectrum = bands instanceof Float32Array && bands.length === 128
+      ? { left: bands.subarray(0, 64), right: bands.subarray(64) } : silentFrame;
+    sampleTime = performance.now();
   } else if (data.margin === 'wwgl-ctrl') {
     if (data.run !== activeRun || !instance) return;
     controls = data;

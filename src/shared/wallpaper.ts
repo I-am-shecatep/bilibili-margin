@@ -15,6 +15,7 @@ export const WALLPAPER_ROTATE_MS: Record<Exclude<WallpaperRotate, 'off' | 'visit
 export const BG_WALLPAPER_SUMMARY_KEY = 'margin:wallpaper-summary';
 export const BG_WALLPAPER_ACCENT_KEY = 'margin:wallpaper-accent';
 export const BG_WALLPAPER_REV_KEY = 'margin:wallpaper-rev';
+export const WALLPAPER_AUDIO_CHANNEL = 'margin-wallpaper-audio';
 export const WALLPAPER_CHANNEL = 'margin-wallpaper';
 /** 取色算法版本号：升级后旧库中已缓存的偏色主色会自动重采 */
 export const WALLPAPER_ACCENT_VERSION = 2;
@@ -34,6 +35,7 @@ export interface WallpaperMeta {
   accentVer?: number;
   /** 是否保留了完整 scene.pkg 归档包（开启 WebWallGL 实时 WebGL2 渲染，异常时自动降级到 4K 底图微动效） */
   hasScenePkg?: boolean;
+  previewOnly?: boolean;
   inRotation: boolean;
   addedAt: number;
 }
@@ -65,7 +67,7 @@ export type ParentToStageMessage =
 
 export type StageToParentMessage =
   | { margin: 'wp-ready' }
-  | { margin: 'wp-state'; status: 'playing' | 'paused' | 'empty' | 'error'; id?: string; title?: string; kind?: WallpaperKind; reason?: string }
+  | { margin: 'wp-state'; status: 'playing' | 'paused' | 'empty' | 'error'; id?: string; title?: string; kind?: WallpaperKind; sceneFallback?: boolean; reason?: string }
   | { margin: 'wp-accent'; colors: WallpaperAccent };
 
 export function clampWallpaperBlur(value: unknown): number {

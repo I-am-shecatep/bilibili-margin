@@ -23,6 +23,7 @@ export interface WeProjectJson {
   preview?: string;
   workshopid?: string | number;
   schemecolor?: string;
+  general?: { supportsaudioprocessing?: boolean };
   preset?: Record<string, unknown>;
 }
 

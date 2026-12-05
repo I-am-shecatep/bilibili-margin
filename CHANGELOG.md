@@ -4,6 +4,13 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.17](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.17) · 2026-12-05 · 本地试用
+
+### 修复
+
+- 重新导入 Steam 复合场景时保留完整场景，避免把单个视频图层当作整张壁纸。加载时优先显示作者预览，实时场景失败时在壁纸库提示。
+- 壁纸库新增「连接壁纸音频」，可为音频响应场景共享标签页或系统声音。使用期间需保持壁纸库页面打开。
+
 ## [v0.7.16](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.16) · 2026-12-05 · 本地试用
 
 ### 修复

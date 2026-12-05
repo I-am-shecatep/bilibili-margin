@@ -138,6 +138,8 @@ it('shows the Scene poster before WebGL, reuses the frame, and falls back to the
     expect(fx.children).toEqual([secondPoster]);
     expect(slot.classList.has('on')).toBe(true);
     expect(slot.classList.has('ambient')).toBe(true);
+    expect(slot.dataset.sceneState).toBe('preview');
+    expect(parent.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ sceneFallback: true }), origin);
     expect(slot.dataset.webglReady).toBeUndefined();
     expect(revoke).not.toHaveBeenCalledWith(secondPoster.src);
   } finally {

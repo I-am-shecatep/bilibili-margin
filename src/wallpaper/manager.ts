@@ -30,8 +30,9 @@ import {
   updateWallpaperMeta,
   type SavedScanDir,
 } from './db';
-import { extractSceneFromPkg, MAX_PKG_ENTRY_BYTES } from './pkg-scene';
-import { IMAGE_EXTS, VIDEO_EXTS, scanDirectoryHandle, scanFileList, type ScanStats, type ScannedItem, type ScannedKind } from './we-scanner';
+import { wireWallpaperAudio } from './audio-input';
+import { extractSceneFromPkg, MAX_PKG_ENTRY_BYTES, parsePkgIndex } from './pkg-scene';
+import { IMAGE_EXTS, VIDEO_EXTS, parseProjectJson, scanDirectoryHandle, scanFileList, type ScanStats, type ScannedItem, type ScannedKind } from './we-scanner';
 
 const KIND_LABELS: Record<WallpaperKind, string> = {
   video: '视频',
@@ -42,8 +43,9 @@ const KIND_LABELS: Record<WallpaperKind, string> = {
 };
 
 function badgeLabelOf(item: WallpaperMeta): string {
+  if (item.kind === 'scene-image' && item.hasScenePkg) return 'Scene 场景';
+  if (item.previewOnly) return '作者预览';
   if (item.mime === 'image/gif') return 'GIF 动图';
-  if (item.kind === 'scene-image' && item.hasScenePkg) return 'Scene 实时';
   return KIND_LABELS[item.kind];
 }
 
@@ -740,13 +742,19 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     let width = 0;
     let height = 0;
     let usedPreviewFallback = false;
+    let audioResponsive = false;
+    const rawPreview = await item.loadPreview();
 
     if (item.kind === 'scene') {
       const primary = await item.loadPrimary();
       if (primary && /\.pkg$/i.test(primary.name)) {
         showStatus(`正在解析 ${item.title} 的场景包…`);
         const bytes = new Uint8Array(await primary.blob.arrayBuffer());
-        const extracted = await extractSceneFromPkg(bytes);
+        const archive = parsePkgIndex(bytes);
+        const hasComposition = archive?.entries.some(e => /(?:^|\/)scene\.json$/i.test(e.path));
+        audioResponsive = parseProjectJson(item.projectJson || '')?.general?.supportsaudioprocessing === true;
+        const useComposition = !!archive && (hasComposition || audioResponsive);
+        const extracted = useComposition && rawPreview ? null : await extractSceneFromPkg(bytes);
         if (extracted) {
           mediaBlob = extracted.blob;
           kind = extracted.kind;
@@ -754,8 +762,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
           width = extracted.width;
           height = extracted.height;
         }
-        // 非视频型 Scene 保留完整 scene.pkg，供 WebWallGL 实时渲染粒子/水波/着色器（异常时自动回退到 4K 底图微动）
-        if (kind !== 'scene-video' && bytes.byteLength > 0 && bytes.byteLength <= MAX_PKG_ENTRY_BYTES) {
+        if (archive && (useComposition || kind !== 'scene-video') && bytes.byteLength > 0 && bytes.byteLength <= MAX_PKG_ENTRY_BYTES) {
           scenePkgBlob = new Blob([bytes], { type: 'application/octet-stream' });
         }
       } else if (primary) {
@@ -765,7 +772,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
         mime = primary.blob.type || '';
       }
       if (!mediaBlob) {
-        const preview = await item.loadPreview();
+        const preview = rawPreview;
         if (preview) {
           mediaBlob = preview;
           kind = 'scene-image';
@@ -782,24 +789,24 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       }
     }
 
-    if (!mediaBlob) {
+    if (!mediaBlob && !scenePkgBlob) {
       showStatus(`未能从「${item.title}」提取可播放媒体`);
       return;
     }
 
     const isVideo = kind === 'video' || kind === 'scene-video';
-    const sniffed = isVideo ? null : await sniffImageMime(mediaBlob);
+    const sniffed = mediaBlob && !isVideo ? await sniffImageMime(mediaBlob) : null;
     const resolvedMime = sniffed
       ?? ((mime && mime !== 'application/octet-stream')
         ? mime
-        : (mediaBlob.type && mediaBlob.type !== 'application/octet-stream'
+        : (mediaBlob?.type && mediaBlob.type !== 'application/octet-stream'
           ? mediaBlob.type
           : (isVideo ? 'video/mp4' : 'image/webp')));
-    const storedBlob = await detachBlob(mediaBlob, resolvedMime);
-    const rawPreview = await item.loadPreview();
-    const previewBlob = rawPreview ? await detachBlob(rawPreview, rawPreview.type || 'image/webp') : undefined;
-    const probed = await probeMedia(storedBlob, isVideo, { skipThumb: !!previewBlob });
-    if (!probed.playable) {
+    const storedBlob = mediaBlob ? await detachBlob(mediaBlob, resolvedMime) : undefined;
+    const previewBlob = rawPreview && rawPreview !== mediaBlob
+      ? await detachBlob(rawPreview, rawPreview.type || 'image/webp') : rawPreview ? storedBlob : undefined;
+    const probed = storedBlob ? await probeMedia(storedBlob, isVideo, { skipThumb: !!previewBlob }) : { playable: false };
+    if (!probed.playable && !scenePkgBlob) {
       showStatus(
         isVideo
           ? `当前浏览器无法解码「${item.title}」（常见为 H.265/HEVC 编码），建议改用 Edge 或转为 H.264 MP4`
@@ -807,27 +814,31 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       );
       return;
     }
-    const thumb = previewBlob ?? (resolvedMime === 'image/gif' && storedBlob.size <= 4 * 1024 * 1024 ? storedBlob : probed.thumb);
+    const thumb = probed.playable ? (previewBlob ?? probed.thumb) : undefined;
     const id = item.workshopId ? `we-${item.workshopId}` : makeWallpaperId('dir');
-    const hasScenePkg = !!scenePkgBlob && !isVideo;
+    const hasScenePkg = !!scenePkgBlob;
+    // A video inside a composition is a layer. Use its sampled frame only as the loading poster.
+    const fallbackBlob = hasScenePkg && isVideo ? thumb : probed.playable ? storedBlob : undefined;
+    if (hasScenePkg) kind = 'scene-image';
     const meta: WallpaperMeta = {
       id,
       title: item.title,
       kind,
       source: item.source,
       workshopId: item.workshopId,
-      mime: resolvedMime,
-      size: storedBlob.size + (hasScenePkg ? scenePkgBlob!.size : 0),
+      mime: fallbackBlob?.type || resolvedMime,
+      size: (fallbackBlob?.size || 0) + (hasScenePkg ? scenePkgBlob!.size : 0),
       width: width || probed.width,
       height: height || probed.height,
       accent: probed.accent ?? item.accent,
       accentVer: WALLPAPER_ACCENT_VERSION,
       hasScenePkg: hasScenePkg || undefined,
+      previewOnly: (usedPreviewFallback && !hasScenePkg) || undefined,
       inRotation: true,
       addedAt: Date.now(),
     };
     await putWallpaper(meta, {
-      blob: storedBlob,
+      blob: fallbackBlob,
       thumb,
       scenePkg: hasScenePkg ? scenePkgBlob : undefined,
       projectJson: hasScenePkg ? item.projectJson : undefined,
@@ -841,11 +852,11 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     const kindHint = kind === 'scene-video'
       ? '（已提取内嵌动态视频）'
       : hasScenePkg
-        ? '（已启用 WebGL2 实时特效，异常时自动回退微动效）'
-        : resolvedMime === 'image/gif'
-          ? '（已提取原生 GIF 动图）'
-          : usedPreviewFallback
-            ? '（该 Scene 为特效/3D 场景，已提取预览图并启用微动效）'
+        ? audioResponsive ? '（已导入完整场景，可点击「连接壁纸音频」启用音频响应）' : '（已导入完整场景）'
+        : usedPreviewFallback
+          ? '（当前只显示作者预览）'
+          : resolvedMime === 'image/gif'
+            ? '（已提取原生 GIF 动图）'
             : kind === 'scene-image'
               ? '（该 Scene 依赖 WE 引擎特效，已提取高清底图并启用微动效）'
               : '';
@@ -1224,6 +1235,7 @@ function renderScanGrid(): void {
 }
 
 function wireEvents(): void {
+  wireWallpaperAudio($<HTMLButtonElement>('wallpaperAudioBtn'), showStatus);
   uploadBtn.onclick = () => fileInput.click();
   fileInput.onchange = () => {
     const files = fileInput.files;
@@ -1401,6 +1413,8 @@ function wireEvents(): void {
         if (dot) { dot.style.background = event.data.colors[0]; dot.title = `壁纸主色 ${event.data.colors[0]}`; }
         applyTheme();
       }
+    } else if (event.data?.margin === 'wp-state' && event.data.sceneFallback) {
+      showStatus(`「${event.data.title || '当前壁纸'}」正在显示备用预览，实时场景未运行`);
     } else if (event.data?.margin === 'wp-state' && event.data.status === 'error') {
       const who = event.data.title ? `「${event.data.title}」` : '当前壁纸';
       showStatus(`无法播放${who}：${event.data.reason || '文件读取或视频解码失败，请删除后重新导入'}`);

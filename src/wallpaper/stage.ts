@@ -2,6 +2,7 @@ import {
   BG_WALLPAPER_REV_KEY,
   WALLPAPER_ACCENT_VERSION,
   WALLPAPER_CHANNEL,
+  WALLPAPER_AUDIO_CHANNEL,
   WALLPAPER_ROTATE_MS,
   clampWallpaperBlur,
   clampWallpaperRate,
@@ -12,6 +13,7 @@ import {
   type StageToParentMessage,
   type WallpaperMeta,
 } from '../shared/wallpaper';
+import { parseProjectJson } from './we-scanner';
 import { extractAccentFromMedia } from './accent';
 import { getWallpaperMedia, getWallpaperMeta, listWallpapers, publishWallpaperAccent, updateWallpaperMeta } from './db';
 
@@ -94,17 +96,6 @@ function readFpsCap(fps: unknown): number | undefined {
     ? Math.max(1, Math.min(60, Math.round(fps))) : undefined;
 }
 
-function parseProjectJsonLoose(text?: string): unknown {
-  if (!text) return undefined;
-  const clean = text.replace(/^\uFEFF/, '').trim();
-  if (!clean) return undefined;
-  try { return JSON.parse(clean); }
-  catch {
-    try { return JSON.parse(clean.replace(/,\s*([}\]])/g, '$1')); }
-    catch { return undefined; }
-  }
-}
-
 function sandboxControls() {
   return { fit: config.fit, paused: shouldPauseNow(), fps: sceneTargetFps(), blur: config.blur };
 }
@@ -137,6 +128,7 @@ function reportState(meta: WallpaperMeta): void {
     id: meta.id,
     title: meta.title,
     kind: meta.kind,
+    sceneFallback: current?.el.dataset.sceneState === 'preview',
     reason,
   });
 }
@@ -415,6 +407,15 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
   let ready = false;
   let failed = false;
 
+  const project = parseProjectJson(projectJson || '');
+  if (project?.general?.supportsaudioprocessing && typeof BroadcastChannel !== 'undefined') {
+    const audio = new BroadcastChannel(WALLPAPER_AUDIO_CHANNEL);
+    audio.onmessage = ({ data }) => {
+      if (!ready || shouldPauseNow()) return;
+      frame.contentWindow?.postMessage({ margin: 'wwgl-audio', run, bands: data }, '*');
+    };
+    signal.addEventListener('abort', () => audio.close(), { once: true });
+  }
   const active = () => !signal.aborted && run === renderRun && sandbox === scene;
   const present = () => {
     if (current !== slot) {
@@ -431,8 +432,8 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
     disposeFrame(frame);
     sandbox = null;
     slot.media = img;
-    slot.el.classList.add('ambient');
-    slot.el.dataset.sceneState = 'ambient';
+    if (posterBlob?.type !== 'image/gif') slot.el.classList.add('ambient');
+    slot.el.dataset.sceneState = 'preview';
     delete slot.el.dataset.webglReady;
     loadingId = '';
     present();
@@ -463,7 +464,7 @@ function loadScene(run: number, meta: WallpaperMeta, pkg: Blob, posterBlob?: Blo
     try {
       frame.contentWindow!.postMessage({
         margin: 'wwgl-load', run, id: meta.id, pkgBuffer: buffer,
-        project: parseProjectJsonLoose(projectJson), ...sandboxControls(),
+        project, ...sandboxControls(),
       }, '*', [buffer]);
       scene.run = run;
     } catch { fallback(); }
@@ -620,8 +621,9 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
     const rec = await getWallpaperMedia(meta.id).catch(() => null);
     if (run !== renderRun) return;
 
-    const blob = rec?.blob && (!rec.blob.type || rec.blob.type === 'application/octet-stream') && meta.mime
+    let blob = rec?.blob && (!rec.blob.type || rec.blob.type === 'application/octet-stream') && meta.mime
       ? rec.blob.slice(0, rec.blob.size, meta.mime) : rec?.blob;
+    if (meta.hasScenePkg && rec?.thumb?.type === 'image/gif') blob = rec.thumb;
     if (!isVideo && meta.hasScenePkg && rec?.scenePkg?.size && !failedWebglIds.has(meta.id)
       && chrome.runtime.getManifest().sandbox?.pages?.includes('wallpaper-sandbox.html')) {
       loadScene(run, meta, rec.scenePkg, blob, rec.projectJson);
@@ -644,6 +646,7 @@ async function loadWallpaper(preferNext = false, forceReload = false): Promise<v
   if (sandbox && sandbox.slot !== current) disposeSlot(sandbox.slot);
   const { el: slotEl, fx: fxEl } = createSlotElements(meta);
 
+  if (meta.hasScenePkg || meta.previewOnly) slotEl.dataset.sceneState = 'preview';
   const events = new AbortController();
   const timers: number[] = [];
 

@@ -76,7 +76,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
 
   // 1) 打开动态壁纸库，上传本地 MP4 并核验实时预览与缩略图
-  await page.goto(`chrome-extension://${extId}/wallpaper.html`);
+  const managerUrl = `chrome-extension://${extId}/wallpaper.html`;
+  await page.goto(managerUrl);
   await page.locator('#fileInput').setInputFiles(sampleMp4);
   await page.locator('#libGrid .wcard').first().waitFor();
   assert.match(await page.locator('#libGrid .wcard .wtitle').first().textContent(), /sample-live-wallpaper/);
@@ -203,6 +204,71 @@ try {
   });
   await bgFrame.waitForFunction(() => document.querySelector('video')?.paused === true);
   console.log('PASS reducedMotion immediately pauses wallpaper video');
+
+  // A video layer in an audio-responsive composition must never replace the project.
+  const compoundId = '2876797753';
+  const compoundDir = join(fixtureDir, compoundId);
+  mkdirSync(compoundDir);
+  writeFileSync(join(compoundDir, 'project.json'), JSON.stringify({
+    title: '音频响应场景', type: 'scene', file: 'scene.json', workshopid: compoundId,
+    preview: 'preview.gif', general: { supportsaudioprocessing: true },
+  }));
+  const scene = new TextEncoder().encode('{"objects":[]}');
+  const composition = concatBytes(sizedStr('PKGV0002'), i32(2),
+    sizedStr('scene.json'), u32(0), u32(scene.length),
+    sizedStr('layer.mp4'), u32(scene.length), u32(mp4Bytes.length), scene, mp4Bytes);
+  writeFileSync(join(compoundDir, 'scene.pkg'), composition);
+  writeFileSync(join(compoundDir, 'preview.gif'), Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'));
+  await page.goto(managerUrl);
+  await page.locator('#dirInput').setInputFiles(compoundDir);
+  await page.locator('#scanSection .wcard button', { hasText: '仅加入' }).click();
+  const compoundCard = page.locator('#libGrid .wcard[data-id="we-' + compoundId + '"]');
+  await compoundCard.waitFor();
+  assert.match(await compoundCard.locator('.wbadge').textContent(), /Scene 场景/);
+  const record = await page.evaluate(async id => {
+    const get = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const db = await get(indexedDB.open('margin-wallpapers'));
+    try {
+      const media = await get(db.transaction('media').objectStore('media').get('we-' + id));
+      return { bytes: media.scenePkg.size, poster: media.blob.type };
+    } finally { db.close(); }
+  }, compoundId);
+  assert.deepEqual(record, { bytes: composition.length, poster: 'image/gif' });
+  console.log('PASS audio-responsive composition preserves the full package and author preview');
+
+  // Exercise the capture pipeline without interacting with the OS sharing picker.
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('margin-wallpaper-audio');
+    let track;
+    channel.onmessage = ({ data }) => {
+      if (data instanceof Float32Array && data.length === 128 && Math.max(...data) > 0.1) {
+        document.body.dataset.heardWallpaperTone = 'true';
+      } else if (data === null && track?.readyState === 'ended') {
+        document.body.dataset.wallpaperAudioStopped = 'true';
+        channel.close();
+      }
+    };
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const context = new AudioContext();
+      const output = context.createMediaStreamDestination();
+      const tone = context.createOscillator();
+      tone.connect(output);
+      tone.start();
+      track = output.stream.getAudioTracks()[0];
+      await context.resume();
+      return output.stream;
+    };
+  });
+  const audioButton = page.locator('#wallpaperAudioBtn');
+  await audioButton.click();
+  await page.waitForFunction(() => document.body.dataset.heardWallpaperTone === 'true');
+  await audioButton.click();
+  await page.waitForFunction(() => document.body.dataset.wallpaperAudioStopped === 'true');
+  assert.equal(await audioButton.getAttribute('aria-pressed'), 'false');
+  console.log('PASS shared audio produces live frequency bands and disconnect releases the track');
 
   assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
   console.log('ALL LIVE WALLPAPER E2E CHECKS PASSED');
