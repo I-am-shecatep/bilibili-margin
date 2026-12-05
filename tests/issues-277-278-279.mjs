@@ -153,6 +153,12 @@ try {
   assert.equal(portrait.shadow, 'none');
   assert.equal(portrait.rows, 2);
   assert.equal(portrait.radius, '14px');
+  await patchSettings({ watchHdLayout: true });
+  const hd = page.locator('html.margin-watch-hd-active');
+  await hd.waitFor({ state: 'attached' });
+  assertSendingBarFits(await readPortrait(), 'HD split');
+  await patchSettings({ watchHdLayout: false });
+  await hd.waitFor({ state: 'detached' });
   await screenshot('portrait');
   const rtx = page.locator('html.margin-rtx-compat');
   await patchSettings({ rtxCompat: true });
@@ -260,7 +266,8 @@ try {
   assert.equal(await reply.getAttribute('aria-expanded'), 'false');
   await reply.click();
   await input.fill('  谢谢回复！  ');
-  await input.evaluate(el => el.setSelectionRange(6, 6));
+  await input.press('Home');
+  for (let i = 0; i < 6; i++) await input.press('ArrowRight');
   await row.getByRole('button', { name: '表情', exact: true }).click();
   await row.getByRole('button', { name: '[支持]', exact: true }).click();
   const send = row.locator('.ms-reply-box button[type="submit"]');
@@ -268,7 +275,7 @@ try {
   await screenshot('inline-reply-open');
   await input.press('Control+Enter');
   await row.getByRole('status').filter({ hasText: '请重试' }).waitFor();
-  assert.equal(await input.inputValue(), '  谢谢回复[支持]！  ');
+  await input.locator('img[alt="[支持]"]').waitFor();
   await send.click();
   await row.locator('.ms-replied img[alt="[支持]"]').waitFor();
   await input.waitFor({ state: 'detached' });

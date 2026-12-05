@@ -115,9 +115,9 @@ html.margin-watch .bpx-player-container[data-screen="wide"] .bpx-player-video-ar
 html.margin-watch :is(.bpx-player-video-area, .bpx-player-video-perch, .bpx-player-video-wrap) {
   box-sizing: border-box; min-width: 0; min-height: 0; padding: 0 !important; border: 0 !important; outline: 0 !important;
 }
-html.margin-watch :is(.bpx-player-video-perch, .bpx-player-video-wrap) { width: 100%; height: 100%; }
-html.margin-watch .bpx-player-video-area[data-margin-exact-fit="1"] .bpx-player-video-wrap :is(video, bwp-video) {
-  object-fit: cover !important; width: 100% !important; height: 100% !important;
+:where(html.margin-watch) :where(.bpx-player-video-perch, .bpx-player-video-wrap) { width: 100%; height: 100%; }
+:where(html.margin-watch .bpx-player-video-area[data-margin-exact-fit="1"] .bpx-player-video-wrap) :where(video, bwp-video) {
+  object-fit: cover;
 }
 html.margin-watch:is(.margin-rtx-compat, .margin-player-square) :is(
   #playerWrap, .bpx-player-container, .bpx-player-primary-area, .bpx-player-video-area, .bpx-player-video-perch, .bpx-player-video-wrap
@@ -629,15 +629,21 @@ html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container {
   scrollbar-width: thin;
 }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container .video-info-container { margin-bottom: 12px !important; }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(h1.video-title, .video-info-title .video-title) { font-size: 20px !important; line-height: 1.35 !important; }
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(h1.video-title, .video-info-title .video-title) { font-size: clamp(20px, 1.6vw, 24px) !important; line-height: 1.35 !important; }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(#playerWrap, #bilibili-player, .bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
   width: 100% !important; max-width: 100% !important;
+}
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container #playerWrap {
+  height: auto !important;
+}
+html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container #bilibili-player {
+  position: relative !important; inset: auto !important; height: auto !important;
 }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
   height: auto !important;
 }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) .bpx-player-video-area {
-  width: 100% !important; aspect-ratio: 16 / 9; height: auto !important; max-height: calc(100dvh - 220px);
+  flex: none; width: 100% !important; aspect-ratio: 16 / 9; height: auto !important; max-height: calc(100dvh - 220px);
 }
 html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container {
   width: var(--m-hd-width, 400px) !important; min-width: 0 !important;
@@ -653,6 +659,8 @@ html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container:
   overscroll-behavior: contain; padding: 0 4px 32px 0 !important;
   scrollbar-width: thin;
 }
+/* Native watch pages disable hit testing on the right rail and opt individual panels back in. */
+html.margin-watch.margin-watch-hd-active :is(#margin-hd-tabs, #margin-hd-comments-slot) { pointer-events: auto; }
 html.margin-watch.margin-watch-hd-active #margin-hd-tabs {
   position: sticky; top: 0; z-index: 6;
   display: grid; grid-template-columns: 1fr 1fr; gap: 4px;

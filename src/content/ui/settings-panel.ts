@@ -14,6 +14,7 @@ import { preferenceName, preferenceValue, resetPreferences, type Preference } fr
 import { SEARCH_COMMAND_ENTRY, SITE_LINKS } from './header';
 import { appPoll, appQr, appRemember, appRevoke, appState } from '../api/appfeed';
 import { clearLoc, loadLoc, savedLoc, setLoc as setLocWithName } from '../api/weather';
+import { releaseHistory } from './release-history';
 import { createCityPicker } from './city-picker';
 import { forgetSearch } from '../api/search-history';
 import { checkRelease, newerRelease, ReleaseRateLimited } from '../../shared/releases';
@@ -717,6 +718,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       h('div', { class: 'stg-links' },
         h('a', { href: 'https://github.com/jiuyang5354/bilibili-margin', target: '_blank', rel: 'noopener noreferrer' }, 'GitHub'),
         h('a', { href: 'https://github.com/jiuyang5354/bilibili-margin/releases', target: '_blank', rel: 'noopener noreferrer' }, '更新日志'))),
+    h('div', { class: 'block' }, releaseHistory()),
     row('版本更新', '商店版由浏览器自动更新；解压安装版下载后覆盖原文件夹并重新加载。', h('div', { style: 'max-width:240px;min-width:0;text-align:right' }, checkUpdate, updateStatus)),
     h('div', { class: 'row' },
       h('div', { class: 'row-label' },

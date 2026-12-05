@@ -111,6 +111,21 @@ await build({
   },
 });
 
+// Keep the archive outside startup bundles. pages/* is already accessible to the content UI.
+const history = [];
+for (const section of changelog.split(/^## /m).slice(1)) {
+  const legacy = !/^\[?v\d/.test(section);
+  const entries = legacy ? section.split(/^### /m).slice(1) : [section];
+  for (const entry of entries) {
+    const [heading, ...lines] = entry.split(/\r?\n/);
+    const match = /^\[?(v\d+(?:\.\d+)+)(?:\]\([^)]+\))?(?:\s+·\s+(.*))?$/.exec(heading.trim());
+    if (!match) continue;
+    const [, version, subtitle = ''] = match;
+    history.push({ version, subtitle, legacy, body: lines.join('\n').trim() });
+  }
+}
+if (history[0]?.version !== 'v' + manifest.version_name) throw new Error('Release archive must start with the current version');
+await writeFile('dist/pages/release-history.json', JSON.stringify(history));
 await cp('public', 'dist', { recursive: true });
 const popup = await readFile('dist/popup.html', 'utf8');
 await writeFile('dist/popup.html', popup.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,

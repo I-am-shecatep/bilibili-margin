@@ -3,16 +3,20 @@ import { searchFollowing } from '../api/dyn';
 import { nav } from '../api/http';
 import { messageEmotes, type EmotePack } from '../api/msg';
 import { uploadDynamicImage, validateDynamicImage, type DynamicPicture } from '../api/dynamic-publish';
+import type { createMessageEditor } from './message-editor';
 import { h } from '../dom';
 
 const button = (label: string, click: () => void) => h('button', { type: 'button', class: 'ghost small', onclick: click }, label);
 
-export function commentEmojiTools(input: HTMLTextAreaElement, say: (text: string) => void, load = messageEmotes) {
+export function commentEmojiTools(input: HTMLTextAreaElement | ReturnType<typeof createMessageEditor>, say: (text: string) => void, load = messageEmotes) {
   const panel = h('div', { class: 'dy-picker', hidden: true });
   let packs: EmotePack[] | undefined;
   let generation = 0;
   const close = () => { generation++; panel.hidden = true; panel.replaceChildren(); };
-  const insert = (text: string) => {
+  const insert = (text: string, emote?: EmotePack['emotes'][number]) => {
+    if (!(input instanceof HTMLTextAreaElement)) {
+      input.insert(text, emote); close(); return true;
+    }
     if (input.value.length - (input.selectionEnd - input.selectionStart) + text.length > input.maxLength) {
       say('已达到评论字数限制'); return false;
     }
@@ -37,7 +41,7 @@ export function commentEmojiTools(input: HTMLTextAreaElement, say: (text: string
       const select = h('select', { 'aria-label': '表情包' }, ...packs.map((pack, i) => h('option', { value: String(i) }, pack.name))) as HTMLSelectElement;
       const choices = h('div', { class: 'dy-emoji-choices' });
       const paint = () => choices.replaceChildren(...packs![select.selectedIndex].emotes.map(e => h('button', {
-        type: 'button', title: e.text, 'aria-label': e.text, onclick: () => insert(e.text),
+        type: 'button', title: e.text, 'aria-label': e.text, onclick: () => insert(e.text, e),
       }, e.url ? h('img', { src: e.url, alt: e.text, loading: 'lazy', referrerpolicy: 'no-referrer' }) : e.text)));
       panel.replaceChildren(select, choices); select.onchange = paint; paint();
     } catch { if (gen === generation) panel.textContent = '表情加载失败，请重试'; }
