@@ -1,4 +1,5 @@
 import { stillScenePoster } from './scene-poster';
+import { trackWallpaperPointer } from '../shared/wallpaper-pointer';
 import { DEFAULTS, loadSettings, onSettingsChange, saveSettings, type Settings } from '../shared/settings';
 import {
   WALLPAPER_ACCENT_VERSION,
@@ -491,7 +492,10 @@ async function activateWallpaper(id: string): Promise<void> {
   const cached = library.find(item => item.id === id);
   if (cached?.workshopId) {
     const source = scanned.find(item => item.workshopId === cached.workshopId);
-    if (source?.kind === 'scene' && !cached.hasScenePkg && cached.sceneSourceBytes !== source.size) {
+    if (source?.kind === 'scene' && !cached.hasScenePkg && (
+      cached.sceneSourceBytes !== source.size || source.importNote !== cached.importNote ||
+      source.dependencyId !== cached.dependencyId || (source.dependencyId && source.scenePackage)
+    )) {
       await importScannedItem(source, true);
       return;
     }
@@ -588,6 +592,7 @@ async function renderLibrary(): Promise<void> {
     const badge = document.createElement('span');
     badge.className = 'wbadge';
     badge.textContent = badgeLabelOf(item);
+    if (item.importNote) badge.title = item.importNote;
     thumb.append(badge);
 
     if (isActive) {
@@ -829,7 +834,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     }
 
     if (!mediaBlob && !scenePkgBlob) {
-      showStatus(`未能从「${item.title}」提取可播放媒体`);
+      showStatus(item.importNote || `未能从「${item.title}」提取可播放媒体`);
       return;
     }
 
@@ -884,6 +889,8 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
       hasScenePkg: hasScenePkg || undefined,
       previewOnly: (usedPreviewFallback && !hasScenePkg) || undefined,
       sceneSourceBytes: item.kind === 'scene' ? item.size : undefined,
+      dependencyId: item.dependencyId,
+      importNote: item.importNote,
       inRotation: previous?.inRotation ?? true,
       addedAt: previous?.addedAt ?? Date.now(),
     };
@@ -900,7 +907,7 @@ async function importScannedItem(item: ScannedItem, activate: boolean, btn?: HTM
     await syncWallpaperSummary(activate ? id : (settings.bg.wallpaperId || id), id);
     await renderLibrary();
     renderScanGrid();
-    const kindHint = kind === 'scene-video'
+    const kindHint = item.importNote ? `（${item.importNote}）` : kind === 'scene-video'
       ? '（已提取内嵌动态视频）'
       : hasScenePkg
         ? audioResponsive ? '（已导入完整场景，可点击「连接壁纸音频」启用音频响应）' : '（已导入完整场景）'
@@ -1198,7 +1205,8 @@ function renderScanGrid(): void {
 
     const badge = document.createElement('span');
     badge.className = 'wbadge';
-    badge.textContent = scanKindLabel[item.kind];
+    const presetCover = !!item.dependencyId && !item.scenePackage;
+    badge.textContent = presetCover ? '仅静态封面' : item.dependencyId ? 'Scene 预设' : scanKindLabel[item.kind];
     thumb.append(badge);
 
     if (item.size > 0) {
@@ -1223,8 +1231,8 @@ function renderScanGrid(): void {
     const meta = document.createElement('span');
     meta.className = 'wmeta';
     const metaLabel = item.workshopId ? `WE #${item.workshopId}` : (item.relPath || '根目录');
-    meta.textContent = metaLabel;
-    meta.title = metaLabel;
+    meta.textContent = item.importNote ?? metaLabel;
+    meta.title = item.importNote ? `${metaLabel} · ${item.importNote}` : metaLabel;
 
     const acts = document.createElement('div');
     acts.className = 'wacts';
@@ -1233,8 +1241,8 @@ function renderScanGrid(): void {
     const useBtn = document.createElement('button');
     useBtn.type = 'button';
     useBtn.className = imported ? 'btn small' : 'btn small primary';
-    useBtn.textContent = imported ? '应用' : '导入并使用';
-    useBtn.onclick = () => void (imported ? activateWallpaper(alreadyId) : importScannedItem(item, true, useBtn));
+    useBtn.textContent = presetCover ? '使用静态封面' : imported ? '应用' : '导入并使用';
+    useBtn.onclick = () => void (imported && !presetCover ? activateWallpaper(alreadyId) : importScannedItem(item, true, useBtn));
 
     acts.append(useBtn);
     if (imported) {
@@ -1441,6 +1449,7 @@ function wireEvents(): void {
     stageReady = true;
     syncStage();
   };
+  const trackPointer = trackWallpaperPointer(stageFrame, location.origin);
   stageFrame.addEventListener('load', markStageReady);
   try {
     if (stageFrame.contentDocument?.readyState === 'complete') stageReady = true;
@@ -1451,6 +1460,7 @@ function wireEvents(): void {
     if (event.data?.margin === 'wp-state') {
       const previousId = playback?.id;
       playback = event.data;
+      trackPointer(playback);
       for (const id of new Set([previousId, playback.id])) {
         if (!id) continue;
         const item = library.find(w => w.id === id);
@@ -1485,6 +1495,7 @@ function wireEvents(): void {
   mediaMediaQuery.addEventListener('change', () => applyTheme());
   window.addEventListener('pagehide', (event) => {
     if (event.persisted) return;
+    trackPointer();
     revokeUrls(libObjectUrls);
     revokeUrls(scanObjectUrls);
   });

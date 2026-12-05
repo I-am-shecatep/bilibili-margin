@@ -23,7 +23,8 @@ export interface WeProjectJson {
   preview?: string;
   workshopid?: string | number;
   schemecolor?: string;
-  general?: { supportsaudioprocessing?: boolean };
+  general?: { supportsaudioprocessing?: boolean; properties?: Record<string, { type?: string; value?: unknown }> };
+  dependency?: string | number;
   preset?: Record<string, unknown>;
 }
 
@@ -41,6 +42,10 @@ export interface ScannedItem {
   accent?: WallpaperAccent;
   /** Wallpaper Engine project.json 原文（用于 WebGL2 Scene 渲染读取属性与默认配色） */
   projectJson?: string;
+  /** 正式预设依赖的创意工坊项目，只能在当前扫描结果内解析。 */
+  dependencyId?: string;
+  scenePackage?: boolean;
+  importNote?: string;
   /** 仅按需读取：预览图 / 动图 */
   loadPreview: () => Promise<Blob | null>;
   /** 仅按需读取：视频 / 图片主文件或 scene.pkg */
@@ -183,50 +188,58 @@ async function findScenePkgHandle(dir: FileSystemDirectoryHandle, projFile?: str
   return fallback;
 }
 
-type PresetMediaRank = { rel: string; score: number };
+type SkippedProjects = Map<string, 'web' | 'app' | 'invalid'>;
 
-function presetMediaScore(rel: string, key: string): number {
-  const ext = extOf(rel);
-  if (VIDEO_EXTS.has(ext)) return 40;
-  if (ext === '.gif') return 30;
-  if (IMAGE_EXTS.has(ext)) return /background|wallpaper|image/i.test(key) ? 20 : 10;
-  return 0;
+function workshopIdOf(proj: WeProjectJson, folder: string): string | undefined {
+  const declared = String(proj.workshopid ?? '');
+  if (/^\d{5,15}$/.test(declared)) return declared;
+  return /^\d{5,15}$/.test(folder) ? folder : undefined;
 }
 
-/** 提取 Wallpaper Engine preset 项目中指向本地视频 / GIF / 高清底图的相对路径（按动态优先排序）。 */
-function extractPresetMediaCandidates(proj: WeProjectJson): string[] {
-  const preset = proj.preset;
-  if (!preset || typeof preset !== 'object' || Array.isArray(preset)) return [];
-  const ranked: PresetMediaRank[] = [];
-  const seen = new Set<string>();
-  for (const [key, val] of Object.entries(preset)) {
-    if (typeof val !== 'string') continue;
-    const parts = safeRelativeParts(val);
-    if (!parts) continue;
-    const norm = parts.join('/');
-    if (seen.has(norm.toLowerCase())) continue;
-    const score = presetMediaScore(norm, key);
-    if (score <= 0) continue;
-    seen.add(norm.toLowerCase());
-    ranked.push({ rel: norm, score });
-  }
-  ranked.sort((a, b) => b.score - a.score);
-  return ranked.map((r) => r.rel);
-}
-
-async function findPresetMediaHandle(
-  dir: FileSystemDirectoryHandle,
-  proj: WeProjectJson,
-): Promise<{ handle: FileSystemFileHandle; mediaType: 'video' | 'gif' | 'image' } | null> {
-  for (const rel of extractPresetMediaCandidates(proj)) {
-    const hit = await resolveHandleFile(dir, rel);
-    if (hit) {
-      const ext = extOf(rel);
-      const mediaType = VIDEO_EXTS.has(ext) ? 'video' : ext === '.gif' ? 'gif' : 'image';
-      return { handle: hit, mediaType };
+/** Resolve after traversal so a preset can precede its parent. Never search outside the picked root. */
+function resolvePresets(items: ScannedItem[], skipped: SkippedProjects): void {
+  const projects = new Map(items.filter(item => item.workshopId && item.projectJson).map(item => [item.workshopId!, item]));
+  for (const item of items) {
+    if (!item.dependencyId) continue;
+    const id = item.dependencyId;
+    const base = projects.get(id);
+    if (!base?.scenePackage || base.dependencyId) {
+      const type = skipped.get(id);
+      item.importNote = type === 'web' || type === 'app'
+        ? `依赖 ${id} 为${type === 'web' ? '网页' : '应用'}壁纸，当前只支持静态封面`
+        : `当前选择范围内没有可用的 Scene 母包 ${id}；请同时扫描原作与预设目录`;
+      continue;
     }
+    const parent = parseProjectJson(base.projectJson!);
+    const preset = parseProjectJson(item.projectJson!)?.preset;
+    if (!parent || !preset || typeof preset !== 'object' || Array.isArray(preset)) {
+      item.importNote = `预设属性无效，无法还原母包 ${id}`;
+      continue;
+    }
+    const definitions = parent.general?.properties ?? {};
+    const external = Object.entries(preset).some(([name, value]) =>
+      typeof value === 'string' && !!value.trim() && (/^(?:file|directory)$/i.test(definitions[name]?.type ?? '')
+        || /^(?:files[\\/]|file:\/\/|[A-Z]:[\\/])/i.test(value)));
+    if (external) {
+      item.importNote = `预设依赖包外素材，无法完整还原母包 ${id}`;
+      continue;
+    }
+    // Keep the original declarations and all unspecified defaults. Change only this preset's copy.
+    const properties = Object.fromEntries(Object.entries(definitions).map(([name, definition]) => {
+      const override = Object.hasOwn(preset, name) ? preset[name] : undefined;
+      return [name, typeof override === 'string' || typeof override === 'boolean' || typeof override === 'number'
+        ? { ...definition, value: override } : definition];
+    }));
+    const general = { ...parent.general, properties };
+    if (preset.audioprocessing === false) general.supportsaudioprocessing = false;
+    item.projectJson = JSON.stringify({ ...parent, title: item.title, workshopid: item.workshopId, general });
+    item.loadPrimary = base.loadPrimary;
+    item.scenePackage = true;
+    item.size = base.size;
+    item.accent = accentFromWeSchemeColor(preset.schemecolor) ?? base.accent;
+    const desktopEffects = preset.wec_e === true || preset.alignmentfliph === true || (typeof preset.rate === 'number' && preset.rate !== 100);
+    item.importNote = `已关联原场景 ${id}${desktopEffects ? '；桌面专用的调色、翻转或速度设置可能有差异' : ''}`;
   }
-  return null;
 }
 
 async function inspectProjectHandle(
@@ -234,6 +247,7 @@ async function inspectProjectHandle(
   dirName: string,
   relPath: string,
   inSteamTree: boolean,
+  skipped: SkippedProjects,
 ): Promise<InspectResult> {
   let projHandle: FileSystemFileHandle;
   try { projHandle = await dir.getFileHandle('project.json'); }
@@ -245,35 +259,22 @@ async function inspectProjectHandle(
 
   const fileExt = proj.file ? extOf(proj.file) : '';
   const cls = classifyWeProject(proj, fileExt);
-  if (!cls.ok) return { status: 'skipped', reason: cls.reason };
-  let kind: ScannedKind = cls.kind;
+  const workshopId = workshopIdOf(proj, dirName);
+  if (!cls.ok) {
+    if (workshopId) skipped.set(workshopId, cls.reason);
+    return { status: 'skipped', reason: cls.reason };
+  }
+  const dependencyId = proj.dependency == null ? undefined : String(proj.dependency);
+  const kind: ScannedKind = dependencyId ? 'scene' : cls.kind;
 
   let [primaryHandle, previewHandle] = await Promise.all([
-    kind === 'scene' ? findScenePkgHandle(dir, proj.file) : resolveHandleFile(dir, proj.file),
+    dependencyId ? null : kind === 'scene' ? findScenePkgHandle(dir, proj.file) : resolveHandleFile(dir, proj.file),
     resolveHandleFile(dir, proj.preview).then((handle) => handle ?? findFallbackPreviewHandle(dir)),
   ]);
   if (kind === 'image') previewHandle ??= primaryHandle;
 
-  // 缺少场景包时仅采用预设明确引用的媒体，作者预览始终单独保留。
-  if (kind === 'scene' && !primaryHandle) {
-    const presetMedia = await findPresetMediaHandle(dir, proj);
-    if (presetMedia) {
-      primaryHandle = presetMedia.handle;
-      if (presetMedia.mediaType === 'video') {
-        kind = 'video';
-      } else if (presetMedia.mediaType === 'gif') {
-        kind = 'image';
-        previewHandle ??= presetMedia.handle;
-      }
-    }
-  }
+  if (!primaryHandle && !(kind === 'scene' && (previewHandle || dependencyId))) return { status: 'skipped', reason: 'invalid' };
 
-  if (kind !== 'scene' && !primaryHandle) return { status: 'skipped', reason: 'invalid' };
-  if (kind === 'scene' && !primaryHandle && !previewHandle) return { status: 'skipped', reason: 'invalid' };
-
-  const workshopId = /^\d{5,15}$/.test(String(proj.workshopid ?? ''))
-    ? String(proj.workshopid)
-    : /^\d{5,15}$/.test(dirName) ? dirName : undefined;
   const source: WallpaperSource = inSteamTree || !!workshopId ? 'steam-431960' : 'folder';
   const title = (proj.title || '').trim() || (workshopId ? `Workshop ${workshopId}` : dirName);
   const accent = accentFromWeSchemeColor(proj.schemecolor) ?? undefined;
@@ -288,6 +289,8 @@ async function inspectProjectHandle(
       kind,
       source,
       workshopId,
+      dependencyId,
+      scenePackage: kind === 'scene' && !!primaryHandle,
       relPath: relPath || dirName,
       size,
       accent,
@@ -361,6 +364,7 @@ export async function scanDirectoryHandle(
     hitLimit: false,
   };
   const items: ScannedItem[] = [];
+  const skipped: SkippedProjects = new Map();
   let lastReport = 0;
   const emitProgress = (force = false) => {
     if (!opts.onProgress) return;
@@ -387,7 +391,7 @@ export async function scanDirectoryHandle(
     const inSteamTree = rootLooksSteam || /(?:^|\/)431960(?:\/|$)/.test(relDir);
 
     // 1. 优先判定当前目录是否为 Wallpaper Engine 项目（含 project.json 则不再向下钻取内部贴图/脚本）
-    const projRes = await inspectProjectHandle(dir, dirName, relDir, inSteamTree);
+    const projRes = await inspectProjectHandle(dir, dirName, relDir, inSteamTree, skipped);
     if (projRes.status === 'item') {
       items.push(projRes.item);
       stats.found = items.length;
@@ -461,6 +465,7 @@ export async function scanDirectoryHandle(
 
   await walk(startDir, startPrefix, 0);
   emitProgress(true);
+  resolvePresets(items, skipped);
   return { items: sortScannedItems(items), stats };
 }
 
@@ -534,6 +539,7 @@ export async function scanFileList(
     hitLimit: false,
   };
   const items: ScannedItem[] = [];
+  const skipped: SkippedProjects = new Map();
 
   // 若选中了 Steam 上级目录，自动定位内部 431960 子树
   let startPath = '';
@@ -565,13 +571,16 @@ export async function scanFileList(
       if (!proj) { stats.skippedInvalid++; return; }
       const fileExt = proj.file ? extOf(proj.file) : '';
       const cls = classifyWeProject(proj, fileExt);
+      const workshopId = workshopIdOf(proj, node.name);
       if (!cls.ok) {
+        if (workshopId) skipped.set(workshopId, cls.reason);
         if (cls.reason === 'web') stats.skippedWeb++;
         else if (cls.reason === 'app') stats.skippedApp++;
         else stats.skippedInvalid++;
         return;
       }
-      let kind: ScannedKind = cls.kind;
+      const dependencyId = proj.dependency == null ? undefined : String(proj.dependency);
+      const kind: ScannedKind = dependencyId ? 'scene' : cls.kind;
       const findNodePkg = (): File | null => {
         const direct = node.files.get('scene.pkg')
           ?? (fileExt === '.pkg' ? findRelInSubtree(dirPath, proj.file) : null)
@@ -583,44 +592,14 @@ export async function scanFileList(
         }
         return best;
       };
-      const findNodePresetMedia = (): { file: File; mediaType: 'video' | 'gif' | 'image' } | null => {
-        for (const rel of extractPresetMediaCandidates(proj)) {
-          const hit = findRelInSubtree(dirPath, rel);
-          if (hit) {
-            const ext = extOf(rel);
-            return { file: hit, mediaType: VIDEO_EXTS.has(ext) ? 'video' : ext === '.gif' ? 'gif' : 'image' };
-          }
-        }
-        return null;
-      };
-      let primaryFile = kind === 'scene'
-        ? findNodePkg()
-        : findRelInSubtree(dirPath, proj.file);
-      let previewFile = findRelInSubtree(dirPath, proj.preview)
+      const primaryFile = dependencyId ? null : kind === 'scene' ? findNodePkg() : findRelInSubtree(dirPath, proj.file);
+      const previewFile = findRelInSubtree(dirPath, proj.preview)
         ?? node.files.get('preview.gif') ?? node.files.get('preview.jpg')
         ?? node.files.get('preview.png') ?? node.files.get('preview.webp') ?? node.files.get('preview.jpeg')
         ?? (kind === 'image' ? primaryFile : null);
 
-      if (kind === 'scene' && !primaryFile) {
-        const presetMedia = findNodePresetMedia();
-        if (presetMedia) {
-          primaryFile = presetMedia.file;
-          if (presetMedia.mediaType === 'video') {
-            kind = 'video';
-          } else if (presetMedia.mediaType === 'gif') {
-            kind = 'image';
-            previewFile ??= presetMedia.file;
-          }
-        }
-      }
-
-      if (kind !== 'scene' && !primaryFile) { stats.skippedInvalid++; return; }
-      if (kind === 'scene' && !primaryFile && !previewFile) { stats.skippedInvalid++; return; }
-
+      if (!primaryFile && !(kind === 'scene' && (previewFile || dependencyId))) { stats.skippedInvalid++; return; }
       const folderName = node.name;
-      const workshopId = /^\d{5,15}$/.test(String(proj.workshopid ?? ''))
-        ? String(proj.workshopid)
-        : /^\d{5,15}$/.test(folderName) ? folderName : undefined;
       const inSteamTree = rootLooksSteam || /(?:^|\/)431960(?:\/|$)/.test(dirPath);
       items.push({
         key: workshopId ? `we-${workshopId}` : `dir-${dirPath || folderName}`,
@@ -628,6 +607,8 @@ export async function scanFileList(
         kind,
         source: inSteamTree || !!workshopId ? 'steam-431960' : 'folder',
         workshopId,
+        dependencyId,
+        scenePackage: kind === 'scene' && !!primaryFile,
         relPath: dirPath || folderName,
         size: primaryFile?.size ?? previewFile?.size ?? 0,
         accent: accentFromWeSchemeColor(proj.schemecolor) ?? undefined,
@@ -671,5 +652,6 @@ export async function scanFileList(
 
   await walkNode(startPath, 0);
   opts.onProgress?.({ ...stats });
+  resolvePresets(items, skipped);
   return { items: sortScannedItems(items), stats };
 }

@@ -3,6 +3,19 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { installMocks } from './mocks.mjs';
+
+async function checkPointer(page, frameElement, sandbox) {
+  const box = await frameElement.boundingBox();
+  assert.ok(box?.width && box?.height);
+  for (const [u, v] of [[0.2, 0.3], [0.8, 0.7]]) {
+    await page.mouse.move(box.x + box.width * u, box.y + box.height * v);
+    await sandbox.waitForFunction(([u, v]) => {
+      const p = window.__pointerStats?.();
+      return p?.has && !p.leftDown && Math.abs(p.normalized.u - u) < 0.005 && Math.abs(p.normalized.v - v) < 0.005;
+    }, [u, v]);
+  }
+}
 
 function writeScaleFixture() {
   const dir = mkdtempSync(join(tmpdir(), 'margin-scale-fixture-'));
@@ -42,6 +55,7 @@ try {
   await receiver.frameLocator('#stageFrame').locator('.slot.on iframe.ready').waitFor({ state: 'attached' });
   const sandbox = receiver.frames().find(frame => frame.url().endsWith('/wallpaper-sandbox.html'));
   const scale = () => sandbox.evaluate(() => window.__sceneLayers.find(layer => layer.id === 1).scale);
+  await checkPointer(receiver, receiver.locator('#stageFrame'), sandbox);
   assert.deepEqual(await scale(), [1, 1, 1]);
   await receiver.evaluate(() => {
     window.framesHeard = { count: 0, last: null };
@@ -119,6 +133,37 @@ try {
   assert.equal(await sender.locator('#wallpaperAudioState').isHidden(), true);
   await sender.evaluate(() => window.toneContext.close());
   console.log('PASS picker cancellation, missing audio, timer-independent stereo, one capture owner and signed-off silence');
+  await installMocks(context);
+  await worker.evaluate(async () => {
+    const key = 'margin:settings';
+    const settings = (await chrome.storage.local.get(key))[key];
+    await chrome.storage.local.set({ [key]: { ...settings, intro: false } });
+  });
+  await receiver.goto('https://www.bilibili.com/');
+  const homeFrame = receiver.locator('iframe.bg-wall');
+  await homeFrame.contentFrame().locator('.slot.on iframe.ready').waitFor({ state: 'attached' });
+  const homeScene = receiver.frames().find(frame => frame.url().endsWith('/wallpaper-sandbox.html'));
+  await checkPointer(receiver, homeFrame, homeScene);
+  const position = () => homeScene.evaluate(() => window.__pointerStats().normalized);
+  const last = await position();
+  await receiver.mouse.move(-5, -5);
+  await receiver.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.deepEqual(await position(), last);
+  await receiver.evaluate(() => {
+    const onState = ({ data }) => {
+      if (data?.margin === 'wp-state' && data.reason === 'reduced-motion') {
+        removeEventListener('message', onState);
+        window.pausedScene = true;
+      }
+    };
+    addEventListener('message', onState);
+  });
+  await receiver.emulateMedia({ reducedMotion: 'reduce' });
+  await receiver.waitForFunction(() => window.pausedScene);
+  await receiver.mouse.move(20, 30);
+  await receiver.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.deepEqual(await position(), last);
+  console.log('PASS manager and home forward scene hover coordinates, retain position on exit and suspend on reduced motion');
 } finally {
   await context.close();
 }

@@ -4,6 +4,13 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.20](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.20) · 2026-12-06 · 本地试用
+
+### 修复
+
+- 壁纸库可识别创意工坊的依赖预设。扫描整个 `431960` 目录后，可使用已安装的原始 Scene 场景及预设作者选择的参数。依赖网页壁纸、缺少母包或需要外部素材时，卡片会说明原因，并提供静态封面选项。
+- 修复《Jake》等交互式场景收不到鼠标位置的问题。作品内原有的视线跟随可在壁纸库和 B 站页面随鼠标移动。
+
 ## [v0.7.19](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.19) · 2026-12-06 · 本地试用
 
 ### 修复

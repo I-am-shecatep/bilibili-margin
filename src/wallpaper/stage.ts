@@ -132,6 +132,7 @@ function reportState(meta: WallpaperMeta): void {
     title: meta.title,
     kind: meta.kind,
     sceneFallback,
+    nativeScene: current?.el.dataset.sceneState === 'webgl',
     reason: sceneFallback ? 'static-preview' : loadingScene ? 'loading-scene' : reason,
   });
 }
@@ -796,6 +797,10 @@ window.addEventListener('message', (event: MessageEvent<ParentToStageMessage>) =
     if ('fpsCap' in data) config.fpsCap = readFpsCap(data.fpsCap);
     syncStagePlayback();
     if (current) reportState(current.meta);
+  } else if (data.margin === 'wp-pointer') {
+    if (!sandbox?.run || sandbox.slot !== current || shouldPauseNow()) return;
+    if (!Number.isFinite(data.u) || !Number.isFinite(data.v) || data.u < 0 || data.u > 1 || data.v < 0 || data.v > 1) return;
+    sandbox.frame.contentWindow?.postMessage({ margin: 'wwgl-pointer', u: data.u, v: data.v }, '*');
   } else if (data.margin === 'wp-wake') {
     autoplayBlocked = false;
     syncStagePlayback();

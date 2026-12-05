@@ -12,6 +12,30 @@ import { accentFromWeSchemeColor, buildWallpaperAccent, contrastRatio, extractAc
 import { decodeDxt1, extractSceneFromPkg, extractTexMedia, lz4DecompressBlock, parsePkgIndex } from '../../src/wallpaper/pkg-scene';
 import { parseProjectJson, scanDirectoryHandle, scanFileList } from '../../src/wallpaper/we-scanner';
 
+const makeFileHandle = (name: string, content: string, type: string) => ({
+  kind: 'file' as const,
+  name,
+  getFile: async () => new File([content], name, { type }),
+});
+const makeDirHandle = (name: string, entries: Record<string, unknown>): FileSystemDirectoryHandle => ({
+  kind: 'directory',
+  name,
+  getDirectoryHandle: async (k: string) => {
+    const v = entries[k] as { kind?: string } | undefined;
+    if (!v || v.kind !== 'directory') throw new DOMException('Not found', 'NotFoundError');
+    return v as FileSystemDirectoryHandle;
+  },
+  getFileHandle: async (k: string) => {
+    const v = entries[k] as { kind?: string } | undefined;
+    if (!v || v.kind !== 'file') throw new DOMException('Not found', 'NotFoundError');
+    return v as FileSystemFileHandle;
+  },
+  async *[Symbol.asyncIterator]() {
+    for (const [k, v] of Object.entries(entries)) yield [k, v];
+  },
+} as unknown as FileSystemDirectoryHandle);
+
+
 function concatBytes(...parts: Uint8Array[]): Uint8Array {
   const total = parts.reduce((n, p) => n + p.length, 0);
   const out = new Uint8Array(total);
@@ -348,29 +372,6 @@ describe('Wallpaper Engine project.json and scene.pkg / LZ4 / TEXB parser', () =
   });
 
   it('recursively walks FileSystemDirectoryHandle trees and honors AbortSignal', async () => {
-    const makeFileHandle = (name: string, content: string, type: string) => ({
-      kind: 'file' as const,
-      name,
-      getFile: async () => new File([content], name, { type }),
-    });
-    const makeDirHandle = (name: string, entries: Record<string, unknown>): FileSystemDirectoryHandle => ({
-      kind: 'directory',
-      name,
-      getDirectoryHandle: async (k: string) => {
-        const v = entries[k] as { kind?: string } | undefined;
-        if (!v || v.kind !== 'directory') throw new DOMException('Not found', 'NotFoundError');
-        return v as FileSystemDirectoryHandle;
-      },
-      getFileHandle: async (k: string) => {
-        const v = entries[k] as { kind?: string } | undefined;
-        if (!v || v.kind !== 'file') throw new DOMException('Not found', 'NotFoundError');
-        return v as FileSystemFileHandle;
-      },
-      async *[Symbol.asyncIterator]() {
-        for (const [k, v] of Object.entries(entries)) yield [k, v];
-      },
-    } as unknown as FileSystemDirectoryHandle);
-
     const tree = makeDirHandle('我的壁纸', {
       动漫: makeDirHandle('动漫', {
         深层: makeDirHandle('深层', {
@@ -493,54 +494,49 @@ describe('Wallpaper Engine project.json and scene.pkg / LZ4 / TEXB parser', () =
     expect(extracted?.height).toBe(4);
   });
 
-  it('extracts animated GIF and HD artwork from Wallpaper Engine preset projects without scene.pkg', async () => {
-    const makeRelFile = (relPath: string, content: string, type = 'application/octet-stream') => {
-      const name = relPath.split('/').pop()!;
-      const f = new File([content], name, { type });
-      Object.defineProperty(f, 'webkitRelativePath', { value: relPath });
-      return f;
+  it.each(['handle', 'files'])('resolves presets against the picked projects and keeps sidecar media out of playback (%s)', async mode => {
+    const baseId = '2981249186', webId = '893418273', missingId = '884307090';
+    const projects = {
+      '3113976001': { project: { title: 'cool galaxy', dependency: baseId, preset: { color: '0 0 0' } }, assets: {} },
+      '3035399242': { project: { title: 'Tealted', dependency: baseId, preset: { color: '0 0 1', speed: 0.2, alignmentfliph: true } }, assets: {} },
+      '2815886475': { project: { title: '电摇', dependency: webId, preset: { backgroundimagef: 'files/side.gif' } }, assets: { 'side.gif': 'GIF89a' } },
+      '2633883145': { project: { title: 'Landscape', dependency: missingId, preset: { image: 'files/side.png' } }, assets: { 'side.png': 'PNG' } },
+      '2666666666': { project: { title: 'External', dependency: baseId, preset: { custom: 'files/side.png' } }, assets: {} },
+      [baseId]: { project: { title: 'Parent', file: 'custom.json', type: 'scene', general: { properties: {
+        speed: { type: 'slider', min: 0, max: 1, value: 0.1 }, color: { type: 'color', value: '1 1 1' }, custom: { type: 'file', value: '' },
+      } } }, assets: { 'custom.pkg': 'PKG' } },
+      [webId]: { project: { title: 'Audio Visualizer', file: 'index.html', type: 'web' }, assets: { 'index.html': 'HTML' } },
     };
-
-    const res = await scanFileList([
-      // 1) Preset like 《电摇》: static preview.jpg + real animated GIF inside files/
-      makeRelFile('431960/2815886475/project.json', JSON.stringify({
-        title: '电摇',
-        preview: 'preview.jpg',
-        preset: { backgroundimagef: 'files/9P{9F%M3@DYBNET(R8Y@%SV.gif' },
-      })),
-      makeRelFile('431960/2815886475/preview.jpg', 'STATICJPG', 'image/jpeg'),
-      makeRelFile('431960/2815886475/files/9P{9F%M3@DYBNET(R8Y@%SV.gif', 'GIF89aREALANIMATION', 'image/gif'),
-      // 2) Preset like 《Landscape 圆音频》: high-res PNG inside files/
-      makeRelFile('431960/2633883145/project.json', JSON.stringify({
-        title: 'Landscape 圆音频',
-        preview: 'preview.jpg',
-        preset: { image: 'files/1174318.png' },
-      })),
-      makeRelFile('431960/2633883145/preview.jpg', 'SMALLJPG', 'image/jpeg'),
-      makeRelFile('431960/2633883145/files/1174318.png', 'BIG_HD_PNG_ARTWORK', 'image/png'),
-      // 3) Preset like 《cool galaxy pt2》: animated preview.gif only
-      makeRelFile('431960/3113976001/project.json', JSON.stringify({
-        title: 'cool galaxy pt2',
-        preview: 'preview.gif',
-        preset: { rate: 100 },
-      })),
-      makeRelFile('431960/3113976001/preview.gif', 'GIF89aGALAXY', 'image/gif'),
-    ]);
-
-    const dianyao = res.items.find((x) => x.workshopId === '2815886475');
-    expect(dianyao?.kind).toBe('image');
-    const dianyaoPrimary = await dianyao!.loadPrimary();
-    expect(dianyaoPrimary?.name).toBe('9P{9F%M3@DYBNET(R8Y@%SV.gif');
-    expect(await dianyaoPrimary!.blob.text()).toBe('GIF89aREALANIMATION');
-
-    const landscape = res.items.find((x) => x.workshopId === '2633883145');
-    expect(landscape?.kind).toBe('scene');
-    const landscapePrimary = await landscape!.loadPrimary();
-    expect(landscapePrimary?.name).toBe('1174318.png');
-
-    const galaxy = res.items.find((x) => x.workshopId === '3113976001');
-    expect(galaxy?.kind).toBe('scene');
-    expect(await galaxy!.loadPrimary()).toBeNull();
-    expect((await galaxy!.loadPreview())?.type).toBe('image/gif');
+    const files = [], directories: Record<string, FileSystemDirectoryHandle> = {};
+    for (const [id, { project, assets }] of Object.entries(projects)) {
+      const handles: Record<string, unknown> = {};
+      for (const [name, value] of Object.entries({ ...assets, 'project.json': JSON.stringify(project), 'preview.gif': 'GIF89a' })) {
+        const type = name.endsWith('.gif') ? 'image/gif' : 'application/octet-stream';
+        handles[name] = makeFileHandle(name, value, type);
+        const file = new File([value], name, { type });
+        Object.defineProperty(file, 'webkitRelativePath', { value: `431960/${id}/${name}` });
+        files.push(file);
+      }
+      directories[id] = makeDirHandle(id, handles);
+    }
+    const res = mode === 'handle' ? await scanDirectoryHandle(makeDirHandle('431960', directories)) : await scanFileList(files);
+    const byId = (id: string) => res.items.find(item => item.workshopId === id)!;
+    const teal = byId('3035399242');
+    expect(teal).toMatchObject({ title: 'Tealted', dependencyId: baseId, scenePackage: true });
+    expect(await (await teal.loadPrimary())!.blob.text()).toBe('PKG');
+    expect(teal.importNote).toContain('翻转');
+    const merged = JSON.parse(teal.projectJson!);
+    expect(merged.file).toBe('custom.json');
+    expect(merged.general.properties.speed).toEqual({ type: 'slider', min: 0, max: 1, value: 0.2 });
+    expect(merged.general.properties.color.value).toBe('0 0 1');
+    expect(JSON.parse(byId('3113976001').projectJson!).general.properties.speed.value).toBe(0.1);
+    expect(JSON.parse(byId(baseId).projectJson!).general.properties.color.value).toBe('1 1 1');
+    for (const [id, note] of [['2815886475', '网页'], ['2633883145', '选择范围'], ['2666666666', '包外素材']]) {
+      const item = byId(id);
+      expect(item.importNote).toContain(note);
+      expect(item.kind).toBe('scene');
+      expect(await item.loadPrimary()).toBeNull();
+      expect((await item.loadPreview())?.type).toBe('image/gif');
+    }
   });
 });

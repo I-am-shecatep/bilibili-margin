@@ -1,4 +1,5 @@
 import { introActive, onIntroEnd } from '../intro-gate';
+import { trackWallpaperPointer } from '../../shared/wallpaper-pointer';
 import type { Background, ShaderId } from '../../shared/settings';
 import { BG_IMAGE_KEY } from '../../shared/settings';
 import {
@@ -29,6 +30,7 @@ export class BackgroundLayer {
   private wallOrigin = '';
   private wallWake: AbortController | null = null;
   private wallScroll: AbortController | null = null;
+  private trackWallPointer?: ReturnType<typeof trackWallpaperPointer>;
   private scrollPaused = false;
   private scrollTimer = 0;
   private lastWallPlayback = '';
@@ -470,6 +472,7 @@ export class BackgroundLayer {
       this.lastWallPlayback = '';
       this.sendWallConfig();
     } else if (data.margin === 'wp-state') {
+      this.trackWallPointer?.(data);
       if (this.cfg?.mode === 'wallpaper') {
         this.el.dataset.mode = data.status === 'empty' ? 'off' : 'wallpaper';
         if (data.status === 'paused' && data.reason === 'autoplay') this.armWallWake();
@@ -501,6 +504,7 @@ export class BackgroundLayer {
     });
     frame.src = stageUrl;
     this.wall = frame;
+    this.trackWallPointer = trackWallpaperPointer(frame, this.wallOrigin);
     this.el.insertBefore(frame, this.img);
     const scroll = new AbortController();
     this.wallScroll = scroll;
@@ -541,6 +545,8 @@ export class BackgroundLayer {
   }
 
   private unmountWall(): void {
+    this.trackWallPointer?.();
+    this.trackWallPointer = undefined;
     this.disarmWallWake();
     this.wallScroll?.abort();
     this.wallScroll = null;

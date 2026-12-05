@@ -38,6 +38,8 @@ export interface WallpaperMeta {
   previewOnly?: boolean;
   /** 用于重新扫描时识别丢掉原场景的旧记录，以及已补齐或更换的本地源文件。 */
   sceneSourceBytes?: number;
+  dependencyId?: string;
+  importNote?: string;
   inRotation: boolean;
   addedAt: number;
 }
@@ -65,11 +67,12 @@ export type ParentToStageMessage =
   | { margin: 'wp-config'; config: StageConfig }
   | { margin: 'wp-pause'; paused: boolean; reducedMotion: boolean; fpsCap?: number }
   | { margin: 'wp-reload' }
+  | { margin: 'wp-pointer'; u: number; v: number }
   | { margin: 'wp-wake' };
 
 export type StageToParentMessage =
   | { margin: 'wp-ready' }
-  | { margin: 'wp-state'; status: 'playing' | 'paused' | 'empty' | 'error'; id?: string; title?: string; kind?: WallpaperKind; sceneFallback?: boolean; reason?: string }
+  | { margin: 'wp-state'; status: 'playing' | 'paused' | 'empty' | 'error'; id?: string; title?: string; kind?: WallpaperKind; sceneFallback?: boolean; nativeScene?: boolean; reason?: string }
   | { margin: 'wp-accent'; colors: WallpaperAccent };
 
 export function clampWallpaperBlur(value: unknown): number {
