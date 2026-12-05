@@ -2,7 +2,7 @@ import type { Settings } from '../../shared/settings';
 import { decimalId } from '../../shared/json';
 import { httpUrl } from '../../shared/url';
 import { nav } from '../api/http';
-import { canRecallMessage, recallMessage, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, maxSeq, mergeMessages, messages, readAllMessages, readAllSessions, replies, replyNotice, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type ReplyTarget, type Session, type Unread } from '../api/msg';
+import { canRecallMessage, recallMessage, removeSession, ackSession, ats, fillPeople, likes, markMsgRead, onMsgRead, maxSeq, mergeMessages, messages, readAllMessages, readAllSessions, replies, replyNotice, sessions, system, systemRead, unread, type MessageEmote, type Msg, type MsgCard, type Notice, type Page, type ReplyTarget, type Session, type Unread } from '../api/msg';
 import { dayBucket, fmtAgo, h, icon, ICONS } from '../dom';
 import { openLightbox } from './lightbox';
 import { toast } from './controls';
@@ -675,8 +675,25 @@ export class MessageApp {
         if (composer.el.isConnected) paint(cache.list, true); else this.paintChat?.(id);
       }, refresh: () => load() });
     this.chatDispose = () => { closeMenu?.(); composer.dispose(); };
+    const remove = h('button', { class: 'ghost small wh-remove', type: 'button' }, '删除会话');
+    remove.onclick = async () => {
+      if (remove.disabled || !confirm(`从私信列表删除与「${name}」的会话？聊天记录会保留。`)) return;
+      remove.disabled = true;
+      try {
+        await removeSession(s.talker, csrf());
+        this.chatCache.delete(id);
+        if (this.view !== 'whisper') return;
+        if (remove.isConnected) history.replaceState(null, '', '#/whisper');
+        // Start a new list generation. A refresh started before deletion must not restore its stale row.
+        this.show();
+        void this.refreshUnread();
+      } catch (err) {
+        remove.disabled = false;
+        toast(this.shell.app, `删除会话失败：${(err as Error).message}`);
+      }
+    };
     chat.replaceChildren(
-      h('header', { class: 'wh-head' }, h('a', { href: `https://space.bilibili.com/${s.talker}`, target: '_blank', rel: 'noopener' }, name), h('span', { class: 'eyebrow' }, `UID ${s.talker}`)),
+      h('header', { class: 'wh-head' }, h('a', { href: `https://space.bilibili.com/${s.talker}`, target: '_blank', rel: 'noopener' }, name), h('span', { class: 'eyebrow' }, `UID ${s.talker}`), remove),
       log, composer.el);
     const paint = (list: Msg[], bottom = false) => {
       closeMenu?.();

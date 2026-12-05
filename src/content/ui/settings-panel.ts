@@ -829,10 +829,10 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
       block('最低播放量', null, views),
       block('最短时长', null, dur)),
     row('隐藏广告', '隐藏播放页、搜索页、热门排行和番剧页的推广内容', adsT),
-    row('跳过视频内广告', h('span', {}, '默认关闭；普通 BV 视频按社区标记跳过，可撤销。开启后向 ', h('a', { href: 'https://bsbsb.top/', target: '_blank', rel: 'noopener noreferrer' }, '小电视空降助手'), ' 查询哈希前缀；不保证完播率。'), sponsorT));
+    row('跳过视频内广告', '按 B 站视频明确标注的广告章节跳过，可撤销。未标记的片段正常播放。', sponsorT));
 
   sheet.section('privacy', '隐私与数据', '外部服务、搜索记录和备份。',
-    row('允许外部辅助服务', '默认关闭；开启后允许天气定位、天气查询、社区广告片段和 GitHub 更新查询。服务会接收请求 IP。', externalT),
+    row('允许外部辅助服务', '默认关闭；开启后允许天气定位、天气查询和 GitHub 更新查询。服务会接收请求 IP。', externalT),
     block('更新提醒', '默认关闭。开启后按周期自动查一次最新正式版，发现新版时在扩展图标上标「新」并在页面上提醒一次。安装仍然走官方发布页手动下载，扩展不碰扩展文件夹；商店安装的版本由浏览器自己更新，这里只针对解压安装。', updateInterval),
     row('保存最近搜索', '默认关闭。开启后在扩展内保留搜索历史，最多 8 条、30 天过期；仍在网页里的旧版记录会在开启后移入。', historyT),
     row('搜索记录', null, clearHistory),
@@ -857,7 +857,6 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     [watchHeaderHideT, off(headerStaticT)],
     [watchHdWidthS, on(watchHdLayoutT)],
     [watchHdTabS, on(watchHdLayoutT)],
-    [sponsorT, on(externalT)],         // 小电视空降助手（background/sponsor）
     [updateInterval, on(externalT)],   // 更新提醒查 GitHub（background/update-reminder）
     // 「检查更新」按钮保持可点：外部服务关闭时点击会提示去隐私分类开启（reported-20261118 回归）
     [intro, off(reduceM)],             // shouldPlayIntro：减少动画时不放开场

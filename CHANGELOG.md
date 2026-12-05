@@ -4,6 +4,14 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.24](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.24) · 2026-12-06 · 本地试用
+
+### 改进
+
+- 「我的消息」的私信对话顶部新增「删除会话」。确认后从会话列表移除，聊天记录仍保留。
+- 修正 HD 分栏滚到底时顶栏反复收起、播放器圆角底板偏移的问题。窗口内播放时减少顶栏实时滤镜和重复页面扫描。
+- 普通播放页和站内视频弹窗现在按 B 站视频明确标注的广告章节跳过，可撤销。旧社区服务已停运，未标注的片段正常播放。
+
 ## [v0.7.23](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.23) · 2026-12-06 · 本地试用
 
 ### 新增

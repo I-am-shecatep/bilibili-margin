@@ -4,6 +4,14 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
+## [v0.7.24](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.24) · 2026-12-06 · Local preview
+
+### Changed
+
+- Remove a conversation from Messages after confirmation. The chat history stays available.
+- Fixed header bouncing at the end of an HD split pane and misaligned player corners after scrolling. Windowed playback does less toolbar compositing and fewer page scans.
+- Watch pages and in-site video dialogs can skip explicitly labeled Bilibili ad chapters with undo. The previous community service has closed. Unmarked sections play normally.
+
 ## [v0.7.23](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.23) · 2026-12-06 · Local preview
 
 ### Added

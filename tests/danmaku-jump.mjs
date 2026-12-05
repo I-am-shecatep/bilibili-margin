@@ -112,14 +112,15 @@ try {
   dmDelay = 0;
   await part(1); await settings({ danmakuJump: true }); await playAt(11);
   await notice.getByRole('button', { name: '跳转', exact: true }).waitFor();
-  await context.route('https://bsbsb.top/api/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify([
-    { videoID: 'BV14W4B6sET9', segments: [{ cid: '101', category: 'sponsor', actionType: 'skip', segment: [10, 20], videoDuration: 120, votes: 2 }] },
-  ]) }));
+  await context.route('https://api.bilibili.com/x/player/wbi/v2?**', route => route.fulfill({
+    headers: { 'access-control-allow-origin': 'https://www.bilibili.com', 'access-control-allow-credentials': 'true' },
+    json: { code: 0, data: { cid: 101, view_points: [{ from: 10, to: 20, content: '广告' }] } },
+  }));
   await settings({ sponsorSkip: true, privacyExternal: true });
   await page.locator('#margin-sponsor-notice button').waitFor();
   assert.equal(await notice.count(), 0, 'two notices overlap');
   assert((await time()) >= 20);
-  passed('community skip replaces an earlier suggestion without overlapping controls');
+  passed('chapter skip replaces an earlier suggestion without overlapping controls');
   assert.deepEqual(errors, []);
 } finally {
   writeFileSync(join(out, 'results.json'), JSON.stringify({ results, errors, calls }, null, 2));
