@@ -412,11 +412,20 @@ export class MarginApp {
     let scrollT = 0;
     let heroFrame = 0;
     let heroNearTop = true;
+    let stickyRootTop: number | null = null;
+    const syncBarStuck = () => {
+      if (this.app.scrollTop > 1600 && bar.classList.contains('stuck')) return;
+      const top = stickyRootTop ?? (this.app.getBoundingClientRect().top + (this.app.classList.contains('header-static') ? 0 : 72));
+      const rect = barMark.getBoundingClientRect();
+      if (rect.bottom <= top) setBarStuck(bar, true, tabsInd);
+      else if (rect.top >= top) setBarStuck(bar, false, tabsInd);
+    };
     this.app.addEventListener('scroll', () => {
-      if (heroNearTop && !heroFrame) {
+      if (!heroFrame && (heroNearTop || this.app.scrollTop <= 1600 || !bar.classList.contains('stuck'))) {
         heroFrame = requestAnimationFrame(() => {
           heroFrame = 0;
-          this.syncHeroAway();
+          if (heroNearTop) this.syncHeroAway();
+          syncBarStuck();
         });
       }
       this.bg.redraw();
@@ -436,9 +445,11 @@ export class MarginApp {
     bindCardMenu(this.grid, cm, () => this.app, { onBlock: (x) => this.blockUp(x), onLater: () => later.open(), onDislike: (x, el) => this.nope(x, el) });
     const favGrid = this.fav.el.querySelector('.fav-grid') as HTMLElement | null;
     if (favGrid) bindCardMenu(favGrid, cm, () => this.app, { onLater: () => later.open() });
-    new IntersectionObserver(([e]) => {
-      const top = e.rootBounds?.top;
+    new IntersectionObserver((entries) => {
+      const e = entries[entries.length - 1];
+      const top = e?.rootBounds?.top;
       if (top == null) return;
+      stickyRootTop = top;
       // 标记完全越过才收拢，完全回到视口才展开，避免吸顶临界处反复切换。
       if (e.boundingClientRect.bottom <= top) setBarStuck(bar, true, tabsInd);
       else if (e.boundingClientRect.top >= top) setBarStuck(bar, false, tabsInd);

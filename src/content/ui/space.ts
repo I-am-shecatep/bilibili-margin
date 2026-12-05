@@ -151,7 +151,11 @@ export class SpaceApp {
     const barMark = h('div', { class: 'bar-mark', 'aria-hidden': 'true' });
     s.main.append(hero, barMark, bar, this.collectionHead, this.hitBox, this.list, this.status, this.sentinel);
     const tabsInd = attachTabsIndicator(tabs);
-    new IntersectionObserver(([e]) => { setBarStuck(bar, !e.isIntersecting && e.boundingClientRect.top < 80, tabsInd); }, { root: s.app, rootMargin: '-72px 0px 0px 0px', threshold: 0 }).observe(barMark);
+    new IntersectionObserver((entries) => {
+      const e = entries[entries.length - 1];
+      if (!e) return;
+      setBarStuck(bar, !e.isIntersecting && e.boundingClientRect.top < 80, tabsInd);
+    }, { root: s.app, rootMargin: '-72px 0px 0px 0px', threshold: 0 }).observe(barMark);
 
     let profile: HTMLElement | null = null;
     spaceInfo(this.mid, (info) => {
