@@ -347,7 +347,7 @@ export function createMusicMode(onOpenChange?: (active: boolean) => void, onThem
     if(spectrumWanted&&context?.state==='suspended')void context.resume().catch(()=>{});
     const origin=event.composedPath()[0];
     if(picking){if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();finishCrop(false);}else if(event.key==='Tab'){const nodes=[cropArea,...selectionRoot.querySelectorAll<HTMLElement>('button')],current=selectionRoot.activeElement;if(event.shiftKey&&current===nodes[0]){event.preventDefault();nodes.at(-1)?.focus();}else if(!event.shiftKey&&current===nodes.at(-1)){event.preventDefault();nodes[0].focus();}}return;}
-    if(event.key==='Escape'&&origin instanceof HTMLSelectElement)return;
+    if(event.key==='Escape'&&event.composedPath().includes(sourceSelect))return;
     if(event.key==='Escape'&&lyricOptions.open){event.preventDefault();event.stopImmediatePropagation();lyricOptions.open=false;lyricOptions.querySelector('summary')?.focus();return;}
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}
     if(event.code==='Space'&&(origin===app||origin===host)){event.preventDefault();play.click();}

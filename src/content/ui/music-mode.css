@@ -580,6 +580,32 @@ button svg { pointer-events: none; flex-shrink: 0; }
 }
 .lv-lyric-head option { color: var(--ink); background: #202226; }
 .fv-light .lv-lyric-head option { background: #f8f7f4; }
+@supports (appearance: base-select) {
+  .lv-lyric-head select, .lv-lyric-head select::picker(select) { appearance: base-select; }
+  .lv-lyric-head select, .fv-light .lv-lyric-head select {
+    align-items: center; gap: 8px; padding-inline: 12px; background-image: none;
+  }
+  .lv-lyric-head select::picker-icon { color: var(--muted); }
+  .lv-lyric-head select:open::picker-icon { rotate: 180deg; }
+  .lv-lyric-head select::picker(select) {
+    margin-block: 5px; min-inline-size: 136px; padding: 4px;
+    border: 1px solid var(--line); border-radius: 14px;
+    background: var(--k-pop-bg); color: var(--ink); font: inherit;
+    backdrop-filter: blur(var(--k-pop-blur)) saturate(var(--k-pop-sat));
+    box-shadow: var(--k-rim), var(--k-panel-shadow);
+  }
+  .lv-lyric-head select option, .fv-light .lv-lyric-head select option {
+    min-height: 32px; padding: 5px 10px; border-radius: 9px;
+    color: var(--ink); background: transparent; cursor: pointer; font-size: 13px;
+  }
+  .fv-app .lv-lyric-head option:is(:checked, :hover, :focus-visible) { background: var(--k-item-hl); }
+  .lv-lyric-head option::checkmark { order: 1; margin-inline-start: auto; color: var(--accent); }
+  .fv-app[data-glass="flat"] .lv-lyric-head select::picker(select) { backdrop-filter: none; }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    .lv-lyric-head select::picker(select) { background: #202226; backdrop-filter: none; box-shadow: none; }
+    .fv-light .lv-lyric-head select::picker(select) { background: #f8f7f4; }
+  }
+}
 .lv-text {
   display: inline-flex;
   align-items: center;

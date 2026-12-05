@@ -176,7 +176,21 @@ try {
   assert(await panel.isVisible());
   assert(await lyricMenu.locator('summary').evaluate(el => el.getRootNode().activeElement === el));
   results.push('lyric options expose timing controls and restore keyboard focus when dismissed');
-  await panel.getByLabel('歌词来源', { exact: true }).selectOption('original');
+  const sourcePicker = panel.getByRole('combobox', { name: '歌词来源' });
+  if (await sourcePicker.evaluate(() => CSS.supports('appearance', 'base-select'))) {
+    await sourcePicker.click();
+    const originalOption = sourcePicker.getByRole('option', { name: '原画歌词' });
+    await originalOption.waitFor({state: 'visible'});
+    assert.equal(await sourcePicker.evaluate(el => getComputedStyle(el, '::picker(select)').appearance), 'base-select');
+    await page.screenshot({path:join(out, 'lyric-source-menu.png'), animations:'disabled'});
+    await page.keyboard.press('Escape');
+    assert(await panel.isVisible());
+    await sourcePicker.click();
+    await originalOption.click();
+    assert.equal(await sourcePicker.inputValue(), 'original');
+  } else {
+    await sourcePicker.selectOption('original');
+  }
   await lyricMenu.locator('summary').click();
   await page.waitForTimeout(250);
   assert(await panel.locator('.lv-options-panel').evaluate(menu => {
