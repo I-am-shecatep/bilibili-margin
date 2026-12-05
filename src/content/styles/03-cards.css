@@ -1,3 +1,5 @@
+@import '../../../public/release-picker.css';
+
 /* card extras */
 .card { contain: layout style; }
 .card.still { animation: none; }
@@ -73,7 +75,6 @@
 .release-history { margin: 16px 0; color: var(--ink); }
 .release-history summary { cursor: pointer; font-weight: 600; }
 .release-reader { padding-top: 12px; overflow-wrap: anywhere; }
-.release-reader select { max-width: 100%; padding: 5px 8px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
 .release-reader article h4 { margin: 16px 0 6px; }
 .release-reader .release-meta { color: var(--muted); }
 .update-actions { display: flex; align-items: center; gap: 12px; justify-content: flex-end; margin-top: 24px; }
