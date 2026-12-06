@@ -80,6 +80,7 @@ html.margin-watch .follow-btn-inner { background:var(--margin-primary,var(--m-in
 html.margin-watch .video-info-container { height: auto !important; padding-top: 0 !important; margin-bottom: 20px; }
 html.margin-watch.margin-wide .video-info-container { width: var(--m-wide-width, 100%) !important; max-width: none !important; box-sizing: border-box; }
 html.margin-watch .video-info-title { height: auto !important; margin-bottom: 10px; }
+html.margin-course #root [class*="_contentWrap_"] > [class*="_courseTitle_"],
 html.margin-watch h1.video-title, html.margin-watch .video-info-title .video-title {
   font: 600 24px/1.38 var(--m-sans) !important; letter-spacing: .01em; color: var(--m-ink) !important;
   white-space: normal !important; overflow: visible !important; height: auto !important; max-height: none !important; -webkit-line-clamp: unset !important;
@@ -100,6 +101,7 @@ html.margin-watch #bilibili-player-placeholder, html.margin-watch #bilibili-play
 }
 html.margin-watch #app.app-v1, html.margin-watch #app { background: transparent !important; }
 /* 原生加载阶段尚未写入 data-screen，先沿用普通模式的圆角。 */
+html.margin-course #root [class*="_videoWrap_"],
 html.margin-watch .bpx-player-container:not([data-screen]),
 html.margin-watch .bpx-player-container[data-screen="normal"],
 html.margin-watch .bpx-player-container[data-screen="wide"] {
@@ -214,6 +216,7 @@ html.margin-watch #danmukuBox, html.margin-watch #danmukuBox :has(.bui-collapse-
   background: transparent !important; border-radius: var(--m-radius) !important; box-shadow: none !important;
 }
 
+html.margin-course #root [class*="_chapterWrap_"],
 html.margin-watch .video-pod, html.margin-watch .base-video-sections-v1, html.margin-watch .multi-page-v1 {
   background: var(--m-surface) !important; border: 1px solid var(--m-line) !important; border-radius: var(--m-radius) !important;
 }
@@ -396,42 +399,59 @@ html.margin-watch .upinfo-btn-panel > .default-btn:active { transform: scale(.97
 html.margin-watch #danmukuBox .bui-collapse-header :is(.danmaku-title, .bui-collapse-title, .bui-dropdown-name) { font-size: 14px !important; font-weight: 600; color: var(--m-ink) !important; }
 
 /* 选集：编号目录 + 进度 */
+html.margin-course #root [class*="_chapterWrap_"],
 html.margin-watch .video-pod { padding: 16px 8px 8px !important; box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+html.margin-course #root [class*="_chapterWrap_"] [class*="_titleWrap_"],
 html.margin-watch .video-pod__header { padding: 0 8px 12px !important; margin: 0 !important; border-bottom: 1px solid var(--m-line); position: relative; }
+html.margin-course #root [class*="_chapterWrap_"] [class*="_titleWrap_"],
 html.margin-watch .video-pod__header .header-top { display: flex !important; align-items: center; height: 24px; }
+html.margin-course #root [class*="_chapterWrap_"] [class*="_titleWrap_"],
 html.margin-watch .video-pod__header .header-top .left { display: flex !important; align-items: center; gap: 8px; }
+html.margin-course #root [class*="_chapterWrap_"] [class*="_title_"],
 html.margin-watch .video-pod__header .title { font-size: 14px !important; font-weight: 600 !important; color: var(--m-ink) !important; }
+html.margin-course #root [class*="_chapterWrap_"] [class*="_hours_"],
 html.margin-watch .video-pod__header .amt {
   font-family: var(--m-mono) !important; font-size: 11px !important; color: var(--m-muted) !important;
   padding: 2px 8px; border-radius: 999px; background: var(--m-chip); letter-spacing: .04em;
 }
 html.margin-watch .video-pod__header .view-mode { color: var(--m-muted) !important; margin-left: 2px !important; }
 /* 进度：当前第几集 / 共几集（watch.ts 写 --pod-p） */
+html.margin-course #root [class*="_chapterWrap_"] [class*="_titleWrap_"]::after,
 html.margin-watch .video-pod__header::after {
   content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px;
   background: linear-gradient(90deg, var(--m-accent) calc(var(--pod-p, 0) * 100%), transparent 0);
   transition: background-size .3s;
 }
 html.margin-watch .video-pod__body { margin: 8px 0 0 !important; }
+html.margin-course #root #chapter-scroll,
 html.margin-watch .video-pod__list { counter-reset: pod; padding: 0 !important; margin: 0 !important; scrollbar-width: thin; }
+html.margin-course #root #chapter-scroll [class*="_sectionWrap_"],
 html.margin-watch .video-pod__list .simple-base-item {
   counter-increment: pod; display: grid !important; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; column-gap: 4px;
   height: 36px !important; padding: 0 10px 0 8px !important; margin: 0 0 2px !important; border-radius: 10px; cursor: pointer;
   background: transparent !important; transition: background .15s;
 }
+html.margin-course #root #chapter-scroll [class*="_sectionWrap_"]::before,
 html.margin-watch .video-pod__list .simple-base-item::before {
   content: counter(pod, decimal-leading-zero); font: 500 11px/1 var(--m-mono); color: var(--m-faint); letter-spacing: .02em;
 }
+html.margin-course #root #chapter-scroll [class*="_sectionWrapEnable_"]:hover,
 html.margin-watch .video-pod__list .simple-base-item:hover { background: var(--m-chip) !important; }
 html.margin-watch .video-pod__list .simple-base-item .title { display: flex !important; align-items: center; min-width: 0; gap: 6px; }
+html.margin-course #root #chapter-scroll [class*="_sectionName_"],
 html.margin-watch .video-pod__list .simple-base-item .title-txt {
   font-size: 13px !important; color: var(--m-ink) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 html.margin-watch .video-pod__list .simple-base-item .stats { margin: 0 !important; }
+html.margin-course #root #chapter-scroll [class*="_sectionTime_"],
 html.margin-watch .video-pod__list .simple-base-item .stat-item { font-family: var(--m-mono) !important; font-size: 11px !important; color: var(--m-muted) !important; }
+html.margin-course #root #chapter-scroll [class*="_sectionWrap_"]:has([class*="_sectionPlayName_"]),
 html.margin-watch .video-pod__list .simple-base-item.active { background: color-mix(in srgb, var(--m-accent) 12%, transparent) !important; }
+html.margin-course #root #chapter-scroll [class*="_sectionWrap_"]:has([class*="_sectionPlayName_"])::before,
 html.margin-watch .video-pod__list .simple-base-item.active::before { color: var(--m-accent); font-weight: 600; }
+html.margin-course #root #chapter-scroll [class*="_sectionPlayName_"],
 html.margin-watch .video-pod__list .simple-base-item.active .title-txt { color: var(--m-accent) !important; font-weight: 600; }
+html.margin-course #root #chapter-scroll [class*="_sectionWrap_"]:has([class*="_sectionPlayName_"]) [class*="_sectionTime_"],
 html.margin-watch .video-pod__list .simple-base-item.active .stat-item { color: var(--m-accent) !important; }
 html.margin-watch .video-pod__list .simple-base-item .playing-gif { flex: none; }
 /* 封面模式（view-mode 切到图文）不套编号栅格 */

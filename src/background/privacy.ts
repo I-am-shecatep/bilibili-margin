@@ -2,6 +2,7 @@ import { loadSettings } from '../shared/settings';
 import { cleanHistory, SEARCH_HISTORY_KEY, type HistoryMessage } from '../shared/privacy';
 import { APP_AUTH_KEY } from '../shared/app-feed';
 import { trustedBiliOrigin } from '../shared/url';
+import { isCoursePage } from '../content/routes';
 
 const TRUSTED_EXT_PAGES = new Set(['/popup.html', '/wallpaper.html']);
 
@@ -15,7 +16,7 @@ export function trustedSender(sender: chrome.runtime.MessageSender, extensionId:
     if (url.protocol === 'moz-extension:') {
       return sender.url === chrome.runtime.getURL('popup.html') || sender.url === chrome.runtime.getURL('wallpaper.html');
     }
-    return url.protocol === 'https:' && trustedBiliOrigin(url.origin);
+    return trustedBiliOrigin(url.origin) || (url.origin === 'https://mall.bilibili.com' && isCoursePage(url));
   } catch { return false; }
 }
 

@@ -55,7 +55,7 @@ try {
       <meta charset="utf-8"><style>body{margin:0}._layout_fixture_1{min-width:78rem}
         ._videoWrap_fixture_1{width:70%;height:0;padding-top:39.375%;position:relative}
         .xgplayer,video{position:absolute;inset:0;width:100%;height:100%}</style>
-      <div id="root"><div class="_layout_fixture_1"><main class="_main_fixture_1">${playing ? nativePlay : nativeList}</main></div></div>
+      <div id="root"><div class="_layout_fixture_1"><header class="_header_fixture_1">B 站课程中心</header><main class="_main_fixture_1">${playing ? nativePlay : nativeList}</main></div></div>
       <template id="lesson-template">${nativePlay}</template>
       <script>
         document.querySelector('main').addEventListener('click', event => {
@@ -78,6 +78,7 @@ try {
   const lesson = await context.newPage();
   await lesson.goto(courseList);
   assert.equal(await lesson.locator('html').getAttribute('data-margin-course'), null);
+  await lesson.getByText('B 站课程中心').waitFor();
 
   await page.goto(home);
   await page.locator('#margin-root .hd-settings').click();
@@ -94,7 +95,14 @@ try {
 
   const card = lesson.getByRole('button', { name: /课程示例 A/ });
   await card.waitFor();
-  assert.equal(await lesson.locator('._list_fixture_7').evaluate(el => getComputedStyle(el).display), 'grid');
+  const courseHeader = lesson.locator('#margin-watch-top .top');
+  await courseHeader.waitFor();
+  assert.equal(await lesson.getByText('B 站课程中心').isVisible(), false);
+  assert.equal(await courseHeader.getByRole('link', { name: '课程', exact: true }).getAttribute('href'), courseList);
+  const gridStyle = el => [getComputedStyle(el).display, getComputedStyle(el).gridTemplateColumns.split(' ').length, getComputedStyle(el).gap];
+  assert.deepEqual(await lesson.locator('._list_fixture_7').evaluate(gridStyle), await page.locator('#margin-root .home-grid').evaluate(gridStyle));
+  const coverStyle = el => [getComputedStyle(el).aspectRatio, getComputedStyle(el).borderRadius];
+  assert.deepEqual(await card.locator('.ant-image').evaluate(coverStyle), await page.locator('#margin-root .card:not(.sk) .cover').first().evaluate(coverStyle));
   if (screenshots) {
     await card.hover();
     await lesson.screenshot({ path: join(screenshots, 'courses-list.png') });
@@ -114,6 +122,8 @@ try {
   await second.press('Space');
   await second.and(lesson.locator('[aria-current="true"]')).waitFor();
   assert.equal(await first.getAttribute('aria-current'), null);
+  assert.equal(await lesson.locator('[data-margin-course-count]').getAttribute('data-margin-course-count'), '(2/3)');
+  assert.equal(await first.evaluate(el => getComputedStyle(el).height), '36px');
   assert.equal(await player.getAttribute('data-probe'), 'same-player');
 
   const desktop = await player.boundingBox(), sidebar = await directory.boundingBox();
@@ -125,11 +135,27 @@ try {
   assert(await lesson.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (screenshots) await lesson.screenshot({ path: join(screenshots, 'courses-mobile.png') });
 
-  await toggle.click();
+  await courseHeader.locator('.hd-settings').click();
+  await lesson.getByRole('tab', { name: '搜索与顶栏', exact: true }).click();
+  await lesson.getByRole('button', { name: /顶栏入口/ }).click();
+  await lesson.getByRole('switch', { name: '顶栏显示课程', exact: true }).click();
   await shortcut.waitFor({ state: 'hidden' });
   await lesson.locator('html[data-margin-course]').waitFor({ state: 'detached' });
+  await courseHeader.waitFor({ state: 'hidden' });
+  await lesson.getByText('B 站课程中心').waitFor();
   assert.equal(await lesson.locator('[data-margin-course-action]').count(), 0);
   assert.equal(await player.getAttribute('data-probe'), 'same-player');
+
+  await toggle.click();
+  await courseHeader.waitFor();
+  assert.equal(await lesson.locator('#margin-watch-top').count(), 1);
+  assert.equal(await player.getAttribute('data-probe'), 'same-player');
+  await worker.evaluate(async () => {
+    const key = 'margin:settings';
+    const saved = await chrome.storage.local.get(key);
+    await chrome.storage.local.set({ [key]: { ...saved[key], theme: 'dark' } });
+  });
+  await lesson.locator('html[data-margin-theme="dark"] #margin-watch-top .app[data-theme="dark"]').waitFor();
   console.log('PASS default off, header toggle, card navigation, section selection, responsive layout and native restore');
 } finally {
   await context.close();

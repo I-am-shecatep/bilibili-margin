@@ -1,6 +1,7 @@
 /* 播放页顶栏：同一套 .app 变量，只占顶部 72px，抽屉仍覆盖全屏。
    顶栏整条透明，但它横贯全宽、层级最高：带子本身（宿主、.app.wt、.top）放行点击，
    否则两侧空白会遮住滚过下面的标题和评论（#258）；只有顶栏的直接控件和抽屉、悬浮菜单等其他子元素接收事件 */
+:host(:is(#margin-watch-top, #margin-bg)[hidden]) { display: none !important; }
 .app.wt { position: fixed; inset: 0 0 auto 0; height: 72px; overflow: visible; background: transparent; scrollbar-gutter: auto; pointer-events: none; }
 .app.wt.header-static:not([data-compact-window]) { position: relative; inset: auto; }
 /* 用 :where() 把特异性降到零：子元素自己声明的 pointer-events（如工具提示 .tt 的 none）始终优先 */
@@ -10,12 +11,12 @@
 .app.wt[data-header-hidden] .top:not(:focus-within) > * { pointer-events: none; }
 .app.wt[data-compact-window] .fm[data-open="false"] { opacity: 0; pointer-events: none; }
 @media (max-width: 720px) {
-  .app.wt[data-compact-window] .top { display: flex; align-items: center; gap: 8px; padding-inline: 12px; }
-  .app.wt[data-compact-window] .brand, .app.wt[data-compact-window] .upload { display: none; }
-  .app.wt[data-compact-window] .search { flex: 1 1 120px; min-width: 110px; max-width: none; }
-  .app.wt[data-compact-window] .search kbd { display: none; }
-  .app.wt[data-compact-window] .acts { flex: 0 1 auto; min-width: 0; gap: 6px; margin-left: 0; }
-  .app.wt[data-compact-window] .et { min-width: 0; max-width: 180px; overflow-x: auto; scrollbar-width: none; }
+  .app.wt:is([data-compact-window], [data-kind="course"]) .top { display: flex; align-items: center; gap: 8px; padding-inline: 12px; }
+  .app.wt:is([data-compact-window], [data-kind="course"]) :is(.brand, .upload) { display: none; }
+  .app.wt:is([data-compact-window], [data-kind="course"]) .search { flex: 1 1 120px; min-width: 110px; max-width: none; }
+  .app.wt:is([data-compact-window], [data-kind="course"]) .search kbd { display: none; }
+  .app.wt:is([data-compact-window], [data-kind="course"]) .acts { flex: 0 1 auto; min-width: 0; gap: 6px; margin-left: 0; }
+  .app.wt:is([data-compact-window], [data-kind="course"]) .et { min-width: 0; max-width: 180px; overflow-x: auto; scrollbar-width: none; }
 }
 .app.wt.margin-reduce .top, .app.wt.margin-ui-still .top { transition: none; }
 @media (prefers-reduced-motion: reduce) { .app.wt .top { transition: none; } }

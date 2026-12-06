@@ -88,6 +88,13 @@ describe('消息来源与授权隔离', () => {
       expect(trustedSender(sender, 'fixture')).toBe(false);
     }
   });
+  it('仅信任会员购的课程列表和播放页面', () => {
+    const sender = { id: 'fixture', frameId: 0 };
+    expect(trustedSender({ ...sender, url: 'https://mall.bilibili.com/lesson/list' }, 'fixture')).toBe(true);
+    expect(trustedSender({ ...sender, url: 'https://mall.bilibili.com/lesson/play?courseId=10' }, 'fixture')).toBe(true);
+    expect(trustedSender({ ...sender, url: 'https://mall.bilibili.com/lesson/player' }, 'fixture')).toBe(false);
+    expect(trustedSender({ ...sender, url: 'https://mall.bilibili.com/order/detail' }, 'fixture')).toBe(false);
+  });
   it('限制会话存储读取权限，清理遗留持久凭据', async () => {
     data['margin:app-auth'] = { key: 'fixture-credential' };
     data['margin:settings'] = { theme: 'dark' };

@@ -192,23 +192,6 @@
 /* 视口外的卡片跳过布局和绘制（无限加载后几百张卡也不拖慢滚动） */
 .grid > .card:not(.sk) { content-visibility: auto; contain-intrinsic-size: auto 300px; }
 
-/* v0.25.0 首页：内容宽度和列数对齐 B 站搜索页（<1700 两侧 56px · 6 列；1700+ 两侧 88px · 7 列；2200+ 8 列；内容最宽 2024px） */
-.app.home { --g: max(56px, calc((100vw - 2024px) / 2)); --cols: 6; }
-@media (min-width: 1700px) { .app.home { --g: max(88px, calc((100vw - 2024px) / 2)); --cols: 7; } }
-@media (min-width: 2200px) { .app.home { --cols: 8; } }
-@media (max-width: 1279px) { .app.home { --g: 40px; --cols: 5; } }
-@media (max-width: 1099px) { .app.home { --cols: 4; } }
-@media (max-width: 900px) { .app.home { --g: 18px; --cols: 3; } }
-.app.home .grid:not(.fav-grid) { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 28px 16px; }
-@media (min-width: 1280px) {
-  .app.home[data-home-width="compact"] { --g: max(56px, calc((100vw - 1600px) / 2)); }
-  .app.home[data-home-width="compact"][data-cols="auto"] { --cols: 6; }
-  .app.home[data-home-width="fluid"] { --g: clamp(24px, 3.3vw, 88px); }
-}
-@media (min-width: 1700px) {
-  .app.home[data-home-width="compact"] { --g: max(88px, calc((100vw - 1600px) / 2)); }
-}
-
 /* 布局：足迹(1216px，尺寸不变) + 天气同一排；放不下时天气换到下一行（480px 宽，靠左） */
 .dash { display: grid; grid-template-columns: 1216px minmax(0, 1fr); gap: 16px; margin-top: 24px; align-items: stretch; }
 .dash > .fp-card { margin-top: 0; min-width: 0; }
@@ -468,8 +451,6 @@
 .card-later[data-state="ok"] { background: var(--accent); }
 .card-later.err { background: rgb(220 50 60 / .85); }
 .card-cover-wrap, .dy-media, .hi-media { min-width: 0; position: relative; }
-.card-play { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; color: #fff; background: #17181ad9; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s var(--ease-out); }
-.card-play svg { width: 16px; height: 16px; }
 /* 与首页卡片统一：页内播放固定在封面左下角，稍后再看固定在封面右上角 */
 .dy-media { transition: transform .35s var(--ease-out); }
 .dy-media:hover { transform: translateY(-2px); }
@@ -493,13 +474,6 @@
 .meta > .author { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; }
 /* 发布时间：单独一行显示精确时间，不和标题 / 信息行混排 */
 .pubtime { display: block; margin-top: 4px; font: 11px/1.4 var(--mono); color: var(--faint); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
-/* 首页每行视频数（B 站评论建议）：自动 = 按窗口宽度 6–8 列；也可固定 4 / 5 列，窄窗口再往下收 */
-.app.home[data-cols="4"] { --cols: 4; }
-.app.home[data-cols="5"] { --cols: 5; }
-.app.home[data-cols="6"] { --cols: 6; }
-@media (max-width: 1099px) { .app.home[data-cols="5"] { --cols: 4; } .app.home[data-cols="6"] { --cols: 5; } }
-@media (max-width: 900px) { .app.home:is([data-cols="4"], [data-cols="5"], [data-cols="6"]) { --cols: 3; } }
-
 /* ===== v0.43 卡顿 ===== */
 /* 关着的侧板（设置 / 收藏夹）不参与合成，也不再在屏幕外算毛玻璃 */
 .sheet-layer:not([data-open="true"]) .sheet { visibility: hidden; transition: transform .4s var(--ease-out), visibility 0s linear .4s; }

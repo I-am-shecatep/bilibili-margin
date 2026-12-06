@@ -57,6 +57,7 @@ export class WatchSkin {
   readonly host: HTMLElement;
   readonly filter: FilterRuntime;
   private bg = new BackgroundLayer();
+  private bgHost: HTMLElement;
   private bgApp: HTMLElement;
   private app: HTMLElement;
   private head: Header;
@@ -71,8 +72,9 @@ export class WatchSkin {
   private hdr?: WatchHdrController;
   private hd?: WatchHdController;
   private music: Promise<{ open: () => void }> | null = null;
+  private closeCoursePanels?: () => void;
 
-  constructor(private settings: Settings, private kind: SkinKind = 'watch') {
+  constructor(private settings: Settings, private kind: SkinKind | 'course' = 'watch') {
     const de = document.documentElement;
     const isWatch = kind === 'watch';
     if (isWatch && /^\/list\/watchlater\/?$/.test(location.pathname)) void resumeWatchLater();
@@ -82,7 +84,7 @@ export class WatchSkin {
     if (isWatch) this.syncPlayerCompatibility();
 
     // Shader 背景：独立宿主，fixed 铺满、z-index -1，在 B 站内容之下、画布底色之上
-    const bgHost = h('div', { id: 'margin-bg' });
+    const bgHost = this.bgHost = h('div', { id: 'margin-bg' });
     const bgRoot = bgHost.attachShadow({ mode: 'open' });
     bgRoot.append(h('style', {}, css));
     this.bgApp = h('div', { class: 'app bgwrap' }, this.bg.el);
@@ -120,7 +122,13 @@ export class WatchSkin {
       { id: 'later', title: '稍后再看', cat: '跳转', icon: ICONS.later, keys: ['watchlater'], run: () => later.open() },
       { id: 'history', title: '观看历史', cat: '跳转', icon: ICONS.history, run: () => open('https://www.bilibili.com/history') },
       { id: 'off', title: '本次回到 B 站原版', cat: '操作', icon: ICONS.exit, keys: ['原版'], run: () => { sessionStorage.setItem('margin:off', '1'); location.reload(); } },
-    ]);
+    ], () => !this.host.hidden);
+    if (kind === 'course') this.closeCoursePanels = () => {
+      this.panel.sheet.close();
+      this.fav.close();
+      later.close();
+      palette.close();
+    };
     const cm = createContextMenu();
     this.head = createHeader({
       onTheme: () => this.toggleTheme(),
@@ -186,9 +194,21 @@ export class WatchSkin {
     this.applyTheme(false);
     this.media.addEventListener('change', () => this.applyTheme(false));
     // 搜索页没有播放器；普通视频、番剧、列表等换皮页都运行播放器相关设置
-    if (kind !== 'search') this.watchScreen();
+    if (kind !== 'search' && kind !== 'course') this.watchScreen();
     if (isWatch || kind === 'live') this.watchHeaderAutoHide();
     if (isWatch) { this.hd = new WatchHdController(settings); this.ensureReplySeek(); startTriple(); podProgress(); startWatchCard(); }
+  }
+
+  setCourseVisible(visible: boolean): void {
+    if (this.kind !== 'course' || this.host.hidden === !visible) return;
+    this.host.hidden = this.bgHost.hidden = !visible;
+    this.head.setMsgRemind(visible && this.settings.msgRemind);
+    if (visible) this.applyTheme(false);
+    else {
+      this.closeCoursePanels?.();
+      document.documentElement.classList.remove('margin-has-bg', 'margin-header-static');
+      void this.bg.apply({ ...this.settings.bg, mode: 'off' }, this.resolved()).catch(() => {});
+    }
   }
 
   update(s: Settings): void {
@@ -233,6 +253,7 @@ export class WatchSkin {
   }
 
   private applyTheme(animate: boolean): void {
+    if (this.host.hidden && this.kind === 'course') return;
     const t = this.resolved();
     document.documentElement.dataset.marginTheme = t;
     this.app.dataset.theme = t;
@@ -246,7 +267,7 @@ export class WatchSkin {
     const mode = this.settings.bg.mode;
     document.documentElement.classList.toggle('margin-has-bg', mode !== 'off');
     this.bg.apply(this.settings.bg, t).catch(() => console.warn('[MARGIN] 背景暂时不可用')).then(() => {
-      document.documentElement.classList.toggle('margin-has-bg', this.bg.el.dataset.mode !== 'off');
+      if (this.kind !== 'course' || !this.host.hidden) document.documentElement.classList.toggle('margin-has-bg', this.bg.el.dataset.mode !== 'off');
       this.panel.sync(this.settings);
     });
   }

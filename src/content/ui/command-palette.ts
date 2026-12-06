@@ -28,7 +28,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export interface Palette { el: HTMLElement; open: (q?: string, origin?: HTMLElement) => void; close: () => void; isOpen: () => boolean }
 
-export function createCommandPalette(commands: Command[]): Palette {
+export function createCommandPalette(commands: Command[], available = () => true): Palette {
   const input = h('input', { type: 'text', placeholder: '搜索视频、UP 主', autocomplete: 'off', spellcheck: 'false', 'aria-label': '搜索', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'cp-list' }) as HTMLInputElement;
   const list = h('div', { class: 'cp-list', id: 'cp-list', role: 'listbox', 'aria-label': '搜索' });
   const side = h('div', { class: 'cp-side', role: 'listbox', 'aria-label': '命令' });
@@ -532,13 +532,13 @@ export function createCommandPalette(commands: Command[]): Palette {
     if (!hotPrefsReady || n.hideHotSearch !== p.hideHotSearch) applyHideHot(n.hideHotSearch);
   });
   addEventListener('keydown', (e) => {
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || !available()) return;
     if (e.key === 'Escape' && el.dataset.open === 'true') { e.preventDefault(); close(); return; }
     if (isCommandShortcut(e)) { e.preventDefault(); el.dataset.open === 'true' ? close() : open(); return; }
   }, { capture: true, signal });
   // 单键 `/` 放冒泡阶段并尊重 defaultPrevented，避免抢在 Vimium 等键盘扩展的捕获监听前劫持查找键。
   addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || el.dataset.open === 'true') return;
+    if (e.defaultPrevented || !available() || e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || el.dataset.open === 'true') return;
     const typing = e.composedPath().some((n) => n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || (n instanceof HTMLElement && n.isContentEditable));
     if (typing) return;
     e.preventDefault(); open();

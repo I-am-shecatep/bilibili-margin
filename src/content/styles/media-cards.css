@@ -1,0 +1,52 @@
+/* 首页、收藏等视频卡片，以及课程中心对原生卡片的映射。 */
+html.margin-course #root [class*="_courseListWrap_"] > [class*="_list_"],
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px 24px; padding-top: 8px; }
+html.margin-course #root [class*="_courseItem_"],
+.card { min-width: 0; animation: rise .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 28ms); }
+html.margin-course #root [class*="_courseItem_"] .ant-image,
+.cover { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--chip); }
+html.margin-course #root [class*="_courseItem_"] .ant-image img,
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--ease-out); }
+html.margin-course #root [class*="_courseItem_"]:is(:hover, :focus-visible) .ant-image img,
+.card:hover .cover img { transform: scale(1.04); }
+.dur { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; font: 11px/1.5 var(--mono); color: #fff; background: rgb(0 0 0 / .62); }
+html.margin-course #root [class*="_courseItem_"] > :not(.ant-image),
+.body { padding: 10px 2px 0; }
+html.margin-course #root [class*="_courseItem_"] [class*="_courseTitle_"],
+.title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; font-weight: 500; line-height: 1.5; min-height: 3em; transition: color .2s var(--ease-out); }
+html.margin-course #root [class*="_courseItem_"]:is(:hover, :focus-visible) [class*="_courseTitle_"],
+.title:hover { color: var(--accent); }
+html.margin-course #root [class*="_courseItem_"] [class*="_hours_"],
+.meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; font: 12px/1.4 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: .01em; color: var(--muted); white-space: nowrap; overflow: hidden; }
+html.margin-course #root .margin-course-play,
+.card-play { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; color: #fff; background: #17181ad9; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s var(--ease-out); }
+html.margin-course #root .margin-course-play svg,
+.card-play svg { width: 16px; height: 16px; }
+html.margin-course #root [class*="_courseItem_"]:is(:hover, :focus-visible) .margin-course-play { opacity: 1; }
+
+/* v0.25.0 首页：内容宽度和列数对齐 B 站搜索页（<1700 两侧 56px · 6 列；1700+ 两侧 88px · 7 列；2200+ 8 列；内容最宽 2024px） */
+.app.home, html.margin-course { --g: max(56px, calc((100vw - 2024px) / 2)); --cols: 6; }
+@media (min-width: 1700px) { .app.home, html.margin-course { --g: max(88px, calc((100vw - 2024px) / 2)); --cols: 7; } }
+@media (min-width: 2200px) { .app.home, html.margin-course { --cols: 8; } }
+@media (max-width: 1279px) { .app.home, html.margin-course { --g: 40px; --cols: 5; } }
+@media (max-width: 1099px) { .app.home, html.margin-course { --cols: 4; } }
+@media (max-width: 900px) { .app.home, html.margin-course { --g: 18px; --cols: 3; } }
+.app.home .grid:not(.fav-grid), html.margin-course #root [class*="_courseListWrap_"] > [class*="_list_"] { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 28px 16px; }
+@media (min-width: 1280px) {
+  .app.home[data-home-width="compact"], html.margin-course[data-home-width="compact"] { --g: max(56px, calc((100vw - 1600px) / 2)); }
+  .app.home[data-home-width="compact"][data-cols="auto"], html.margin-course[data-home-width="compact"][data-cols="auto"] { --cols: 6; }
+  .app.home[data-home-width="fluid"], html.margin-course[data-home-width="fluid"] { --g: clamp(24px, 3.3vw, 88px); }
+}
+@media (min-width: 1700px) {
+  .app.home[data-home-width="compact"], html.margin-course[data-home-width="compact"] { --g: max(88px, calc((100vw - 1600px) / 2)); }
+}
+
+/* 首页每行视频数（B 站评论建议）：自动 = 按窗口宽度 6–8 列；也可固定 4 / 5 列，窄窗口再往下收 */
+.app.home[data-cols="4"], html.margin-course[data-cols="4"] { --cols: 4; }
+.app.home[data-cols="5"], html.margin-course[data-cols="5"] { --cols: 5; }
+.app.home[data-cols="6"], html.margin-course[data-cols="6"] { --cols: 6; }
+@media (max-width: 1099px) {
+  .app.home[data-cols="5"], html.margin-course[data-cols="5"] { --cols: 4; }
+  .app.home[data-cols="6"], html.margin-course[data-cols="6"] { --cols: 5; }
+}
+@media (max-width: 900px) { .app.home:is([data-cols="4"], [data-cols="5"], [data-cols="6"]), html.margin-course:is([data-cols="4"], [data-cols="5"], [data-cols="6"]) { --cols: 3; } }
