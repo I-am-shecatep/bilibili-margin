@@ -16,6 +16,7 @@ export function trustedSender(sender: chrome.runtime.MessageSender, extensionId:
     if (url.protocol === 'moz-extension:') {
       return sender.url === chrome.runtime.getURL('popup.html') || sender.url === chrome.runtime.getURL('wallpaper.html');
     }
+    if (url.protocol !== 'https:') return false;
     return trustedBiliOrigin(url.origin) || (url.origin === 'https://mall.bilibili.com' && isCoursePage(url));
   } catch { return false; }
 }

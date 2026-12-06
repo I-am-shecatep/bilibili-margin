@@ -92,6 +92,7 @@ describe('消息来源与授权隔离', () => {
     const sender = { id: 'fixture', frameId: 0 };
     expect(trustedSender({ ...sender, url: 'https://mall.bilibili.com/lesson/list' }, 'fixture')).toBe(true);
     expect(trustedSender({ ...sender, url: 'https://mall.bilibili.com/lesson/play?courseId=10' }, 'fixture')).toBe(true);
+    expect(trustedSender({ ...sender, url: 'blob:https://www.bilibili.com/test' }, 'fixture')).toBe(false);
     expect(trustedSender({ ...sender, url: 'https://mall.bilibili.com/lesson/player' }, 'fixture')).toBe(false);
     expect(trustedSender({ ...sender, url: 'https://mall.bilibili.com/order/detail' }, 'fixture')).toBe(false);
   });
