@@ -4,6 +4,18 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
+## [v0.7.12](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.12) · 2026-12-07
+
+### Added
+
+- Enable Courses in the toolbar settings to open the course center from the book icon. Course listings and lesson pages use MARGIN styling, and the lesson player supports widescreen, theater mode and fullscreen.
+
+### Fixed
+
+- HD split view now lays out both columns earlier on regular videos and Watch Later. Leaving fullscreen preserves the comment thread and its scroll position. Comment timestamps, actions and input hints fit better in a narrow sidebar.
+- Clicking a post’s text or empty space keeps you in the feed. Use the details link on a post or its quoted original to open it. Repost, comment and like controls have larger click targets.
+- The player’s lights-out mode now dims the surrounding page while keeping the video at its original brightness and the player controls accessible.
+
 ## [v0.7.11](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.11) · 2026-12-06
 
 ### Added

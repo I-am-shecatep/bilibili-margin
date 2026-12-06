@@ -4,6 +4,18 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.12](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.12) · 2026-12-07
+
+### 新增
+
+- 在设置的顶栏入口中开启「课程」后，可从书本图标进入课程中心。课程列表和播放页沿用映间样式，课程播放器支持宽屏、网页全屏和全屏。
+
+### 修复
+
+- 开启 HD 分栏后，普通视频和「稍后再看」会提前排好两栏。退出播放器全屏时保留右栏评论和滚动位置，并改善窄栏内评论时间、操作按钮和输入提示的排版。
+- 点击动态正文和卡片空白处会停留在当前页。可从动态或转发原文的「查看详情」入口打开详情，转发、评论和点赞按钮也更容易点中。
+- 播放器的「关灯模式」现在会调暗视频周围的页面。视频保持原亮度，关灯期间仍可操作播放器。
+
 ## [v0.7.11](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.11) · 2026-12-06
 
 ### 新增
