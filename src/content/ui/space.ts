@@ -736,7 +736,7 @@ export class SpaceApp {
               };
               tools.append(remove);
             }
-            card.querySelector(':scope > .dy-eyebrow > .dy-open')?.replaceWith(tools);
+            card.querySelector(':scope > .dy-eyebrow > .dy-open')?.before(tools);
           }
           card.toggleAttribute('data-margin-filtered', !this.allows(targetOfDyn(d)));
           this.list.append(card);

@@ -1,3 +1,4 @@
+import { watchLights } from './watch-lights';
 import { every } from '../sched';
 import type { Settings } from '../../shared/settings';
 import { loadSettings, saveSettings } from '../../shared/settings';
@@ -422,7 +423,9 @@ export class WatchSkin {
       const bgmRaised = !!bgm && (bgm.getAttribute('style') ?? '').includes('z-index');
       lc.classList.toggle('margin-left-raise', screen === 'mini' || bgmRaised);
     };
+    const syncLights = this.kind === 'watch' ? watchLights() : null;
     const sync = (force = false) => {
+      syncLights?.();
       const screen = playerScreen();
       syncLeftRaise(screen);
       const full = !!document.fullscreenElement;

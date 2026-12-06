@@ -5,7 +5,6 @@ import { fmtAgo, fmtCount, h, icon, ICONS, safeUrl } from '../dom';
 import { laterButton } from './later-btn';
 import { cardPlayButton } from './card-play';
 import { openLightbox } from './lightbox';
-import { appUrl, openBili } from '../navigation';
 import { decorateSendButton } from './send-button';
 import { observeDynamicGlass } from './dynamic-glass';
 import { commentTools } from './comment-tools';
@@ -92,8 +91,8 @@ export function dynCard(d: Dyn, nested = false, withAuthor = false): HTMLElement
     d.title ? h('h3', { class: 'dy-title' }, d.title) : null,
     text, more,
     ...media);
-  if (nested) return clickable(h('div', { class: 'dy nested' }, body), d.url);
-  const open = () => h('a', { class: 'dy-open', href: d.url, ...ext, title: '查看详情' }, icon(ICONS.arrow));
+  const open = () => h('a', { class: 'dy-open', href: d.url, ...ext, title: '查看详情', 'aria-label': '查看详情' }, icon(ICONS.arrow));
+  if (nested) return h('div', { class: 'dy nested' }, h('div', { class: 'dy-eyebrow' }, open()), body);
   const badgeEl = () => d.badge && !d.blocked?.charging ? h('span', { class: 'dy-charge-badge' }, d.badge) : null;
   // 动态首页：21st SocialPostCard 的作者行（头像 · 名字 · 时间/类型），空间页作者固定所以只留眉标
   const by = withAuthor ? h('div', { class: 'dy-by' },
@@ -102,14 +101,14 @@ export function dynCard(d: Dyn, nested = false, withAuthor = false): HTMLElement
       h('a', { class: 'dy-by-name', href: `https://space.bilibili.com/${d.mid}`, ...ext }, d.author),
       h('div', { class: 'dy-eyebrow' }, h('span', {}, d.ts ? fmtAgo(d.ts) : d.time), h('span', { class: 'dy-kind' }, kindLabel(d)), badgeEl())),
     open()) : null;
-  const el = clickable(h('article', { class: withAuthor ? 'dy with-by' : 'dy' },
+  const el = h('article', { class: withAuthor ? 'dy with-by' : 'dy' },
     by ?? h('div', { class: 'dy-eyebrow' },
       h('span', {}, d.ts ? fmtAgo(d.ts) : d.time),
       h('span', { class: 'dy-kind' }, kindLabel(d)),
       badgeEl(),
-      h('a', { class: 'dy-open', href: d.url, ...ext, title: '查看详情' }, icon(ICONS.arrow))),
+      h('a', { class: 'dy-open', href: d.url, ...ext, title: '查看详情', 'aria-label': '查看详情' }, icon(ICONS.arrow))),
     body,
-    actions(d)), d.url);
+    actions(d));
   dynData.set(el, d);
   return el;
 }
@@ -274,29 +273,6 @@ function voteCard(d: Dyn): HTMLElement {
   };
   voteViewer().then(load).catch(fallback);
   return card;
-}
-
-/**
- * 整张卡片可点进详情（GitHub #8：「查看详情」按钮太小）。卡片里的链接、按钮照常；
- * 选中文字时不跳转；转发里的原动态点进原动态。应用窗口内中键沿用站内导航。
- */
-function clickable(el: HTMLElement, url: string): HTMLElement {
-  if (!url || !safeUrl(url)) return el;
-  el.dataset.href = url;
-  const go = (e: MouseEvent) => {
-    if ((e.target as HTMLElement).closest('a, button, input, textarea, video, .dy-box, .dy-vote')) return;
-    if (String(getSelection() ?? '').trim()) return;
-    e.stopPropagation();
-    openBili(url, '_blank', 'noopener', e);
-  };
-  el.addEventListener('click', go);
-  // Windows 自动滚屏会吞掉非链接卡片的 auxclick，应用窗口内先取消它。
-  el.addEventListener('mousedown', (e) => {
-    if (e.button !== 1 || (e.target as HTMLElement).closest('a, button, input, textarea, video, .dy-box, .dy-vote')) return;
-    if (appUrl(url, e)) e.preventDefault();
-  });
-  el.addEventListener('auxclick', (e) => { if (e.button === 1) go(e); });
-  return el;
 }
 
 function kindLabel(d: Dyn): string {

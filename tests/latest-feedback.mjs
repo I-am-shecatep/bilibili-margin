@@ -98,7 +98,13 @@ try {
     await link.waitFor({ timeout: 1500 });
     assert.equal(await link.getAttribute('href'), 'https://www.bilibili.com/video/BV1mdxN68E7F/');
     assert((await link.innerText()).includes('2193.6万播放'));
-    assert.equal(await card.getAttribute('data-href'), 'https://www.bilibili.com/opus/900001');
+    const detail = card.locator('.dy-open').first();
+    assert.equal(await detail.getAttribute('href'), 'https://www.bilibili.com/opus/900001');
+    const pagesBefore = context.pages().length;
+    await card.locator('.dy-body').first().evaluate(el => el.click());
+    await page.waitForTimeout(100);
+    assert.equal(context.pages().length, pagesBefore);
+    assert.ok((await card.locator('.dy-act').first().boundingBox()).height >= 36);
     await page.screenshot({ path: join(out, `93-${name}.png`) });
   });
   await check('93-opus-video-statistics', async () => {

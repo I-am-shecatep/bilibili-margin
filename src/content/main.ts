@@ -154,6 +154,25 @@ const redesignOn = (s: Settings) => redesignEnabled(s, redesignPage());
 const SKIN_KEY = `margin:skin:${redesignPage() ?? 'other'}`;
 function skinMirror(): string | null { try { return localStorage.getItem(SKIN_KEY); } catch { return null; } }
 function setSkinMirror(v: string): void { try { if (skinMirror() !== v) localStorage.setItem(SKIN_KEY, v); } catch { /* 隐私模式 */ } }
+function previewHd(width: number, tab: string | null): void {
+  const de = document.documentElement;
+  const enabled = [360, 400, 440].includes(width) && innerWidth >= 1024;
+  if (enabled) de.dataset.marginHdPreview = /^#(?:reply\d+|comment)/i.test(location.hash) || tab !== 'recommend' ? 'comments' : 'recommend';
+  else delete de.dataset.marginHdPreview;
+  if (enabled) de.style.setProperty('--m-hd-width', width + 'px');
+  else de.style.removeProperty('--m-hd-width');
+}
+function rememberHd(settings: Settings): void {
+  try {
+    if (settings.enabled && settings.watchHdLayout) {
+      localStorage.setItem('margin:hd-width', String(settings.watchHdWidth));
+      localStorage.setItem('margin:hd-tab', settings.watchHdTab);
+    } else {
+      localStorage.removeItem('margin:hd-width');
+      localStorage.removeItem('margin:hd-tab');
+    }
+  } catch { /* Storage can be disabled. */ }
+}
 function skinStyle(kind: SkinKind | 'live-home', theme: string): HTMLStyleElement {
   const de = document.documentElement;
   de.classList.add('margin-skin', `margin-${kind}`);
@@ -177,6 +196,7 @@ function unskin(kind: SkinKind | 'live-home'): void {
   delete de.dataset.marginTheme;
   delete de.dataset.marginDetail;
   delete de.dataset.marginHdTab;
+  delete de.dataset.marginHdPreview;
   de.style.removeProperty('--m-hd-width');
 }
 
@@ -204,7 +224,12 @@ async function startWatch(kind: SkinKind = 'watch'): Promise<void> {
   if (sessionStorage.getItem('margin:off') || offByUrl()) { backPill(); return; }
   const mirror = skinMirror();
   // 首次访问还没有镜像，先按默认主题挂上圆角；读到关闭设置后立即撤回。
-  if (mirror !== '0') skinStyle(kind, mirror || 'auto');
+  if (mirror !== '0') {
+    skinStyle(kind, mirror || 'auto');
+    if (kind === 'watch') {
+      try { previewHd(Number(localStorage.getItem('margin:hd-width')), localStorage.getItem('margin:hd-tab')); } catch { /* No cached layout. */ }
+    }
+  }
   const settings = await startupSettings().catch(error => { unskin(kind); throw error; });
   if (settingsReload) return;
   // 屏蔽词在原生页面独立生效；即使关闭了「其他页面重设计」，只开过滤也能用
@@ -220,6 +245,10 @@ async function startWatch(kind: SkinKind = 'watch'): Promise<void> {
     load('search-exact').then(m => m.mountSearchExact(controller.signal)).catch(e => console.error('[MARGIN] 搜索试用加载失败', e));
   }
   skinStyle(kind, settings.theme);
+  if (kind === 'watch') {
+    rememberHd(settings);
+    previewHd(settings.watchHdLayout ? settings.watchHdWidth : 0, settings.watchHdTab);
+  }
   const skin = await guarded('watch', () => load('watch').then((m) => settingsReload ? null : new m.WatchSkin(settings, kind)), () => unskin(kind));
   if (!skin) return;
   // 详情页：右侧作者栏 / 目录 / 操作区按需加载；出错只影响侧栏，换皮照常
@@ -236,6 +265,7 @@ async function startWatch(kind: SkinKind = 'watch'): Promise<void> {
     load('channel-carousel').then(m => m.mountChannelCarousel()).catch(e => console.error('[MARGIN] 分区轮播加载失败', e));
   }
   onSettingsChange((next, prev) => {
+    if (kind === 'watch') rememberHd(next);
     if (redesignOn(next) === redesignOn(prev)) skin.update(next);
   });
 }

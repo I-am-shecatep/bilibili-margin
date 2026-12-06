@@ -629,7 +629,7 @@ html.margin-watch.margin-watch-hd-active { --m-hd-top: 76px; }
 html.margin-watch.margin-watch-hd-active.margin-watch-header-hidden { --m-hd-top: 12px; }
 html.margin-watch.margin-watch-hd-active,
 html.margin-watch.margin-watch-hd-active body { height: 100dvh !important; overflow: hidden !important; }
-html.margin-watch.margin-watch-hd-active .video-container-v1 {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr) var(--m-hd-width, 400px) !important;
   gap: 20px !important;
@@ -639,7 +639,7 @@ html.margin-watch.margin-watch-hd-active .video-container-v1 {
   overflow: hidden !important;
   grid-template-rows: minmax(0, 1fr);
 }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) {
   position: relative !important; top: auto !important;
   width: auto !important; max-width: none !important; min-width: 0 !important;
   height: 100% !important; box-sizing: border-box !important;
@@ -647,38 +647,40 @@ html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container {
   overscroll-behavior: contain; padding: 0 4px 32px 0 !important;
   scrollbar-width: thin;
 }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container > .m-wcard { right: 4px; }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container .video-info-container { margin-bottom: 12px !important; }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(h1.video-title, .video-info-title .video-title) { font-size: clamp(20px, 1.6vw, 24px) !important; line-height: 1.35 !important; }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(#playerWrap, #bilibili-player, .bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) > .m-wcard { right: 4px; }
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) .video-info-container { margin-bottom: 12px !important; }
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) :is(h1.video-title, .video-info-title .video-title) { font-size: clamp(20px, 1.6vw, 24px) !important; line-height: 1.35 !important; }
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) :is(#playerWrap, #bilibili-player, .bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
   width: 100% !important; max-width: 100% !important;
 }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container #playerWrap {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) #playerWrap {
   height: auto !important;
 }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container #bilibili-player {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) #bilibili-player {
   position: relative !important; inset: auto !important; height: auto !important;
 }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) :is(.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
   height: auto !important;
 }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .left-container :is(.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) .bpx-player-video-area {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) :is(.bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) .bpx-player-video-area {
   flex: none; width: 100% !important; aspect-ratio: 16 / 9; height: auto !important; max-height: calc(100dvh - 220px);
 }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.right-container, .playlist-container--right) {
   width: var(--m-hd-width, 400px) !important; min-width: 0 !important;
   height: 100% !important; margin: 0 !important; padding: 0 !important;
   box-sizing: border-box !important; display: flex !important; flex-direction: column !important;
   overflow: hidden !important;
 }
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container > .right-container-inner,
-html.margin-watch.margin-watch-hd-active .video-container-v1 > .right-container:not(:has(.right-container-inner)) {
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.right-container, .playlist-container--right) > .right-container-inner,
+html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.right-container, .playlist-container--right):not(:has(.right-container-inner)) {
   position: static !important; top: auto !important;
   flex: 1 1 auto; min-height: 0; height: 100%; width: 100% !important; box-sizing: border-box;
   overflow-y: auto !important; overflow-x: hidden !important;
   overscroll-behavior: contain; padding: 0 4px 32px 0 !important;
   scrollbar-width: thin;
 }
+html.margin-watch[data-margin-hd-preview] :is(.left-container, .playlist-container--left) :is(#commentapp, #comment),
+html.margin-watch[data-margin-hd-preview="comments"] :is(.right-container-inner, .right-container:not(:has(.right-container-inner)), .playlist-container--right:not(:has(.right-container-inner))) > :not(.up-panel-container) { display: none !important; }
 /* Native watch pages disable hit testing on the right rail and opt individual panels back in. */
 html.margin-watch.margin-watch-hd-active :is(#margin-hd-tabs, #margin-hd-comments-slot) { pointer-events: auto; }
 html.margin-watch.margin-watch-hd-active #margin-hd-tabs {
@@ -698,9 +700,9 @@ html.margin-watch.margin-watch-hd-active .m-hd-tab[aria-selected="true"] {
   background: var(--m-ink); color: var(--m-canvas); font-weight: 600;
 }
 html.margin-watch.margin-watch-hd-active .m-hd-tab:focus-visible { outline: 2px solid var(--m-accent); outline-offset: 2px; }
-html.margin-watch.margin-watch-hd-active #margin-hd-comments-slot #commentapp { margin-top: 0 !important; padding: 16px !important; }
+html.margin-watch.margin-watch-hd-active #margin-hd-comments-slot :is(#commentapp, #comment) { margin-top: 0 !important; padding: 16px !important; }
 html.margin-watch.margin-watch-hd-active[data-margin-hd-tab="comments"] .right-container-inner > :not(.up-panel-container):not(#margin-hd-tabs):not(#margin-hd-comments-slot),
-html.margin-watch.margin-watch-hd-active[data-margin-hd-tab="comments"] .right-container:not(:has(.right-container-inner)) > :not(.up-panel-container):not(#margin-hd-tabs):not(#margin-hd-comments-slot) {
+html.margin-watch.margin-watch-hd-active[data-margin-hd-tab="comments"] :is(.right-container, .playlist-container--right):not(:has(.right-container-inner)) > :not(.up-panel-container):not(#margin-hd-tabs):not(#margin-hd-comments-slot) {
   display: none !important;
 }
 html.margin-watch.margin-watch-hd-active[data-margin-hd-tab="recommend"] #margin-hd-comments-slot { display: none !important; }
@@ -709,4 +711,12 @@ html.margin-watch.margin-watch-hd-active.margin-ui-still .video-container-v1 { t
 @media (prefers-reduced-motion: reduce) {
   html.margin-watch.margin-watch-hd-active .video-container-v1,
   html.margin-watch.margin-watch-hd-active .m-hd-tab { transition: none; }
+}
+
+html.margin-watch > #margin-watch-shade {
+  position: fixed; z-index: 2147483646; pointer-events: none;
+  background: transparent; box-shadow: 0 0 0 200vmax rgb(0 0 0 / .68);
+}
+html.margin-watch:has(> #margin-watch-shade) .bpx-docker.bpx-state-light-off::before {
+  background: transparent !important; pointer-events: none !important;
 }

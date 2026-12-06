@@ -34,6 +34,7 @@ const HAS_COMMENT_HASH = () => /^#(?:reply\d+|comment)/i.test(location.hash);
  */
 export class WatchHdController {
   private active = false;
+  private fullscreenScroll: number | null = null;
   private tab: HdTab;
   private tabsEl: HTMLElement | null = null;
   private slotEl: HTMLElement | null = null;
@@ -84,8 +85,13 @@ export class WatchHdController {
   }
 
   private rightPane(): HTMLElement | null {
-    return document.querySelector<HTMLElement>('.video-container-v1 .right-container-inner')
-      ?? document.querySelector<HTMLElement>('.video-container-v1 .right-container');
+    const pane = document.querySelector<HTMLElement>('.video-container-v1 .right-container, .playlist-container .playlist-container--right');
+    return pane?.querySelector<HTMLElement>('.right-container-inner') ?? pane;
+  }
+
+  private commentApp(): HTMLElement | null {
+    return document.getElementById('commentapp')
+      ?? document.querySelector<HTMLElement>('.playlist-container--left #comment, #margin-hd-comments-slot > #comment');
   }
 
   private currentScreen(): string {
@@ -162,7 +168,7 @@ export class WatchHdController {
     }
     if (this.slotEl.previousElementSibling !== tabs) tabs.after(this.slotEl);
 
-    const commentApp = document.getElementById('commentapp');
+    const commentApp = this.commentApp();
     if (commentApp && commentApp.parentElement !== this.slotEl) {
       if (!this.anchorEl) {
         this.anchorEl = document.createElement('span');
@@ -179,18 +185,19 @@ export class WatchHdController {
 
   private deactivate(): void {
     const de = document.documentElement;
-    const commentApp = document.getElementById('commentapp');
+    const commentApp = this.commentApp();
     if (commentApp && this.slotEl && commentApp.parentElement === this.slotEl) {
       if (this.anchorEl?.isConnected) {
         this.anchorEl.before(commentApp);
       } else {
-        document.querySelector('.video-container-v1 .left-container')?.append(commentApp);
+        document.querySelector('.video-container-v1 .left-container, .playlist-container--left')?.append(commentApp);
       }
     }
     this.anchorEl?.remove();
     this.tabsEl?.remove();
     this.slotEl?.remove();
     const wasActive = this.active;
+    this.fullscreenScroll = null;
     this.active = false;
     de.classList.remove('margin-watch-hd-active');
     delete de.dataset.marginHdTab;
@@ -200,10 +207,10 @@ export class WatchHdController {
 
   sync(): void {
     const de = document.documentElement;
-    const vc = document.querySelector<HTMLElement>('.video-container-v1');
-    const left = vc?.querySelector<HTMLElement>('.left-container');
+    const vc = document.querySelector<HTMLElement>('.video-container-v1, .playlist-container');
+    const left = vc?.querySelector<HTMLElement>('.left-container, .playlist-container--left');
     const right = this.rightPane();
-    const want = canEnableWatchHd({
+    const eligible = canEnableWatchHd({
       enabled: this.settings.watchHdLayout,
       innerWidth,
       screen: this.currentScreen(),
@@ -211,16 +218,28 @@ export class WatchHdController {
       webscreen: de.classList.contains('margin-webscreen'),
       compact: de.classList.contains('margin-watch-compact'),
       listening: de.classList.contains('margin-listening-bg'),
-      hasContainers: !!vc && !!left && !!right,
+      hasContainers: true,
     });
 
-    if (!want) {
+    if (eligible && (!vc || !left || !right) && !this.active && !this.slotEl?.isConnected) return;
+    if (!eligible || !vc || !left || !right) {
+      delete de.dataset.marginHdPreview;
+      // The fullscreen renderer owns the viewport. Keep the live comments tree
+      // mounted, including its drafts and pagination, until the player returns.
+      if (this.settings.watchHdLayout && this.slotEl?.isConnected &&
+        (document.fullscreenElement || this.currentScreen() === 'full')) {
+        if (this.active) this.fullscreenScroll = right?.scrollTop ?? 0;
+        this.active = false;
+        de.classList.remove('margin-watch-hd-active');
+        return;
+      }
       if (this.active || this.tabsEl?.isConnected || this.slotEl?.isConnected) this.deactivate();
       return;
     }
 
     // 与 watch-card.ts 一致：等待 B 站 SSR 水合移除 data-server-rendered 后再移动 #commentapp。
-    if (document.querySelector('[data-server-rendered]')) return;
+    if (vc.closest('[data-server-rendered]') || vc.querySelector('[data-server-rendered]')) return;
+    delete de.dataset.marginHdPreview;
     this.stopStartup();
 
     const wasActive = this.active;
@@ -230,7 +249,10 @@ export class WatchHdController {
     de.style.setProperty('--m-hd-width', `${this.settings.watchHdWidth}px`);
     this.mountIntoRight(right!);
     if (!wasActive) {
-      scrollTo({ top: 0, behavior: 'instant' });
+      if (this.fullscreenScroll !== null) {
+        right.scrollTop = this.fullscreenScroll;
+        this.fullscreenScroll = null;
+      } else scrollTo({ top: 0, behavior: 'instant' });
       this.notifyPlayerResize();
     }
   }

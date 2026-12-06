@@ -24,6 +24,11 @@ const SKINS: Record<string, string> = {
   `,
   'bili-comment-action-buttons-renderer': `
     #pubdate { width: auto !important; display: inline-flex; flex-wrap: wrap; gap: 8px; }
+    :host-context(.margin-watch-hd-active) :has(> #pubdate) { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
+    :host-context(.margin-watch-hd-active) :is(button, bili-text-button, #reply) { white-space: nowrap; flex-shrink: 0; }
+    :host-context(.margin-watch-hd-active) #pubdate { flex: 1 0 100%; min-width: 0; white-space: nowrap; flex-wrap: nowrap; gap: 4px; align-items: center; }
+    :host-context(.margin-watch-hd-active) [data-margin-location-label] { overflow: hidden; text-overflow: ellipsis; }
+    :host-context(.margin-watch-hd-active) #more { visibility: visible; }
     [data-margin-location-label] { color: var(--m-faint, #888); white-space: nowrap; font: inherit; }
     :host-context(html:not(.margin-skin)) [data-margin-location-label] { display: none !important; }
   `,
@@ -38,6 +43,8 @@ const SKINS: Record<string, string> = {
     #sort-actions bili-text-button:hover { color: var(--m-ink); }
     #sort-actions.hot bili-text-button:first-of-type, #sort-actions:not(.hot) bili-text-button:last-of-type { background: var(--m-surface); color: var(--m-ink); --bili-text-button-color: var(--m-ink); box-shadow: var(--ring), var(--sh-xs); }
     #disabled-commentbox #edit { border: 0 !important; border-radius: 14px !important; background: var(--m-chip) !important; box-shadow: var(--ring) !important; color: var(--m-muted) !important; }
+    :host-context(.margin-watch-hd-active) #disabled-commentbox #edit { min-width: 0; overflow: hidden; }
+    :host-context(.margin-watch-hd-active) #disabled-commentbox #edit :is(span, p) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     #disabled-commentbox #edit button { border-radius: 999px !important; }
   `,
   'bili-comment-box': `
@@ -49,6 +56,7 @@ const SKINS: Record<string, string> = {
   `,
   'bili-comment-rich-textarea': `
     #input, .brt-root, .brt-editor { background: transparent !important; color: var(--m-ink) !important; font-size:var(--margin-cfs,14px)!important;line-height:1.6!important; }
+    :host-context(.margin-watch-hd-active) .brt-placeholder, :host-context(.margin-watch-hd-active) [data-placeholder]::before { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .brt-placeholder, [data-placeholder]::before { color: var(--m-faint) !important; }
   `,
 };

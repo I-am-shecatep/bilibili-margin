@@ -148,7 +148,7 @@ try {
       const dynamic = { id: '1', text: '动态', pics: [], url: 'java\nscript:alert(1)' };
       const card = dynCard(dynamic, true);
       const validCard = dynCard({ ...dynamic, url: 'https://www.bilibili.com/opus/1' }, true);
-      return { text: el.textContent, markup: el.innerHTML, bad: h('a', { href: 'java\nscript:alert(1)' }).hasAttribute('href'), good: h('a', { href: 'https://www.bilibili.com/' }).getAttribute('href'), badCard: card.hasAttribute('data-href'), goodCard: validCard.dataset.href };
+      return { text: el.textContent, markup: el.innerHTML, bad: h('a', { href: 'java\nscript:alert(1)' }).hasAttribute('href'), good: h('a', { href: 'https://www.bilibili.com/' }).getAttribute('href'), badCard: card.querySelector('.dy-open').hasAttribute('href'), goodCard: validCard.querySelector('.dy-open').getAttribute('href') };
     });
     assert.equal(result.text, 'safe'); assert.equal(result.markup, '<mark>safe</mark>'); assert.equal(result.bad, false); assert.equal(result.good, 'https://www.bilibili.com/');
     assert.equal(result.badCard, false); assert.equal(result.goodCard, 'https://www.bilibili.com/opus/1');
