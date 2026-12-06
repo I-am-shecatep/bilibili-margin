@@ -112,7 +112,10 @@ try {
     assert.ok(await original.evaluate(el => el.clientHeight > 1000));
     await page.waitForTimeout(80);
     assert.match(await original.evaluate(el => getComputedStyle(el, '::after').filter), /lg-dynamic/);
-    assert.equal(await original.evaluate(el => el.querySelectorAll('canvas, svg, img').length), 0);
+    // The details link has one navigation icon; the glass itself uses no image layers.
+    const detailIcon = original.locator('a.dy-open > svg');
+    assert.equal(await detailIcon.count(), 1);
+    assert.equal(await original.locator('canvas, svg, img').count(), 1);
     assert.equal(await original.evaluate(el => getComputedStyle(el, '::after').paddingTop), '8px');
     await original.evaluate(el => { const style = document.createElement('style'); style.id = 'glass-long-background'; style.textContent = '.app { background-image: url("data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1800"><defs><linearGradient id="g"><stop stop-color="#bbb"/><stop offset=".5" stop-color="#30343a"/><stop offset="1" stop-color="#999"/></linearGradient></defs><rect width="1000" height="1800" fill="url(#g)"/><path d="M-200 500C500 100 200 1300 1200 1200" fill="none" stroke="#b4b5b6" stroke-width="140"/></svg>') + '"); } .app > .bg { display:none!important; }'; el.getRootNode().append(style); });
     await original.evaluate(el => el.scrollIntoView({ block: 'start' }));

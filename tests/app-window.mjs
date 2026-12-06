@@ -54,7 +54,7 @@ for (const app of [false, true]) {
       for (const [name, url, selector, destination] of [
         ['video', 'https://www.bilibili.com/', '#margin-root .grid .card .cover', 'https://www.bilibili.com/video/**'],
         ['profile', 'https://search.bilibili.com/all?keyword=test', '#margin-watch-top .user.in', 'https://space.bilibili.com/**'],
-        ['dynamic card', 'https://t.bilibili.com/', '#margin-root .fd-list > .dy .dy-text', 'https://www.bilibili.com/**'],
+        ['dynamic detail link', 'https://t.bilibili.com/', '#margin-root .fd-list > .dy .dy-open', 'https://www.bilibili.com/**'],
       ]) {
         await page.goto(url, { waitUntil: 'domcontentloaded' });
         const link = page.locator(selector).first(); await link.waitFor();
