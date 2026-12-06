@@ -4,6 +4,7 @@ import { h, icon, ICONS } from './dom';
 import { injectFonts } from './fonts';
 import { setUiEffects, setUserReducedMotion } from './motion';
 import { isCoursePage, offByUrl } from './routes';
+import { bindCoursePlayer, coursePlayerChanged } from './ui/course-player';
 import type { WatchSkin } from './ui/watch';
 import cards from './styles/media-cards.css?inline';
 import watch from './watch.css?inline';
@@ -24,6 +25,7 @@ let settings: Settings | undefined;
 let frame = 0;
 let skin: WatchSkin | undefined;
 let loadingSkin = false;
+let player: ReturnType<typeof bindCoursePlayer> | undefined;
 
 function mountHeader(currentSettings: Settings): void {
   if (skin) {
@@ -50,6 +52,7 @@ function restoreAction(element: HTMLElement): void {
 function syncActions(): void {
   frame = 0;
   if (!root) return;
+  player?.sync();
   for (const element of root.querySelectorAll<HTMLElement>(`${action}, ${marked}`)) {
     if (!element.matches(action)) { restoreAction(element); continue; }
     if (!element.matches(marked)) {
@@ -81,10 +84,11 @@ function syncActions(): void {
 }
 
 const observer = new MutationObserver(records => {
-  if (frame || !records.some(({ target, type }) => {
+  if (frame || !records.some(record => {
+    const { target, type } = record;
     if (!(target instanceof Element)) return false;
     if (type === 'attributes') return target.matches(`${action}, ${marked}, [class*="_sectionName_"]`);
-    return !target.closest('[class*="_videoWrap_"]');
+    return coursePlayerChanged(record);
   })) return;
   frame = requestAnimationFrame(syncActions);
 });
@@ -102,6 +106,8 @@ function applySettings(): void {
   if (!active) {
     if (!style.isConnected) return;
     observer.disconnect();
+    player?.dispose();
+    player = undefined;
     cancelAnimationFrame(frame);
     frame = 0;
     root.removeEventListener('keydown', activateWithKeyboard);
@@ -145,6 +151,7 @@ function applySettings(): void {
   if (!style.isConnected) {
     injectFonts();
     document.head.append(style);
+    player = bindCoursePlayer(root);
     syncActions();
     root.addEventListener('keydown', activateWithKeyboard);
     observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });

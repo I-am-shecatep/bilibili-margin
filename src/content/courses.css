@@ -1,4 +1,10 @@
 /* 只适配课程中心的原生结构。卡片、选集和主题规则分别来自 media-cards.css 和 watch.css。 */
+html.margin-course {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: color-mix(in srgb, var(--m-ink) 22%, transparent) transparent;
+}
+
 html.margin-course body {
   font: 14px/1.5 var(--m-sans);
 }
@@ -74,11 +80,65 @@ html.margin-course #root [class*="_videoWrap_"] {
   aspect-ratio: 16 / 9;
 }
 
-html.margin-course #root [class*="_videoWrap_"] .xgplayer:not(.xgplayer-is-fullscreen, .xgplayer-cssfullscreen, :fullscreen) {
-  border-radius: var(--m-player-radius);
+html.margin-course #root [class*="_videoWrap_"] .xgplayer:not(.xgplayer-is-fullscreen, .xgplayer-is-cssfullscreen, .xgplayer-rotate-fullscreen, :fullscreen) {
+  border-radius: var(--m-wcard-player-radius);
   overflow: clip;
 }
 html.margin-course #root [class*="_videoWrap_"] .xgplayer-progress-played { background: var(--m-accent) !important; }
+
+html.margin-course[data-margin-course-screen="wide"] #root [class*="_content_"]:has(> [class*="_videoWrap_"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html.margin-course[data-margin-course-screen="web"] { overflow: hidden; overscroll-behavior: none; scrollbar-gutter: auto; }
+html.margin-course[data-margin-course-screen="web"] #margin-watch-top { display: none !important; }
+html.margin-course[data-margin-course-screen="web"] #root [class*="_videoWrap_"] {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  background: #000;
+  border-radius: 0;
+  box-shadow: none;
+}
+html.margin-course[data-margin-course-screen="web"] #root [class*="_videoWrap_"] .xgplayer { border-radius: 0; }
+
+html.margin-course #root .margin-course-modes {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+html.margin-course #root .margin-course-mode {
+  display: grid;
+  place-items: center;
+  width: clamp(28px, 3vw, 36px);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / .8);
+  cursor: pointer;
+}
+html.margin-course #root .margin-course-mode[hidden], html.margin-course #root .margin-course-mode-status[hidden] { display: none; }
+html.margin-course #root .margin-course-mode svg { width: 18px; height: 18px; }
+html.margin-course #root .margin-course-mode:is(:hover, :focus-visible) { color: #fff; }
+html.margin-course #root .margin-course-mode[aria-pressed="true"] { color: var(--m-accent); }
+html.margin-course #root .margin-course-mode:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; border-radius: 6px; }
+html.margin-course #root .margin-course-mode:disabled { opacity: .45; cursor: default; }
+html.margin-course #root .margin-course-mode-status {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / .72);
+  color: #fff;
+  white-space: nowrap;
+  font: 12px/1.5 var(--m-sans);
+}
 
 html.margin-course #root [class*="_chapterWrap_"] { box-sizing: border-box; width: 100%; min-width: 0; }
 html.margin-course #root [class*="_chapterWrap_"] [class*="_title_"] { margin: 0; }
@@ -130,6 +190,7 @@ html.margin-course[data-margin-course-still] #root [class*="_courseItem_"] .ant-
   html.margin-course #root [class*="_wrap_"]:has(> [class*="_contentWrap_"]) { width: calc(100% - 48px); }
 }
 @media (max-width: 760px) {
+  html.margin-course #root .margin-course-mode[data-mode="wide"] { display: none; }
   html.margin-course #root [class*="_wrap_"]:has(> [class*="_contentWrap_"]) { width: calc(100% - 32px); }
   html.margin-course #root [class*="_content_"]:has(> [class*="_videoWrap_"]) { grid-template-columns: minmax(0, 1fr); }
   html.margin-course #root #chapter-scroll { max-height: min(48dvh, 420px); }

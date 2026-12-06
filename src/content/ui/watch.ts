@@ -122,7 +122,7 @@ export class WatchSkin {
       { id: 'later', title: '稍后再看', cat: '跳转', icon: ICONS.later, keys: ['watchlater'], run: () => later.open() },
       { id: 'history', title: '观看历史', cat: '跳转', icon: ICONS.history, run: () => open('https://www.bilibili.com/history') },
       { id: 'off', title: '本次回到 B 站原版', cat: '操作', icon: ICONS.exit, keys: ['原版'], run: () => { sessionStorage.setItem('margin:off', '1'); location.reload(); } },
-    ], () => !this.host.hidden);
+    ], () => !this.host.hidden && (kind !== 'course' || (de.dataset.marginCourseScreen !== 'web' && !document.fullscreenElement)));
     if (kind === 'course') this.closeCoursePanels = () => {
       this.panel.sheet.close();
       this.fav.close();

@@ -101,7 +101,6 @@ html.margin-watch #bilibili-player-placeholder, html.margin-watch #bilibili-play
 }
 html.margin-watch #app.app-v1, html.margin-watch #app { background: transparent !important; }
 /* 原生加载阶段尚未写入 data-screen，先沿用普通模式的圆角。 */
-html.margin-course #root [class*="_videoWrap_"],
 html.margin-watch .bpx-player-container:not([data-screen]),
 html.margin-watch .bpx-player-container[data-screen="normal"],
 html.margin-watch .bpx-player-container[data-screen="wide"] {
@@ -475,8 +474,8 @@ html.margin-watch :is(.left-container, .playlist-container--left) { position: re
 html.margin-watch :is(.left-container, .playlist-container--left).margin-left-raise { z-index: 2 !important; }
 html.margin-watch #bgm-entry #musicApp { border-radius: 20px !important; }
 html.margin-watch #bgm-entry .mainWarp { border-radius: 0 !important; }
-html.margin-watch .m-wcard {
-  position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none;
+html.margin-watch .m-wcard { position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; }
+html.margin-watch .m-wcard, html.margin-course #root [class*="_videoWrap_"] {
   background: var(--m-surface); border-radius: 20px; box-shadow: var(--ring), var(--sh-sm);
 }
 html.margin-watch .m-wcard:not(.from-player) { margin-top: 0; }
