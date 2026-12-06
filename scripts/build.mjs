@@ -52,6 +52,7 @@ const define = { __MARGIN_RELEASE_NOTES__: JSON.stringify(zhGroups) };
 // 经典脚本（IIFE）：内容脚本入口、弹窗、后台 service worker、动态壁纸页
 const entries = [
   { name: 'content', entry: 'src/content/main.ts' },
+  { name: 'courses', entry: 'src/content/courses.ts' },
   { name: 'modalFrame', entry: 'src/content/modal-frame.ts' },
   { name: 'popup', entry: 'src/popup/popup.ts' },
   { name: 'background', entry: 'src/background/sw.ts' },

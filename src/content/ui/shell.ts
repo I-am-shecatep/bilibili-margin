@@ -5,7 +5,7 @@ import { attachNavigationGlass } from './navigation-glass';
 import { loadSettings } from '../../shared/settings';
 import { BackgroundLayer } from '../bg/background';
 import { h, icon, ICONS, guardTyping } from '../dom';
-import { createHeader, type Header, SITE_LINKS } from './header';
+import { COURSE_ENTRY, createHeader, type Header, SITE_LINKS } from './header';
 import { createSettingsPanel, type SettingsPanel } from './settings-panel';
 import { attachGlass, filtersIn } from './liquid-glass';
 import { createLaterDrawer } from './drawer';
@@ -74,6 +74,7 @@ export class PageShell {
         'separator',
         { title: '收藏', icon: ICONS.fav, run: () => fav.open() },
         { title: '稍后', icon: ICONS.later, run: () => later.open() },
+        COURSE_ENTRY,
       ],
     });
     this.sunMoon = this.head.sunMoon;

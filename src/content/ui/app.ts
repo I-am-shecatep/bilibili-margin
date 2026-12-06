@@ -14,7 +14,7 @@ import { videoCard, skeleton, refreshCardFollow } from './card';
 import { toast } from './controls';
 import { h, icon, ICONS, guardTyping } from '../dom';
 import { createFavorites } from './favorites';
-import { createHeader, SITE_LINKS, type Header } from './header';
+import { COURSE_ENTRY, createHeader, SITE_LINKS, type Header } from './header';
 import { shouldPlayIntro, setIntroActive } from '../intro-gate';
 import { createHeroSearch } from './hero-search';
 import { createFootprintCard } from './footprint';
@@ -304,6 +304,7 @@ export class MarginApp {
       'separator',
       { title: '收藏', icon: ICONS.fav, run: () => this.fav.open() },
       { title: '稍后', icon: ICONS.later, run: () => later.open() },
+      COURSE_ENTRY,
       { title: '足迹', icon: ICONS.heat, run: () => this.showFoot() },
     ] });
     this.sunMoon = head.sunMoon;

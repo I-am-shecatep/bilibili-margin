@@ -140,6 +140,7 @@ export interface Settings {
   headHide: string[];
   headOrder: string[];
   headLabels: boolean;
+  courseEnabled: boolean;
   feedLayout: 'classic' | 'sidebar';
   /** 动态正文字号（px，#272）：14 / 16 默认 / 18 / 20 */
   dynamicSize: 14 | 16 | 18 | 20;
@@ -260,6 +261,7 @@ export const DEFAULTS: Settings = {
   monoNum: true,
   headHide: [],
   headOrder: [],
+  courseEnabled: false,
   headLabels: false,
   feedLayout: 'classic',
   dynamicSize: 16,
@@ -348,6 +350,7 @@ function merge(raw: (Partial<Settings> & { autoUpdate?: unknown; palette?: unkno
     headHide: strList(r.headHide),
     headOrder: strList(r.headOrder),
     headLabels: r.headLabels === true,
+    courseEnabled: r.courseEnabled === true,
     feedLayout: r.feedLayout === 'sidebar' ? 'sidebar' : 'classic',
     dynamicSize: r.dynamicSize === 14 || r.dynamicSize === 18 || r.dynamicSize === 20 ? r.dynamicSize : 16,
     feedAutoRefresh: r.feedAutoRefresh === true,
@@ -477,6 +480,7 @@ export function sanitizeSettings(raw: unknown): Settings | null {
   if (Array.isArray(r.headHide)) out.headHide = strList(r.headHide);
   if (Array.isArray(r.headOrder)) out.headOrder = strList(r.headOrder);
   if (typeof r.headLabels === 'boolean') out.headLabels = r.headLabels;
+  if (typeof r.courseEnabled === 'boolean') out.courseEnabled = r.courseEnabled;
   if (r.feedLayout === 'classic' || r.feedLayout === 'sidebar') out.feedLayout = r.feedLayout;
   if (r.dynamicSize === 14 || r.dynamicSize === 16 || r.dynamicSize === 18 || r.dynamicSize === 20) out.dynamicSize = r.dynamicSize;
   if (typeof r.feedAutoRefresh === 'boolean') out.feedAutoRefresh = r.feedAutoRefresh;

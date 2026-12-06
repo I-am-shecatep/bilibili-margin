@@ -11,7 +11,7 @@ import { clampBatchSize } from '../../shared/batch';
 import { fmtCount, h, icon, ICONS } from '../dom';
 import { createSettingsPage, setSettingsDrawerOpen, type SettingsPage } from './settings-page';
 import { preferenceName, preferenceValue, resetPreferences, type Preference } from './settings-preferences';
-import { SEARCH_COMMAND_ENTRY, SITE_LINKS } from './header';
+import { COURSE_ENTRY, SEARCH_COMMAND_ENTRY, SITE_LINKS } from './header';
 import { appPoll, appQr, appRemember, appRevoke, appState } from '../api/appfeed';
 import { clearLoc, loadLoc, savedLoc, setLoc as setLocWithName } from '../api/weather';
 import { releaseHistory } from './release-history';
@@ -197,21 +197,24 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   fontReset.addEventListener('click', () => { fontIn.value = ''; saveFont(); });
   const fontBox = h('div', { class: 'city-box' }, h('div', { class: 'city-row' }, fontIn, fontReset));
   // 顶栏入口（v0.47.1）：每行一个开关；B 站入口可以上下调顺序
-  const OWN: [string, string][] = [['收藏', ICONS.fav], ['稍后', ICONS.later], ['足迹', ICONS.heat], ['原版', ICONS.exit], ['投稿', ICONS.upload]];
+  const OWN: [string, string][] = [['收藏', ICONS.fav], ['稍后', ICONS.later], [COURSE_ENTRY.title, COURSE_ENTRY.icon], ['足迹', ICONS.heat], ['原版', ICONS.exit], ['投稿', ICONS.upload]];
   const headList = h('div', { class: 'hl', role: 'list', 'aria-label': '顶栏入口' });
   const movable = [...SITE_LINKS.map((l) => [l.title,l.icon]),...OWN.filter(([title]) => title !== '投稿')];
   const siteOrder = (st: Settings) => [...st.headOrder.filter((t) => movable.some(([label]) => label === t)),...movable.map(([label]) => label).filter((t) => !st.headOrder.includes(t))];
   let paintedHead = '';
   const paintHead = (st = get()) => {
-    const key = JSON.stringify([st.headOrder, st.headHide]);
+    const key = JSON.stringify([st.headOrder, st.headHide, st.courseEnabled]);
     if (key === paintedHead) return;
     paintedHead = key;
     const active = (headList.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null;
     const focusLabel = active && headList.contains(active) ? active.getAttribute('aria-label') : null;
     const order = siteOrder(st);
     const mkRow = (title: string, ic: string, i: number | null) => {
-      const on = !st.headHide.includes(title);
-      const sw = toggle(on, `顶栏显示${title}`, (v) => save({ headHide: v ? get().headHide.filter((x) => x !== title) : [...get().headHide, title] }).then(paintHead));
+      const course = title === COURSE_ENTRY.title;
+      const on = course ? st.courseEnabled : !st.headHide.includes(title);
+      const sw = toggle(on, `顶栏显示${title}`, (v) => save(course ? { courseEnabled: v } : {
+        headHide: v ? get().headHide.filter((x) => x !== title) : [...get().headHide, title],
+      }).then(paintHead));
       const mv = (d: number, label: string, paths: string) => {
         const b = h('button', { type: 'button', class: 'hl-mv', 'aria-label': `${title}${label}`, title: label }, icon(paths)) as HTMLButtonElement;
         if (i === null || i + d < 0 || i + d >= order.length) b.disabled = true;
@@ -228,7 +231,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     if (focusLabel) [...headList.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === focusLabel && !b.disabled)?.focus({ preventScroll:true });
   };
   paintHead();
-  const headReset = h('button', { type: 'button', class: 'ghost small', onclick: () => save({ headHide: [], headOrder: [] }).then(paintHead) }, h('span', {}, '恢复默认'));
+  const headReset = h('button', { type: 'button', class: 'ghost small', onclick: () => save({ headHide: [], headOrder: [], courseEnabled: DEFAULTS.courseEnabled }).then(paintHead) }, h('span', {}, '恢复默认'));
   const zoomS = segmented<string>([['100', '100%'], ['110', '110%'], ['120', '120%']], String(s0.zoom), (v) => save({ zoom: Number(v) as 100 | 110 | 120 }));
   const radS = segmented<string>([['0', '直角'], ['50', '小'], ['100', '默认'], ['150', '大']], String(s0.radius), (v) => save({ radius: Number(v) as 0 | 50 | 100 | 150 }));
   const cfsS = segmented<string>([['14', '14'], ['15', '15'], ['16', '16'], ['17', '17']], String(s0.commentSize), (v) => save({ commentSize: Number(v) as 14 | 15 | 16 | 17 }));
@@ -795,8 +798,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     row('悬停指示', '指示条跟随鼠标移到的顶栏图标；关闭后跟随点击', hoverT),
     row('顶栏显示文字', '在快捷入口图标旁显示名称，默认关闭', labelsT),
     row('顶栏固定在页面顶部', '开启后顶栏停留在页面最上方随页面滚走，不再跟随滚动悬浮遮挡内容', headerStaticT),
-    drawer('顶栏入口', s => { const n = s.headHide.length; return n ? `已隐藏 ${n} 个` : '全部显示'; },
-      h('p', { class: 'sd-note' }, '「足迹」位于首页顶栏。「原版」位于播放、搜索、直播间及其他保留原站内容的换肤页顶栏。开关对所有对应页面生效。「设置」始终保留，可用箭头调整快捷入口顺序'),
+    drawer('顶栏入口', s => { const n = s.headHide.length + Number(!s.courseEnabled); return n ? `已隐藏 ${n} 个` : '全部显示'; },
+      h('p', { class: 'sd-note' }, '「课程」默认关闭，开启后显示顶栏书本入口，并应用课程列表与播放页样式。「足迹」位于首页顶栏。「原版」位于播放、搜索及其他换肤页顶栏。可用箭头调整入口顺序'),
       headList, h('div', { class: 'hl-foot' }, headReset)));
 
   sheet.section('playback', '播放页', '播放器、评论和弹幕。',
@@ -895,7 +898,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
     [batchPrefetchT, 'batchPrefetch'], [batchRefreshT, 'batchRefresh'], [tabRefreshT, 'tabRefresh'],
     [searchStyle, 'searchStyle'], [palSpeedIn, 'paletteSpeed'], [hideHotT, 'hideHotSearch'], [cmdKT, 'cmdK'],
     [searchCmdBtnT, { headHide: [SEARCH_COMMAND_ENTRY] }],
-    [hoverT, 'headHover'], [labelsT, 'headLabels'], [headerStaticT, 'headerStatic'], [headList, 'headHide', 'headOrder'],
+    [hoverT, 'headHover'], [labelsT, 'headLabels'], [headerStaticT, 'headerStatic'], [headList, 'headHide', 'headOrder', 'courseEnabled'],
     [watchHeaderHideT, 'watchHeaderHide'], [watchHdLayoutT, 'watchHdLayout'], [watchHdWidthS, 'watchHdWidth'], [watchHdTabS, 'watchHdTab'], [cornersT, 'playerCorners'], [rtxCompatT, 'rtxCompat'], [hdrEnhanceT, 'hdrEnhance'],
     [hdrStrengthS, 'hdrStrength'], [cfsS, 'commentSize'], [wideT, 'wide'], [autoExtT, 'autoplayExt'], [autoW, 'autoWeb'],
     [webS, 'webScroll'], [spdK, 'speedKeys'], [treeT, 'replyTree'], [airT, 'danmakuAirborne'], [jumpT, 'danmakuJump'], [cdnList, 'cdn'],

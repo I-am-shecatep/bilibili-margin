@@ -45,6 +45,7 @@ export const SITE_LINKS: TabSpec[] = [
 
 type OpenSearch = (q: string, origin?: HTMLElement) => void;
 export const SEARCH_COMMAND_ENTRY = '搜索页命令按钮';
+export const COURSE_ENTRY: TabSpec = { title: '课程', icon: ICONS.book, href: 'https://mall.bilibili.com/lesson/list' };
 
 function searchField(onSearch?: OpenSearch): HTMLFormElement {
   let searchStyle: Settings['searchStyle'] = 'classic';
@@ -164,6 +165,8 @@ export function createHeader(o: { tabs: TabItem[]; onTheme: () => void; onSearch
   syncShortcut(true);
 
   const tabsNav = createExpandableTabs(o.tabs.map(tab => tab === 'separator' ? tab : { ...tab, icon: HEADER_ICONS[tab.title] ?? tab.icon }));
+  const course = tabsNav.buttons.find(b => b.getAttribute('aria-label') === COURSE_ENTRY.title);
+  if (course) course.hidden = true;
   // 直播 / 消息 / 动态 / 历史 / 收藏 / 稍后：停留 1.5 秒弹出悬停列表
   let msgPop: PopHandle | null = null;
   const popHandles: PopHandle[] = [];
@@ -187,7 +190,7 @@ export function createHeader(o: { tabs: TabItem[]; onTheme: () => void; onSearch
     const order = [...st.headOrder.filter((t) => available.includes(t)),...available.filter((t) => !st.headOrder.includes(t))];
     for (const b of tabsNav.buttons) {
       const t = b.querySelector('span')?.textContent ?? '';
-      b.hidden = t !== '设置' && st.headHide.includes(t);
+      b.hidden = b === course ? !st.courseEnabled : t !== '设置' && st.headHide.includes(t);
       b.style.order = personal || siteIdx.has(t) ? String(order.indexOf(t)) : '30';
     }
     tabsNav.el.querySelectorAll<HTMLElement>('.et-sep').forEach((x) => { x.style.order = '20'; x.hidden = personal || tabsNav.buttons.every((b) => b.hidden || !siteIdx.has(b.querySelector('span')?.textContent ?? '')); });
@@ -198,7 +201,7 @@ export function createHeader(o: { tabs: TabItem[]; onTheme: () => void; onSearch
   onSettingsChange((n, p) => {
     if (n.headHover !== p.headHover) tabsNav.setHover(n.headHover);
     if (n.cmdK !== p.cmdK) syncShortcut(n.cmdK);
-    if (n.headLabels !== p.headLabels || n.headHide.join() !== p.headHide.join() || n.headOrder.join() !== p.headOrder.join()) applyPrefs(n);
+    if (n.courseEnabled !== p.courseEnabled || n.headLabels !== p.headLabels || n.headHide.join() !== p.headHide.join() || n.headOrder.join() !== p.headOrder.join()) applyPrefs(n);
   });
   // 屏蔽词/隐藏广告变化后，悬停列表的 60 秒缓存要失效
   o.filter?.onChange(() => popHandles.forEach((p) => p.invalidate()));

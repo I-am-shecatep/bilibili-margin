@@ -32,6 +32,8 @@ export const isHome = (loc: Address = location): boolean =>
 export const isWatch = (loc: Address = location): boolean =>
   WWW(loc) && /^\/(?:[a-z]{2}(?:-[A-Za-z]{2,4})?\/)?(?:video\/(?:BV|av)|list\/(?:ml\d|watchlater|\d))/i.test(loc.pathname);
 export const isSearch = host('search.bilibili.com');
+export const isCoursePage = (loc: Address = location): boolean =>
+  host('mall.bilibili.com')(loc) && /^\/lesson\/(list|play)\/?$/.test(loc.pathname);
 /** 直播间（live.bilibili.com/房间号），只在顶层；活动页里嵌的房间不管 */
 export const isLive = (loc: Address = location): boolean =>
   host('live.bilibili.com')(loc) && /^\/\d+\/?$/.test(loc.pathname) && top();

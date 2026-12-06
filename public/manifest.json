@@ -78,6 +78,12 @@
       "run_at": "document_start"
     },
     {
+      "matches": ["https://mall.bilibili.com/lesson/list*", "https://mall.bilibili.com/lesson/play*"],
+      "js": ["courses.js"],
+      "all_frames": false,
+      "run_at": "document_idle"
+    },
+    {
       "matches": [
         "https://www.bilibili.com/video/*",
         "https://www.bilibili.com/bangumi/play/*",
