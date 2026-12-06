@@ -76,6 +76,7 @@ export const icon = (paths: string) => {
 
 export const ICONS = {
   logo: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 5v14M16 5v14M3 12h18"/>',
+  book: '<path d="M12 6.5C9 4.7 5.7 4.4 3 5.6v13c2.7-1.2 6-1 9 .9 3-1.9 6.3-2.1 9-.9v-13c-2.7-1.2-6-.9-9 .9Zm0 0v13"/>',
   ...ICON_PATHS,
 };
 

@@ -1,0 +1,257 @@
+/* Course Center uses its own player and React layout. Scope the MARGIN theme to these two pages. */
+html[data-margin-course] {
+  --course-canvas: #f5f4f1;
+  --course-surface: #fff;
+  --course-ink: #17181a;
+  --course-muted: #5f6167;
+  --course-line: rgb(23 24 26 / .09);
+  --course-chip: rgb(23 24 26 / .05);
+  --course-accent: var(--margin-primary, #00aeec);
+  --course-accent-text: var(--margin-accent-light, #006e9a);
+  --course-sans: "Geist", "Margin Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --course-gutter: clamp(16px, 3vw, 48px);
+  color-scheme: light;
+  background: var(--course-canvas);
+}
+
+html[data-margin-course="dark"] {
+  --course-canvas: #111112;
+  --course-surface: #1a1a1c;
+  --course-ink: #ededee;
+  --course-muted: #b0b1b6;
+  --course-line: rgb(255 255 255 / .08);
+  --course-chip: rgb(255 255 255 / .06);
+  --course-accent-text: var(--margin-accent-dark, #00aeec);
+  color-scheme: dark;
+}
+
+html[data-margin-course] body {
+  background: var(--course-canvas);
+  color: var(--course-ink);
+  font-family: var(--margin-course-font, var(--course-sans));
+}
+
+html[data-margin-course] body::after { background: none; }
+html[data-margin-course] #root :is([class*="_layout_"], [class*="_main_"]) { min-width: 0; }
+html[data-margin-course] #root [class*="_header_"] [class*="_content_"] { padding-inline: var(--course-gutter); }
+html[data-margin-course] #root [class*="_headerTitle_"] [class*="_text_"] { color: var(--course-accent-text); }
+html[data-margin-course] #root [class*="_headerUser_"] [class*="_name_"] { color: var(--course-ink); }
+
+html[data-margin-course] #root [class*="_courseListWrap_"] {
+  margin: 24px var(--course-gutter) 32px;
+  background: transparent;
+}
+
+html[data-margin-course] #root [class*="_courseListWrap_"] > [class*="_list_"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 208px), 1fr));
+  gap: 28px clamp(14px, 1.4vw, 24px);
+  padding: 0;
+}
+
+html[data-margin-course] #root [class*="_courseListWrap_"] > [class*="_list_"] > :not([class*="_courseItem_"]) { grid-column: 1 / -1; }
+html[data-margin-course] #root [class*="_courseListWrap_"] [class*="_title_"] {
+  margin: 0;
+  color: var(--course-ink);
+  font-size: clamp(22px, 2.1vw, 30px);
+  line-height: 1.25;
+  font-weight: 650;
+}
+
+html[data-margin-course] #root [class*="_courseListWrap_"] [class*="_courseItem_"] {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+
+html[data-margin-course] #root [class*="_courseItem_"] .ant-image {
+  display: block;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--course-chip);
+}
+
+html[data-margin-course] #root [class*="_courseItem_"] [class*="_img_"] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+html[data-margin-course] #root [class*="_courseItem_"]:is(:hover, :focus-visible) .ant-image::before {
+  content: "";
+  position: absolute;
+  inset: auto auto 8px 8px;
+  width: 28px;
+  height: 28px;
+  z-index: 1;
+  border-radius: 6px;
+  background: rgb(0 0 0 / .68);
+  pointer-events: none;
+}
+
+html[data-margin-course] #root [class*="_courseItem_"]:is(:hover, :focus-visible) .ant-image::after {
+  content: "";
+  position: absolute;
+  inset: auto auto 16px 18px;
+  width: 10px;
+  height: 12px;
+  z-index: 1;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  background: white;
+  pointer-events: none;
+}
+
+html[data-margin-course] #root [class*="_courseItem_"] [class*="_courseTitle_"] {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-height: 3em;
+  margin: 10px 2px 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  color: var(--course-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+html[data-margin-course] #root [class*="_courseItem_"] [class*="_hours_"] {
+  padding-inline: 2px;
+  color: var(--course-muted);
+  font-size: 12px;
+}
+
+html[data-margin-course] #root [class*="_courseItem_"]:is(:hover, :focus-visible) [class*="_courseTitle_"] { color: var(--course-accent-text); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-margin-course]:not([data-margin-course-still]) #root [class*="_courseItem_"] img { transition: transform .5s cubic-bezier(.23, 1, .32, 1); }
+  html[data-margin-course]:not([data-margin-course-still]) #root [class*="_courseItem_"]:is(:hover, :focus-visible) img { transform: scale(1.04); }
+}
+
+html[data-margin-course] #root [class*="_wrap_"]:has(> [class*="_contentWrap_"]) {
+  margin: 24px var(--course-gutter) 32px;
+  background: transparent;
+}
+
+html[data-margin-course] #root [class*="_contentWrap_"]:has([class*="_videoWrap_"]) { padding: 0; }
+html[data-margin-course] #root [class*="_contentWrap_"] > [class*="_courseTitle_"] {
+  margin: 0 0 20px;
+  color: var(--course-ink);
+  font-size: clamp(20px, 2vw, 28px);
+  line-height: 1.35;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+html[data-margin-course] #root [class*="_content_"]:has(> [class*="_videoWrap_"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(258px, 27%, 396px);
+  align-items: start;
+  gap: clamp(16px, 2vw, 28px);
+}
+
+html[data-margin-course] #root [class*="_videoWrap_"] {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: var(--margin-course-player-radius);
+}
+
+html[data-margin-course] #root [class*="_videoWrap_"] .xgplayer:not(.xgplayer-is-fullscreen, .xgplayer-cssfullscreen, :fullscreen) {
+  border-radius: var(--margin-course-player-radius);
+  overflow: clip;
+}
+
+html[data-margin-course] #root [class*="_videoWrap_"] .xgplayer-progress-played { background: var(--course-accent) !important; }
+
+html[data-margin-course] #root [class*="_chapterWrap_"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--course-line);
+  border-radius: 12px;
+  background: var(--course-surface);
+}
+
+html[data-margin-course] #root [class*="_chapterWrap_"] [class*="_titleWrap_"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 4px 4px 10px;
+  border-bottom: 1px solid var(--course-line);
+  box-shadow: inset 0 -1px var(--course-accent);
+}
+
+html[data-margin-course] #root [class*="_chapterWrap_"] [class*="_title_"] {
+  margin: 0;
+  color: var(--course-ink);
+  font-weight: 650;
+}
+
+html[data-margin-course] #root [class*="_chapterWrap_"] :is([class*="_hours_"], [class*="_sectionTime_"], [class*="_sectionNum_"]) {
+  color: var(--course-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-margin-course] #root [class*="_chapterWrap_"] :is([class*="_chapterTitle_"], [class*="_chapterListWrap_"] [class*="_title_"]) {
+  background: color-mix(in srgb, var(--course-chip), var(--course-surface));
+  color: var(--course-ink);
+}
+
+html[data-margin-course] #root #chapter-scroll {
+  max-height: clamp(180px, calc(100dvh - 205px), 680px);
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--course-ink) 24%, transparent) transparent;
+  overscroll-behavior: contain;
+  transition: none;
+}
+
+html[data-margin-course] #root [class*="_sectionWrap_"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 8px;
+  color: var(--course-ink);
+}
+
+html[data-margin-course] #root [class*="_sectionWrap_"]:not([class*="_sectionWrapEnable_"]) { cursor: default; }
+html[data-margin-course] #root [class*="_sectionWrapEnable_"]:hover { background: var(--course-chip); }
+html[data-margin-course] #root [class*="_sectionContent_"] { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; max-width: none; }
+html[data-margin-course] #root [class*="_sectionNum_"] { flex: 0 0 24px; margin: 0; font-size: 12px; }
+html[data-margin-course] #root [class*="_sectionName_"] { flex: 1; min-width: 0; margin: 0; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-margin-course] #root [class*="_sectionTime_"] { flex: none; }
+html[data-margin-course] #root [class*="_sectionTime_"] svg { display: none; }
+
+html[data-margin-course] #root [class*="_sectionWrap_"]:has([class*="_sectionPlayName_"]) {
+  background: color-mix(in srgb, var(--course-accent) 12%, var(--course-surface));
+  color: var(--course-accent-text);
+  font-weight: 650;
+}
+
+html[data-margin-course] #root [class*="_sectionWrap_"]:has([class*="_sectionPlayName_"]) [class*="_sectionNum_"] :is(path, rect)[fill]:not([fill="none"]) { fill: var(--course-accent-text); }
+html[data-margin-course] #root [data-margin-course-action]:focus-visible { outline: 2px solid var(--course-accent-text); outline-offset: -2px; }
+
+@media (max-width: 760px) {
+  html[data-margin-course] #root [class*="_content_"]:has(> [class*="_videoWrap_"]) { grid-template-columns: minmax(0, 1fr); }
+  html[data-margin-course] #root #chapter-scroll { max-height: min(48dvh, 420px); }
+}
+
+@media (max-width: 520px) {
+  html[data-margin-course] #root [class*="_courseListWrap_"] > [class*="_list_"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+}
