@@ -18,6 +18,7 @@
 
 <p>
   <a href="https://github.com/jiuyang5354/bilibili-margin/releases/latest">下载扩展</a> ·
+  <a href="https://gitee.com/jiuyang5354/bilibili-margin">Gitee 镜像</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#功能">功能</a> ·
   <a href="#常见问题">常见问题</a> ·
@@ -56,7 +57,7 @@
 
 ## 快速开始
 
-1. 从 [最新版本](https://github.com/jiuyang5354/bilibili-margin/releases/latest) 下载 [`margin.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin.zip)，解压到固定文件夹。
+1. 从 [最新版本](https://github.com/jiuyang5354/bilibili-margin/releases/latest) 下载 [`margin.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin.zip)（国内可从 [Gitee 发行版](https://gitee.com/jiuyang5354/bilibili-margin/releases) 下载），解压到固定文件夹。
 2. 打开 `edge://extensions` 或 `chrome://extensions`，开启**开发者模式**。
 3. 点击**加载已解压的扩展程序**，选择包含 `manifest.json` 的文件夹。
 4. 打开或刷新 [B 站](https://www.bilibili.com/)。
@@ -72,7 +73,7 @@
 
 加 `-InstallTask` 可为当前用户创建每三天中午检查一次的计划任务。请保留脚本路径，可在任务计划程序中删除对应的 `MARGIN update` 任务。脚本核对官方 Release 的 SHA-256，遇到新增权限会暂停，原因记录在扩展目录旁的 `margin-update-*.log`。成功后在浏览器中重新加载扩展。原文件保存在同级的 `margin.backup-旧版本号`（前缀随目录名变化），确认新版可用后可自行清理。如替换时意外断电，可将备份目录改回原名恢复。
 
-**Firefox（140 及以上）**：从 [Firefox 附加组件商店安装](https://addons.mozilla.org/en-US/firefox/addon/%E6%98%A0%E9%97%B4-margin/)（推荐，可长期使用并自动更新）。备用方式：下载 [`margin-firefox.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin-firefox.zip)（直链，始终是最新版），打开 `about:debugging#/runtime/this-firefox`，点击**临时载入附加组件**，选择这个 zip；临时载入的扩展在重启 Firefox 后会被移除。
+**Firefox（140 及以上）**：从 [Firefox 附加组件商店安装](https://addons.mozilla.org/en-US/firefox/addon/%E6%98%A0%E9%97%B4-margin/)（推荐，可长期使用并自动更新）。备用方式：下载 [`margin-firefox.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin-firefox.zip)（直链，始终是最新版；国内可从 [Gitee 发行版](https://gitee.com/jiuyang5354/bilibili-margin/releases) 下载），打开 `about:debugging#/runtime/this-firefox`，点击**临时载入附加组件**，选择这个 zip；临时载入的扩展在重启 Firefox 后会被移除。
 
 其他 Chromium 内核浏览器（Brave、Opera、Vivaldi、Arc 等）可以按 Chrome 的步骤安装，但未逐一测试。Safari 暂不支持。
 
