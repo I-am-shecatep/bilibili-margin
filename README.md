@@ -76,6 +76,15 @@
 
 其他 Chromium 内核浏览器（Brave、Opera、Vivaldi、Arc 等）可以按 Chrome 的步骤安装，但未逐一测试。Safari 暂不支持。
 
+### 开发版尝鲜
+
+稳定版可从上方商店或 [GitHub Latest](https://github.com/jiuyang5354/bilibili-margin/releases/latest) 安装。想试用 [dev 分支](https://github.com/jiuyang5354/bilibili-margin/tree/dev) 的改动，请登录 GitHub，打开[开发版构建记录](https://github.com/jiuyang5354/bilibili-margin/actions/workflows/build.yml?query=branch%3Adev+event%3Apush)，选择最近一次成功的构建，在 **Artifacts** 下载并解压 **dev-preview**。
+
+- Chrome / Edge：再解压其中的 `margin.zip`，在扩展管理页开启开发者模式，加载含 `manifest.json` 的文件夹。
+- Firefox：在 `about:debugging#/runtime/this-firefox` 临时载入其中的 `margin-firefox.zip`，重启浏览器后需重新载入。
+
+尝鲜包按提交构建，反馈时请附上构建记录链接。日常 PR 和稳定版发布流程见[贡献指南](CONTRIBUTING.md)。
+
 ## 功能
 
 | 模块 | 可以做什么 |

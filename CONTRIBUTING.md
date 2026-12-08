@@ -28,6 +28,18 @@ npm run pack
 
 该命令会生成 `margin.zip`，用于浏览器扩展商店提审或手动安装。
 
+## 开发版与稳定版
+
+日常改动从 `dev` 开分支，提交 PR 时将目标设为 `dev`。合入后 Actions 运行构建与冒烟回归，用户可按 [README 的尝鲜说明](README.md#开发版尝鲜) 安装对应提交的制品。
+
+维护者根据反馈决定观察期，通常为几天至一两周。试用反馈已处理、回归通过后，开 `dev` → `main` PR 集中纳入稳定改动。沿用上述正式版编号与双语公告规范，运行 `npm run check:release`，在验证过的 `main` 提交上打 `v<manifest.version>` 标签，由现有流程创建 GitHub Release 并向商店提审。影响正常使用的紧急问题可从 `main` 开修复分支，向 `main` 提 PR，验证后提前发版，再将修复合回 `dev`。
+
+## Development and stable releases
+
+Branch from `dev` for routine changes and select `dev` as the PR base. Each push to `dev` runs the build and smoke suites and provides [installable previews](README.en.md#try-a-development-build).
+
+Allow time for feedback, typically a few days to a week or two depending on what changed. Once feedback is addressed and regression checks pass, open a PR from `dev` into `main` to promote the tested changes together. Increment from the previous stable release, align the manifest, npm package and lockfile, consolidate the Chinese and English release notes, and run `npm run check:release`. Tag the verified commit on `main` with `v<manifest.version>` to publish through the existing GitHub Release and store workflows. For an urgent fix affecting normal use, branch from `main`, open a PR against `main`, verify and release early, then merge the fix back into `dev`.
+
 ## 提交前自查清单
 
 - [ ] 代码可以通过 `npm run build` 正常构建，无报错
