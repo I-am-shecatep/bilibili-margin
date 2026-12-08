@@ -31,35 +31,37 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Mirror branches and v* tags to Gitee
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_REPO: ${{ secrets.GITEE_REPO || vars.GITEE_REPO }}
           GITEE_OWNER: ${{ secrets.GITEE_OWNER || vars.GITEE_OWNER }}
         run: |
+          trim() {
+            local v="$1"
+            v="${v#"${v%%[![:space:]]*}"}"
+            v="${v%"${v##*[![:space:]]}"}"
+            printf '%s' "$v"
+          }
+          GITEE_TOKEN="$(trim "$GITEE_TOKEN")"
+          GITEE_REPO="$(trim "$GITEE_REPO")"
+          GITEE_OWNER="$(trim "$GITEE_OWNER")"
+          export GITEE_TOKEN GITEE_REPO GITEE_OWNER
+
           if [[ -z "$GITEE_TOKEN" || -z "$GITEE_REPO" ]]; then
             echo 'Gitee credentials are incomplete; skipping git mirror sync.'
             exit 0
           fi
 
-          if [[ "$GITEE_REPO" == */* ]]; then
-            repo_spec="$GITEE_REPO"
-            repo_owner="${repo_spec%%/*}"
-            if [[ -n "$GITEE_OWNER" && "$GITEE_OWNER" != "$repo_owner" ]]; then
-              echo 'Conflicting GITEE_OWNER and GITEE_REPO values; expected matching owner/repo.' >&2
-              exit 1
-            fi
-          elif [[ -n "$GITEE_OWNER" ]]; then
-            repo_spec="${GITEE_OWNER}/${GITEE_REPO}"
-          else
-            echo 'Invalid GITEE_REPO format: expected "owner/repo".' >&2
-            exit 1
-          fi
-
-          if ! [[ "$repo_spec" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || [[ "$repo_spec" == *..* ]]; then
-            echo 'Invalid GITEE_REPO format: expected "owner/repo".' >&2
-            exit 1
-          fi
+          repo_spec="$(node --input-type=module -e '
+            import { parseGiteeRepo } from "./scripts/gitee-publish.mjs";
+            const parsed = parseGiteeRepo(process.env);
+            if (!parsed) process.exit(2);
+            process.stdout.write(`${parsed.owner}/${parsed.repo}`);
+          ')"
 
           git fetch origin \
             '+refs/heads/main:refs/remotes/origin/main' \
@@ -114,6 +116,18 @@ jobs:
           GITEE_OWNER: ${{ secrets.GITEE_OWNER || vars.GITEE_OWNER }}
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
+          trim() {
+            local v="$1"
+            v="${v#"${v%%[![:space:]]*}"}"
+            v="${v%"${v##*[![:space:]]}"}"
+            printf '%s' "$v"
+          }
+          GITEE_TOKEN="$(trim "$GITEE_TOKEN")"
+          GITEE_REPO="$(trim "$GITEE_REPO")"
+          GITEE_OWNER="$(trim "$GITEE_OWNER")"
+          INPUT_RELEASE_TAG="$(trim "$INPUT_RELEASE_TAG")"
+          export GITEE_TOKEN GITEE_REPO GITEE_OWNER
+
           if [[ -z "$GITEE_TOKEN" || -z "$GITEE_REPO" ]]; then
             echo 'Gitee credentials are incomplete; skipping release backfill.'
             exit 0
