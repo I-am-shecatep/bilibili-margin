@@ -30,7 +30,7 @@
    - 在 **Secrets（Repository secrets）** 中新建：
      - `GITEE_TOKEN`：填入第二步生成的 Gitee 私人令牌
    - 在 **Variables（Repository variables）** 中新建（推荐放 Variables，方便日后直接核对；工作流同样兼容读取 Secrets）：
-     - `GITEE_REPO`：填入 `<你的Gitee用户名>/bilibili-margin`（若个人空间地址与登录名不同，请以 Gitee 仓库浏览器地址栏中的路径为准）
+     - `GITEE_REPO`：填入 `jiuyang5354/bilibili-margin`（也支持完整仓库 URL `https://gitee.com/jiuyang5354/bilibili-margin`；工作流会自动去除 `GITEE_TOKEN` 与 `GITEE_REPO` 首尾空白和换行）
 2. 进入 GitHub 仓库的 **Actions → `gitee-mirror` → Run workflow**：
    - 保持 `release_tag` 留空、勾选同步 Release，直接点击 **Run workflow**。
    - 首次运行会自动完成两件事：
@@ -54,14 +54,9 @@
 
 ---
 
-## 启用后在 README 补充国内镜像入口（模板）
+## 官方 Gitee 镜像入口
 
-请在确认 Gitee 仓库主页与 Releases 安装包均可正常访问和下载后，再将**真实 Gitee 地址**补充回 README（在此之前不要写入占位链接），随后即可关闭 [#276](https://github.com/jiuyang5354/bilibili-margin/issues/276)。
+- 镜像仓库主页：https://gitee.com/jiuyang5354/bilibili-margin
+- 镜像发行包下载：https://gitee.com/jiuyang5354/bilibili-margin/releases
 
-可在 [`README.md`](../README.md) 顶部链接行或「快速开始」段落按如下格式补充（请将 `<你的Gitee用户名>` 替换为实际仓库路径）：
-
-```markdown
-- 国内镜像（Gitee Releases）：[`margin.zip`](https://gitee.com/<你的Gitee用户名>/bilibili-margin/releases/latest)（更新同步自 GitHub Releases）
-```
-
-如同步维护英文/日文说明，也可在 [`README.en.md`](../README.en.md) 与 [`README.ja.md`](../README.ja.md) 的对应下载说明处补充 Gitee 镜像仓库链接。
+上述入口已同步写入 [`README.md`](../README.md)、[`README.en.md`](../README.en.md) 与 [`README.ja.md`](../README.ja.md)；待首次工作流同步完成并确认 Gitee 页面与 `v0.7.44` 安装包可正常访问下载后，即可关闭 [#276](https://github.com/jiuyang5354/bilibili-margin/issues/276)。

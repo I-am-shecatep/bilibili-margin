@@ -43,16 +43,29 @@ export function redactToken(input, token) {
  * Resolves `{ owner, repo }` from GITEE_REPO (and optional GITEE_OWNER), or returns null if unset.
  */
 export function parseGiteeRepo(env = process.env) {
-  const rawRepo = String(env.GITEE_REPO ?? '').trim();
+  let rawRepo = String(env.GITEE_REPO ?? '').trim();
   const rawOwner = String(env.GITEE_OWNER ?? '').trim();
   if (!rawRepo) return null;
+
+  const giteeUrlMatch = rawRepo.match(
+    /^(?:https?:\/\/(?:www\.)?gitee\.com\/|(?:www\.)?gitee\.com\/|git@gitee\.com:)(.+)$/i,
+  );
+  if (giteeUrlMatch) {
+    rawRepo = giteeUrlMatch[1].replace(/\/+$/, '');
+  } else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(rawRepo) || rawRepo.includes('@') || rawRepo.includes(':')) {
+    throw new Error('Invalid GITEE_REPO format: expected "owner/repo" or a https://gitee.com/owner/repo URL.');
+  } else if (rawRepo.includes('/') && !rawRepo.startsWith('/')) {
+    const withoutTrailingSlash = rawRepo.replace(/\/+$/, '');
+    if (withoutTrailingSlash.includes('/')) rawRepo = withoutTrailingSlash;
+  }
 
   if (rawRepo.includes('/')) {
     const parts = rawRepo.split('/');
     if (parts.length !== 2) {
       throw new Error('Invalid GITEE_REPO format: expected "owner/repo".');
     }
-    const [owner, repo] = parts;
+    const [owner, rawRepoName] = parts;
+    const repo = rawRepoName.replace(/\.git$/i, '');
     if (!isValidSegment(owner) || !isValidSegment(repo)) {
       throw new Error('Invalid GITEE_REPO format: expected "owner/repo".');
     }
@@ -65,10 +78,11 @@ export function parseGiteeRepo(env = process.env) {
   if (!rawOwner) {
     throw new Error('Invalid GITEE_REPO format: expected "owner/repo" (or set GITEE_OWNER with GITEE_REPO).');
   }
-  if (!isValidSegment(rawOwner) || !isValidSegment(rawRepo)) {
+  const repo = rawRepo.replace(/\.git$/i, '');
+  if (!isValidSegment(rawOwner) || !isValidSegment(repo)) {
     throw new Error('Invalid GITEE_OWNER or GITEE_REPO format: expected valid owner and repo names.');
   }
-  return { owner: rawOwner, repo: rawRepo };
+  return { owner: rawOwner, repo };
 }
 
 function appendFileEntries(targetList, seen, rawValue) {

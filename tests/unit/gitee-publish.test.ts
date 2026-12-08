@@ -38,7 +38,9 @@ describe('gitee-publish', () => {
   describe('credential skip behavior', () => {
     it.each([
       { label: 'missing GITEE_TOKEN', env: { GITEE_REPO: 'owner/bilibili-margin' } },
+      { label: 'whitespace-only GITEE_TOKEN', env: { GITEE_TOKEN: '  \t\r\n ', GITEE_REPO: 'owner/bilibili-margin' } },
       { label: 'missing GITEE_REPO', env: { GITEE_TOKEN: makeSecretToken() } },
+      { label: 'whitespace-only GITEE_REPO', env: { GITEE_TOKEN: makeSecretToken(), GITEE_REPO: ' \r\n ' } },
       { label: 'only GITEE_OWNER without GITEE_REPO', env: { GITEE_TOKEN: makeSecretToken(), GITEE_OWNER: 'owner' } },
     ])('skips gracefully without calling fetch when $label', async ({ env }) => {
       const fetchMock = vi.fn();
@@ -69,17 +71,45 @@ describe('gitee-publish', () => {
   });
 
   describe('repository parsing and validation', () => {
-    it('accepts owner/repo and separate GITEE_OWNER + GITEE_REPO formats', () => {
-      expect(parseGiteeRepo({ GITEE_REPO: 'jiuyang/bilibili-margin' })).toEqual({
-        owner: 'jiuyang',
+    it('accepts owner/repo, whitespace-padded values, Gitee URLs, .git suffix, and GITEE_OWNER + GITEE_REPO', () => {
+      expect(parseGiteeRepo({ GITEE_REPO: 'jiuyang5354/bilibili-margin' })).toEqual({
+        owner: 'jiuyang5354',
         repo: 'bilibili-margin',
       });
-      expect(parseGiteeRepo({ GITEE_OWNER: 'jiuyang', GITEE_REPO: 'bilibili-margin' })).toEqual({
-        owner: 'jiuyang',
+      expect(parseGiteeRepo({ GITEE_REPO: '  jiuyang5354/bilibili-margin \r\n' })).toEqual({
+        owner: 'jiuyang5354',
         repo: 'bilibili-margin',
       });
-      expect(parseGiteeRepo({ GITEE_OWNER: 'jiuyang', GITEE_REPO: 'jiuyang/bilibili-margin' })).toEqual({
-        owner: 'jiuyang',
+      expect(parseGiteeRepo({ GITEE_OWNER: ' \tjiuyang5354 ', GITEE_REPO: ' bilibili-margin\n' })).toEqual({
+        owner: 'jiuyang5354',
+        repo: 'bilibili-margin',
+      });
+      expect(parseGiteeRepo({ GITEE_OWNER: 'jiuyang5354', GITEE_REPO: 'jiuyang5354/bilibili-margin' })).toEqual({
+        owner: 'jiuyang5354',
+        repo: 'bilibili-margin',
+      });
+      expect(parseGiteeRepo({ GITEE_REPO: 'https://gitee.com/jiuyang5354/bilibili-margin' })).toEqual({
+        owner: 'jiuyang5354',
+        repo: 'bilibili-margin',
+      });
+      expect(parseGiteeRepo({ GITEE_REPO: 'https://gitee.com/jiuyang5354/bilibili-margin/' })).toEqual({
+        owner: 'jiuyang5354',
+        repo: 'bilibili-margin',
+      });
+      expect(parseGiteeRepo({ GITEE_REPO: 'https://gitee.com/jiuyang5354/bilibili-margin.git' })).toEqual({
+        owner: 'jiuyang5354',
+        repo: 'bilibili-margin',
+      });
+      expect(parseGiteeRepo({ GITEE_REPO: 'git@gitee.com:jiuyang5354/bilibili-margin.git' })).toEqual({
+        owner: 'jiuyang5354',
+        repo: 'bilibili-margin',
+      });
+      expect(parseGiteeRepo({ GITEE_REPO: 'jiuyang5354/bilibili-margin.git' })).toEqual({
+        owner: 'jiuyang5354',
+        repo: 'bilibili-margin',
+      });
+      expect(parseGiteeRepo({ GITEE_REPO: 'jiuyang5354/bilibili-margin/' })).toEqual({
+        owner: 'jiuyang5354',
         repo: 'bilibili-margin',
       });
       expect(parseGiteeRepo({})).toBeNull();
@@ -88,11 +118,13 @@ describe('gitee-publish', () => {
     it.each([
       { GITEE_REPO: 'bilibili-margin' },
       { GITEE_REPO: 'a/b/c' },
-      { GITEE_REPO: 'https://gitee.com/owner/bilibili-margin' },
+      { GITEE_REPO: 'https://github.com/jiuyang5354/bilibili-margin' },
+      { GITEE_REPO: 'https://gitee.com/jiuyang5354/bilibili-margin/extra' },
       { GITEE_REPO: '../repo' },
       { GITEE_REPO: 'owner/..' },
       { GITEE_REPO: 'owner/' },
       { GITEE_REPO: '/repo' },
+      { GITEE_REPO: 'owner/.git' },
       { GITEE_OWNER: 'alice', GITEE_REPO: 'bob/bilibili-margin' },
     ])('rejects invalid repository config %j', (env) => {
       expect(() => parseGiteeRepo(env)).toThrow();

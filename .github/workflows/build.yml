@@ -119,29 +119,28 @@ jobs:
           GITEE_OWNER: ${{ secrets.GITEE_OWNER || vars.GITEE_OWNER }}
           RELEASE_NAME: ${{ needs.build.outputs.release_name }}
         run: |
+          trim() {
+            local v="$1"
+            v="${v#"${v%%[![:space:]]*}"}"
+            v="${v%"${v##*[![:space:]]}"}"
+            printf '%s' "$v"
+          }
+          GITEE_TOKEN="$(trim "$GITEE_TOKEN")"
+          GITEE_REPO="$(trim "$GITEE_REPO")"
+          GITEE_OWNER="$(trim "$GITEE_OWNER")"
+          export GITEE_TOKEN GITEE_REPO GITEE_OWNER
+
           if [[ -z "$GITEE_TOKEN" || -z "$GITEE_REPO" ]]; then
             echo 'Gitee credentials are incomplete; skipping submission.'
             exit 0
           fi
 
-          if [[ "$GITEE_REPO" == */* ]]; then
-            repo_spec="$GITEE_REPO"
-            repo_owner="${repo_spec%%/*}"
-            if [[ -n "$GITEE_OWNER" && "$GITEE_OWNER" != "$repo_owner" ]]; then
-              echo 'Conflicting GITEE_OWNER and GITEE_REPO values; expected matching owner/repo.' >&2
-              exit 1
-            fi
-          elif [[ -n "$GITEE_OWNER" ]]; then
-            repo_spec="${GITEE_OWNER}/${GITEE_REPO}"
-          else
-            echo 'Invalid GITEE_REPO format: expected "owner/repo".' >&2
-            exit 1
-          fi
-
-          if ! [[ "$repo_spec" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || [[ "$repo_spec" == *..* ]]; then
-            echo 'Invalid GITEE_REPO format: expected "owner/repo".' >&2
-            exit 1
-          fi
+          repo_spec="$(node --input-type=module -e '
+            import { parseGiteeRepo } from "./scripts/gitee-publish.mjs";
+            const parsed = parseGiteeRepo(process.env);
+            if (!parsed) process.exit(2);
+            process.stdout.write(`${parsed.owner}/${parsed.repo}`);
+          ')"
 
           if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
             git fetch --unshallow origin
