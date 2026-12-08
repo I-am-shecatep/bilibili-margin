@@ -1,9 +1,10 @@
 // Compact MD5 (RFC 1321) for UTF-8 strings — used only for WBI request signing.
 const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
 const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0);
+const encoder = new TextEncoder();
 
 export function md5(input: string): string {
-  const bytes = new TextEncoder().encode(input);
+  const bytes = encoder.encode(input);
   const len = ((bytes.length + 8) >>> 6) + 1;
   const words = new Uint32Array(len * 16);
   bytes.forEach((b, i) => { words[i >> 2] |= b << ((i % 4) * 8); });

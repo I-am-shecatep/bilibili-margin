@@ -47,6 +47,7 @@ function openDb(): Promise<IDBDatabase> {
     req.onsuccess = () => {
       const db = req.result;
       db.onversionchange = () => { db.close(); dbPromise = null; };
+      db.onclose = () => { dbPromise = null; };
       resolve(db);
     };
     req.onerror = () => { dbPromise = null; reject(req.error ?? new Error('无法打开动态壁纸数据库')); };

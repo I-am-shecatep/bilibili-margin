@@ -1,3 +1,4 @@
+import { glassChoices, glassChoiceOf, glassPatch, type GlassChoice } from '../../shared/glass-choice';
 import type { BgMode, ClassicSource, HomeBit, HomeSection, Settings, ShaderId, Theme } from '../../shared/settings';
 import { BG_IMAGE_KEY, clampPaletteSpeed, cleanFont, DEFAULTS, HOME_BITS, HOME_SECTION_NAMES, REDESIGN_PAGES, REDESIGN_LABELS, normalizeHomeOrder, replaceSettings, sanitizeSettings, saveSettings } from '../../shared/settings';
 import { BG_WALLPAPER_SUMMARY_KEY, clampWallpaperBlur, clampWallpaperRate, WALLPAPER_RATES, type WallpaperFit, type WallpaperRotate, type WallpaperSummary } from '../../shared/wallpaper';
@@ -62,19 +63,8 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
 
   const theme = segmented<Theme>([['auto', '跟随系统'], ['light', '亮色'], ['dark', '暗色']], s0.theme, (v) => save({ theme: v }));
   const searchStyle = segmented<Settings['searchStyle']>([['classic', '旧版'], ['new', '新版']], s0.searchStyle, (v) => { save({ searchStyle: v }); paintDeps(); });
-  type GlassChoice = 'soft' | 'clear' | 'prism' | 'flat';
-  const glassChoiceOf = (s: Pick<Settings, 'glass' | 'glassPreset'>): GlassChoice =>
-    s.glass === 'flat' ? 'flat'
-      : s.glass === 'liquid' && s.glassPreset === 'prism' ? 'prism'
-        : s.glass === 'liquid' && s.glassPreset === 'clear' ? 'clear'
-          : 'soft';
-  const glassPatch = (choice: GlassChoice): Pick<Settings, 'glass' | 'glassPreset'> =>
-    choice === 'flat' ? { glass: 'flat', glassPreset: 'clear' }
-      : choice === 'clear' ? { glass: 'liquid', glassPreset: 'clear' }
-        : choice === 'prism' ? { glass: 'liquid', glassPreset: 'prism' }
-          : { glass: 'soft', glassPreset: 'clear' };
   const accent = segmented<Settings['accent']>([['classic','经典'],['blue','哔哩蓝'],['pink','哔哩粉'],['wallpaper','随壁纸']],s0.accent,(accent) => save({ accent }));
-  const glass = segmented<GlassChoice>([['soft','柔和磨砂'],['clear','Apple 极清'],['prism','强折射棱镜'],['flat','简洁平面']], glassChoiceOf(s0), (choice) => { save(glassPatch(choice)); paintDeps(); });
+  const glass = segmented<GlassChoice>(glassChoices, glassChoiceOf(s0), (choice) => { save(glassPatch(choice)); paintDeps(); });
   const watch = toggle(s0.watch, '其他页面重设计', (v) => { save({ watch: v }); paintDeps(); });
   const preview = toggle(s0.hoverPreview, '悬停预览', (v) => save({ hoverPreview: v }));
   const intro = toggle(s0.intro, '开场动画', (v) => save({ intro: v }));
@@ -708,7 +698,7 @@ function buildSettingsPanel(sheet: SettingsPage, get: () => Settings, currentSha
   /** 更新提醒的检查周期（小时）：0 = 不检查，默认关闭 */
   const intervalOptions: [string, string][] = [['0', '关闭'], ['1', '1 小时'], ['6', '6 小时'], ['12', '12 小时'], ['24', '每天'], ['72', '3 天'], ['168', '每周']];
   const updateInterval = segmented<string>(intervalOptions, String(s0.updateInterval), (v) => save({ updateInterval: Number(v) }));
-  sheet.section('overview', '总览', '常用的开关都在这里；左侧可以按类别找到全部设置。',
+  sheet.section('overview', '总览', '常用的开关都在这里；可按类别切换查看全部设置。',
     row('启用 MARGIN', '关闭后本页立即恢复 B 站原版；也可以在扩展弹窗里重新打开', enabledT),
     row('其他页面重设计', '首页以外的总开关。搜索、空间、消息、历史、专栏等页面由此控制', watch),
     block('按页面重设计', '首页控制站点首页。动态包括动态列表、单条动态和图文，直播包括直播首页和直播间，播放页包括视频、播放列表和番剧。取消选中可恢复原站，也可在扩展弹窗重新开启', pages),

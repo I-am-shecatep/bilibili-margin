@@ -44,15 +44,20 @@ void main() {
   float inside = clamp(0.5 - sd, 0.0, 1.0);
   if (inside <= 0.0) { gl_FragColor = vec4(bg, 1.0); return; }
 
-  vec2 e = vec2(1.0, 0.0);
-  vec2 n = vec2(sdRound(p + e.xy, hb, u_rad) - sdRound(p - e.xy, hb, u_rad),
-                sdRound(p + e.yx, hb, u_rad) - sdRound(p - e.yx, hb, u_rad));
-  n /= max(length(n), 1e-5);
-  float l = 1.0 - min(-sd / max(u_span, 1.0), 1.0);
-  l = l * l * l * (l * (l * 6.0 - 15.0) + 10.0);
-  vec2 d = n * pow(l, 1.6) * (127.0 / 255.0);   // 位移贴图 (C - 0.5)
-
-  vec3 col = vec3(tap(fc + d * u_bend.r).r, tap(fc + d * u_bend.g).g, tap(fc + d * u_bend.b).b);
+  vec3 col;
+  // Flat interior past u_span has zero refractive bend: skip 4 gradient SDFs + pow + chromatic multi-fetch.
+  if (-sd >= u_span) {
+    col = tap(fc);
+  } else {
+    vec2 e = vec2(1.0, 0.0);
+    vec2 n = vec2(sdRound(p + e.xy, hb, u_rad) - sdRound(p - e.xy, hb, u_rad),
+                  sdRound(p + e.yx, hb, u_rad) - sdRound(p - e.yx, hb, u_rad));
+    n /= max(length(n), 1e-5);
+    float l = 1.0 - min(-sd / max(u_span, 1.0), 1.0);
+    l = l * l * l * (l * (l * 6.0 - 15.0) + 10.0);
+    vec2 d = n * pow(l, 1.6) * (127.0 / 255.0);   // 位移贴图 (C - 0.5)
+    col = vec3(tap(fc + d * u_bend.r).r, tap(fc + d * u_bend.g).g, tap(fc + d * u_bend.b).b);
+  }
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = clamp(mix(vec3(lum), col, 1.4), 0.0, 1.0);          // saturate(1.4)
   col = mix(col, vec3(1.0), u_tint);                         // rgb(255 255 255 / tint)
@@ -73,6 +78,9 @@ export class GlassLens {
   private h = 0;
   private loc: Record<string, WebGLUniformLocation | null> = {};
   private position: number;
+  private bendArr = new Float32Array(3);
+  private canvasLight = new Float32Array([0xf5 / 255, 0xf4 / 255, 0xf1 / 255]);
+  private canvasDark = new Float32Array([0x11 / 255, 0x11 / 255, 0x12 / 255]);
 
   constructor(private gl: WebGLRenderingContext) {
     const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[MARGIN] lens', gl.getShaderInfoLog(s)); return s; };
@@ -124,12 +132,22 @@ export class GlassLens {
     const dark = k >= 0.5;
     const rimT = (Math.min(70, Math.max(6, LENS.rim)) - 6) / 64;
     gl.uniform1f(L.u_span, Math.min(r.w, r.h) / 2 * (0.16 + 0.84 * rimT));
-    gl.uniform3fv(L.u_bend, [(LENS.bend + LENS.aberration) * r.px, LENS.bend * r.px, (LENS.bend - LENS.aberration) * r.px]);
+    this.bendArr[0] = (LENS.bend + LENS.aberration) * r.px;
+    this.bendArr[1] = LENS.bend * r.px;
+    this.bendArr[2] = (LENS.bend - LENS.aberration) * r.px;
+    gl.uniform3fv(L.u_bend, this.bendArr);
     gl.uniform1f(L.u_blur, LENS.blur * r.px);
     gl.uniform1f(L.u_tint, LENS.tint * (1 - 0.64 * k));         // 暗色 tint × 0.36
     gl.uniform1f(L.u_sheen, 1 - 0.55 * k);
-    gl.uniform3fv(L.u_canvas, dark ? [0x11 / 255, 0x11 / 255, 0x12 / 255] : [0xf5 / 255, 0xf4 / 255, 0xf1 / 255]);
+    gl.uniform3fv(L.u_canvas, dark ? this.canvasDark : this.canvasLight);
     gl.uniform1f(L.u_o, o);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  dispose(): void {
+    const gl = this.gl;
+    gl.deleteTexture(this.tex);
+    gl.deleteFramebuffer(this.fbo);
+    gl.deleteProgram(this.prog);
   }
 }

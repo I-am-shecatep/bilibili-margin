@@ -19,7 +19,7 @@ vi.mock('../../src/shared/update-reminder', () => ({
   isReleaseUrl: (url: unknown) => typeof url === 'string' && /^https:\/\/github\.com\/jiuyang5354\/bilibili-margin\/releases\/tag\/v\d+(?:\.\d+){1,3}$/.test(url),
 }));
 
-import { runCheck, syncSchedule } from '../../src/background/update-reminder';
+import { claimReminder, initReminder, runCheck, syncSchedule } from '../../src/background/update-reminder';
 
 const settings: Record<string, unknown> = {};
 const alarms = { create: vi.fn(), clear: vi.fn(), get: vi.fn() };
@@ -120,6 +120,16 @@ describe('更新提醒的检查', () => {
     await runCheck();
     expect(mocks.clearReminder).toHaveBeenCalled();
     expect(badge.setBadgeText).toHaveBeenCalledWith({ text: '' });
+  });
+
+  it('后台重启恢复未读更新角标，认领后清除角标', async () => {
+    settings['margin:settings'] = { updateInterval: 6, privacyExternal: true };
+    mocks.readReminder.mockResolvedValue({ tag: '0.60.99', url: 'https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.60.99', at: Date.now() });
+    await initReminder();
+    expect(badge.setBadgeText).toHaveBeenCalledWith({ text: '新' });
+    const claimed = await claimReminder();
+    expect(claimed?.tag).toBe('0.60.99');
+    expect(badge.setBadgeText).toHaveBeenLastCalledWith({ text: '' });
   });
 });
 

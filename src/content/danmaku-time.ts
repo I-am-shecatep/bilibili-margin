@@ -12,6 +12,7 @@ const cnChars = '零一二三四五六七八九'.split('');
 const separatedRegex = /([\d零一二三四五六七八九十]+)\s*(小时|[:：时分.,。，,])\s*([\d零一二三四五六七八九十]+)(?:\s*([:：分.,。，,])\s*([\d零一二三四五六七八九十]+))?/;
 /** 紧凑数字只处理 3~4 位，统一按「分秒」解析，避免从更长的数字串里截出错的时间 */
 const compactSource = /\d{3,4}/g;
+const hasNumeral = /[\d零一二三四五六七八九十]/;
 /** B 站最常见的大笑弹幕，不该被当成空降时间 */
 const compactBlacklist = new Set(['233', '2333']);
 const decimalLikeSeparators = new Set(['.', '。', ',', '，']);
@@ -48,9 +49,7 @@ const hasAlphabetAdjacent = (text: string, startIndex: number, endIndex: number)
   /[A-Za-z]/.test(text[startIndex - 1] ?? '') || /[A-Za-z]/.test(text[endIndex] ?? '');
 
 /** 带分隔符的写法：1:02:33 / 2 分 15 秒 / 03:20 / 空降315（无分隔符时留给紧凑规则） */
-function separatedTime(text: string): number {
-  const m = separatedRegex.exec(text);
-  if (!m) return NaN;
+function separatedTime(text: string, m: RegExpExecArray): number {
   const [, firstText, firstSep, secondText, secondSep, thirdText] = m;
   const endIndex = m.index + m[0].length;
   if (text[m.index - 1] === '-' || separatedRegex.test(text.slice(endIndex))) return NaN;
@@ -65,8 +64,8 @@ function separatedTime(text: string): number {
     const minute = parseCnNumber(secondText);
     const second = parseCnNumber(thirdText);
     if ([hour, minute, second].some((v) => Number.isNaN(v))) return NaN;
-    // 「2 分 15 秒」这种只有分秒的写法会落到三段里，缺「时」就不是时分秒
-    if (text.includes('分') && !text.includes('时')) return NaN;
+    // 「2 分 15 秒」这种只有分秒的写法会落到三段里，检查分隔符本身，避免把「1:02:33 十分感动」误杀
+    if ((firstSep === '分' || secondSep === '分') && firstSep !== '时' && firstSep !== '小时') return NaN;
     // 时分秒里的分秒各自不到 60；超出的是别人写的畸形数字，不是时间
     if (minute >= 60 || second >= 60) return NaN;
     return hour * 3600 + minute * 60 + second;
@@ -82,20 +81,20 @@ function separatedTime(text: string): number {
 
 /** 没有分隔符的紧凑写法：315 → 3 分 15 秒，1030 → 10 分 30 秒 */
 function compactTime(text: string): number {
-  const re = new RegExp(compactSource.source, 'g');
+  compactSource.lastIndex = 0;
   let matched: number | null = null;
-  let m = re.exec(text);
+  let m = compactSource.exec(text);
   while (m !== null) {
     const raw = m[0];
     const start = m.index;
     const end = start + raw.length;
     // 只接受独立的数字段，别从更长的数字串里截出 3~4 位
     if (/\d/.test(text[start - 1] ?? '') || /\d/.test(text[end] ?? '')) {
-      m = re.exec(text);
+      m = compactSource.exec(text);
       continue;
     }
     if (compactBlacklist.has(raw) || hasAlphabetAdjacent(text, start, end) || hasCountLikeSuffix(text, end) || hasYearLikeSuffix(text, end)) {
-      m = re.exec(text);
+      m = compactSource.exec(text);
       continue;
     }
     const second = parseInt(raw.slice(-2), 10);
@@ -104,14 +103,15 @@ function compactTime(text: string): number {
       if (matched !== null) return NaN;
       matched = parseInt(raw.slice(0, -2), 10) * 60 + second;
     }
-    m = re.exec(text);
+    m = compactSource.exec(text);
   }
   return matched ?? NaN;
 }
 
 /** 弹幕文本 → 可跳转的时间点（秒）；认不出来返回 NaN */
 export function parseAirborneTime(text: string | null): number {
-  if (!text) return NaN;
-  const time = separatedRegex.test(text) ? separatedTime(text) : compactTime(text);
+  if (!text || !hasNumeral.test(text)) return NaN;
+  const m = separatedRegex.exec(text);
+  const time = m ? separatedTime(text, m) : compactTime(text);
   return Number.isFinite(time) ? time : NaN;
 }

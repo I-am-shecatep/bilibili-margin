@@ -82,6 +82,9 @@ describe('routes：空间页', () => {
   it('isSpaceAppPath 只认整页接管的路径', () => {
     expect(isSpaceAppPath(at('https://space.bilibili.com/12345/dynamic'))).toBe(true);
     expect(isSpaceAppPath(at('https://space.bilibili.com/12345/upload/video'))).toBe(true);
+    expect(isSpaceAppPath(at('https://space.bilibili.com/12345/opus'))).toBe(true);
+    expect(isSpaceAppPath(at('https://space.bilibili.com/12345/article'))).toBe(true);
+    expect(isSpaceAppPath(at('https://space.bilibili.com/12345/audio'))).toBe(true);
     expect(isSpaceAppPath(at('https://space.bilibili.com/12345/favlist'))).toBe(false);
     expect(isSpaceAppPath(at('https://www.bilibili.com/12345/dynamic'))).toBe(false);
   });

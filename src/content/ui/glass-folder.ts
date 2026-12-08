@@ -264,7 +264,7 @@ export function glassFolder(o: GFOptions): GlassFolderApi {
 
   // Esc 与点外面：关掉当前打开的（菜单优先）。影子 DOM 里要用 composedPath 判断
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
     e.preventDefault();
     e.stopPropagation(); // 先关文件夹，不要连抽屉一起关
     if (menuOpen) { setMenu(false); key.focus(); } else { setOpen(false); hit.focus(); }
@@ -318,7 +318,9 @@ export function glassFolder(o: GFOptions): GlassFolderApi {
     pointerScope = null;
     removeEventListener('scroll', invalidatePointer, true);
     removeEventListener('resize', invalidatePointer);
+    removeEventListener('margin:page-dispose', dispose);
   };
+  addEventListener('margin:page-dispose', dispose, { once: true });
   const api = { el: root, setFiles, setOpen, isOpen: () => open, dispose };
   if (o.meta) setMeta(o.meta);
   renderMenu();

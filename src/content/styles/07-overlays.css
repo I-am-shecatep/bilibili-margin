@@ -19,8 +19,15 @@
   border-color: transparent;
 }
 .bar:not(.stuck) .tabs, .bar:not(.stuck) .refresh, .bar:not(.stuck) .rank-link, .bar:not(.stuck) .batch-bar, .bar:not(.stuck) .classic-sources { backdrop-filter: none !important; }
-.bar.stuck .tabs { gap: 2px; padding: 4px; }
-.bar.stuck .tab { font-size: 16px; padding: 8px 20px; color: color-mix(in srgb, var(--ink) 62%, transparent); }
+.bar.stuck .tabs { gap: 2px; padding: 4px; overflow: visible; user-select: none; touch-action: pan-y; }
+.bar.stuck .tabs[data-lens-active] > .tabs-ind { visibility: hidden !important; transition: none !important; }
+.bar.stuck .tab {
+  font-family: var(--sans); font-size: 14px; font-weight: 500; line-height: 1;
+  padding: 9px 18px; color: color-mix(in srgb, var(--ink) 76%, transparent);
+  text-shadow: 0 1px 1px rgb(255 255 255 / .55);
+}
+.app[data-theme="dark"] .bar.stuck .tab { text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
+.app[data-glass="flat"] .bar.stuck .tab { text-shadow: none; }
 .bar.stuck .tab:active { transform: scale(.96); }
 .bar.stuck .tab[aria-selected="true"] { color: var(--ink); background-color: color-mix(in srgb, var(--ink) 9%, transparent); }
 .bar.stuck .tabs[data-ind="ready"] .tab[aria-selected="true"] { background-color: transparent; }
@@ -38,13 +45,14 @@
   .bar .tabs { gap: 13px; }
   .bar.stuck .tabs { gap: 2px; }
   .bar .tab { font-size: 16px; }
-  .bar.stuck .tab { padding: 6px 9px; }
+  .bar.stuck .tab { font-size: 13px; padding: 8px 11px; }
   .bar .bar-acts > .ghost { padding-inline: 9px; }
   .bar[data-tab="classic"] .bar-acts { max-width: 100%; flex-wrap: wrap; gap: 6px; }
   .bar .classic-sources button { padding-inline: 6px; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .bar.stuck .tabs, .bar.stuck .refresh, .bar.stuck .rank-link, .bar.stuck .batch-bar, .bar.stuck .classic-sources { backdrop-filter: none !important; background-color: var(--surface); }
+  .bar.stuck .tab { text-shadow: none !important; }
 }
 
 /* ── 命令面板（21st Command Palette 移植） ── */
@@ -69,7 +77,7 @@
    与背景模糊全程只走 GPU 合成的 transform + clip-path（不与 border-radius 同层动画，
    彻底消除 4K 下 Chromium/Skia 逐帧重分配模糊蒙版造成的卡顿） */
 .cp-shell { display: contents; }
-.cp-morph-shadow { display: none; }
+.cp-morph-shadow, .cp-morph-rim { display: none; }
 .cp.cp-measuring .cp-panel { opacity: 1; transform: none; transition: none; }
 .cp.cp-clipping .cp-morph-shadow {
   display: block; position: fixed; z-index: 1; pointer-events: none;
@@ -84,6 +92,27 @@
     transform calc(190ms * var(--cp-k, 1)) var(--ease-out),
     opacity calc(150ms * var(--cp-k, 1)) var(--ease-out);
 }
+.cp.cp-clipping .cp-morph-rim {
+  display: block; position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none;
+  contain: layout style; box-sizing: border-box;
+  corner-shape: round;
+  background: none; backdrop-filter: none;
+  box-shadow: var(--ring);
+  opacity: 1; will-change: transform, width, height, opacity;
+  transition:
+    transform calc(250ms * var(--cp-k, 1)) var(--ease-out),
+    width calc(250ms * var(--cp-k, 1)) var(--ease-out),
+    height calc(250ms * var(--cp-k, 1)) var(--ease-out),
+    border-radius calc(250ms * var(--cp-k, 1)) var(--ease-out);
+}
+.cp.cp-clipping[data-open="false"] .cp-morph-rim {
+  transition:
+    transform calc(190ms * var(--cp-k, 1)) var(--ease-out),
+    width calc(190ms * var(--cp-k, 1)) var(--ease-out),
+    height calc(190ms * var(--cp-k, 1)) var(--ease-out),
+    border-radius calc(190ms * var(--cp-k, 1)) var(--ease-out),
+    opacity calc(52ms * var(--cp-k, 1)) var(--ease-out) calc(138ms * var(--cp-k, 1));
+}
 .cp.cp-clipping .cp-shell {
   display: block; position: fixed; z-index: 2; pointer-events: none;
   background: none; backdrop-filter: none; box-shadow: none; overflow: visible;
@@ -94,13 +123,22 @@
 }
 .cp.cp-clipping .cp-panel {
   position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: auto;
-  opacity: 1; will-change: transform, clip-path;
+  box-shadow: none;
+  opacity: 1; will-change: transform, clip-path, opacity;
   transition:
     transform calc(250ms * var(--cp-k, 1)) var(--ease-out),
     clip-path calc(250ms * var(--cp-k, 1)) var(--ease-out);
 }
-.cp.cp-clipping[data-open="false"] .cp-shell,
-.cp.cp-clipping[data-open="false"] .cp-panel { transition-duration: calc(190ms * var(--cp-k, 1)); }
+.cp.cp-clipping[data-open="false"] .cp-shell { transition-duration: calc(190ms * var(--cp-k, 1)); }
+.cp.cp-clipping[data-open="false"] .cp-panel {
+  transition:
+    transform calc(190ms * var(--cp-k, 1)) var(--ease-out),
+    clip-path calc(190ms * var(--cp-k, 1)) var(--ease-out),
+    background-color calc(140ms * var(--cp-k, 1)) var(--ease-out),
+    opacity calc(52ms * var(--cp-k, 1)) var(--ease-out) calc(138ms * var(--cp-k, 1));
+}
+.cp.cp-clipping[data-morph="close"] .cp-panel,
+.cp.cp-clipping[data-morph="close"] .cp-morph-rim { opacity: 0; }
 .cp.cp-clipping[data-open="false"] .cp-scrim { transition-delay: calc(70ms * var(--cp-k, 1)); transition-duration: calc(120ms * var(--cp-k, 1)); }
 .cp.cp-clipping[data-morph="start"] :is(.cp-body, .cp-foot) {
   opacity: 0; transform: translate3d(0, -6px, 0); transition: none;
@@ -202,7 +240,17 @@
 .cp-hint { display: flex; align-items: center; gap: 6px; }
 .cp-hint i { font-style: normal; font-weight: 400; color: var(--faint); }
 .cp-hint b { display: inline-block; width: 12px; margin: 0; font-size: 0; font-weight: 400; overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .cp-panel, .cp-scrim, .cp-shell, .cp-morph-shadow, .cp-morph-kbd, .cp-body, .cp-foot { transition: none; } }
+@media (max-width: 680px) {
+  .cp { padding-top: 8vh; }
+  .cp-panel { width: calc(100vw - 24px); height: auto; max-height: min(520px, 80dvh); }
+  .cp-body { grid-template-columns: minmax(0, 1fr); }
+  .cp-side { display: none; }
+  .cp-foot { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+}
+@media (max-width: 560px) {
+  .cp-foot { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .cp-panel, .cp-scrim, .cp-shell, .cp-morph-shadow, .cp-morph-rim, .cp-morph-kbd, .cp-body, .cp-foot { transition: none; } }
 
 /* ── 右键菜单（21st Context Menu 移植） ── */
 .cm {
@@ -273,9 +321,11 @@
 .dw-t { font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dw-a { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dw-x { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--faint); opacity: 0; transition: opacity .15s var(--ease-out), background .15s var(--ease-out); }
-.dw-item:hover .dw-x, .dw-x:focus-visible { opacity: 1; }
+.dw-item:is(:hover, :focus-within) .dw-x, .dw-x:focus-visible { opacity: 1; }
+@media (hover: none) { .dw-x { opacity: 1; } }
 .dw-x:hover { background: var(--surface); color: var(--ink); }
 .dw-x svg { width: 13px; height: 13px; }
+@media (max-width: 480px) { .dw-panel { max-width: 100vw; } }
 .dw-item.sk { animation: none; }
 .dw-item.sk .dw-cover { animation: pulse 1.4s ease-in-out infinite; }
 .dw-item.sk .dw-meta { flex: 1; justify-content: flex-start; gap: 8px; padding-top: 6px; }

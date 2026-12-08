@@ -12,6 +12,9 @@
   z-index: 2147483000;
   display: block;
 }
+.lv-queue-panel[popover] { position:fixed; margin:0; inset:auto; }
+.lv-queue-panel[popover]:not(:popover-open) { display:none; }
+
 :host([hidden]) { display: none; }
 
 /* ── 基础色板 + 默认深色 Kora 极清光学 Token ── */
@@ -1090,4 +1093,42 @@ button svg { pointer-events: none; flex-shrink: 0; }
     outline: 1px solid currentColor !important;
   }
   .lg-ripples { display: none; }
+}
+
+/* Listening cards keep their normal flow slots, including on narrow screens. */
+.fv-custom { position:relative; }
+.fv-custom summary { display:inline-flex; align-items:center; cursor:pointer; list-style:none; white-space:nowrap; }
+.fv-custom summary::-webkit-details-marker { display:none; }
+.fv-custom-panel { position:absolute; top:calc(100% + 8px); right:0; width:max-content; max-width:90vw; padding:12px; border-radius:16px; background:var(--k-card-bg); color:var(--ink); border:1px solid var(--line); backdrop-filter:blur(var(--k-card-blur)); display:grid; gap:8px; }
+.fv-custom-panel label { display:grid; gap:4px; font-size:12px; }
+.fv-custom-panel select { color:var(--ink); background:var(--k-nav-bg); border:1px solid var(--line); padding:6px; border-radius:8px; font:inherit; }
+.fv-custom-panel option { color:CanvasText; background:Canvas; }
+.fv-app[data-glass="flat"] .fv-custom-panel { backdrop-filter:none; }
+.fv-app[data-view="video"] .fv-custom:not(.lv-queue) .fv-custom-panel button { display:none; }
+.fv-app[data-view="listen"] .fv-scene { isolation:isolate; }
+.fv-app[data-view="listen"] [data-layout-card] { position:relative; transform-origin:top left; translate:var(--move-x,0px) var(--move-y,0px); z-index:var(--card-stack,0); }
+.fv-app[data-arranging] [data-layout-card] { cursor:grab; touch-action:none; user-select:none; outline:1px dashed var(--line); outline-offset:2px; }
+.fv-app[data-arranging] [data-layout-card][data-dragging] { z-index:9; cursor:grabbing; outline:1px solid var(--accent); }
+.fv-grip { position:absolute; z-index:3; top:4px; left:50%; transform:translateX(-50%); display:grid; place-items:center; min-width:40px; height:26px; padding:0 10px; color:var(--ink); background:var(--k-card-bg); border:1px solid var(--line); box-shadow:0 2px 10px #0003; border-radius:100px; cursor:grab; touch-action:none; }
+.fv-grip[hidden], .fv-custom-panel button[hidden] { display:none; }
+.fv-grip:focus-visible { outline:2px solid var(--accent); }
+@media (max-width:700px) {
+  .fv-head:has(.fv-custom) { grid-template-columns:auto 1fr; height:auto; min-height:76px; padding:6px 12px; gap:4px 8px; }
+  .fv-head .fv-brand { display:none; }
+  .fv-custom summary { padding-inline:8px; }
+}
+.lv-queue-tracks { max-height:40vh; overflow:auto; }
+.lv-queue-row { display:flex; gap:6px; margin-block:4px; }
+.lv-queue-row button:first-child { flex:1; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lv-queue-row [aria-current="true"] { font-weight:700; }
+.lv-queue .fv-custom-panel { width:min(310px,75vw); }
+.lv-queue-notice { display:block; text-align:center; font-size:13px; }
+.lv-queue-notice:empty { display:none; }
+
+
+.fv-app[data-view="listen"] [data-layout-card][data-hud-moving] {
+  transform-origin:center; scale:var(--hud-scale,1); z-index:9; outline:none; will-change:translate,scale;
+}
+.fv-app [data-layout-card] > .fv-hud-light {
+  position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; border-radius:inherit;
 }

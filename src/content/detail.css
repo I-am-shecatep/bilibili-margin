@@ -246,3 +246,14 @@ html[data-margin-detail="bangumi"] [class*="mediainfo_mediaInfoWrap"] { padding-
 html[data-margin-detail="bangumi"] [class*="mediainfo_statItem"] { font-family: var(--m-mono) !important; color: var(--m-muted) !important; }
 html[data-margin-detail="bangumi"] [class*="mediainfo_mediaDescLabel"] { color: var(--m-muted) !important; }
 html[data-margin-detail="bangumi"] [class*="mediainfo_content"] { color: var(--m-ink) !important; line-height: 24px !important; }
+@media (max-width: 760px) {
+  html[data-margin-detail="opus"] .opus-detail, html[data-margin-detail="read"] .opus-detail,
+  html[data-margin-detail="dyn"] #app .content { width: calc(100vw - 24px) !important; margin: 16px auto 0 !important; border-radius: 18px !important; }
+  html.margin-detail .opus-module-title { padding: 24px 20px 0 !important; }
+  html.margin-detail .opus-module-author, html.margin-detail .opus-module-collection,
+  html.margin-detail .opus-module-content, html.margin-detail .opus-module-extend,
+  html.margin-detail .opus-module-copyright, html.margin-detail .bili-tabs__header,
+  html.margin-detail .bili-tabs__content, html.margin-detail .comment-wrap { padding-left: 20px !important; padding-right: 20px !important; }
+  html.margin-detail .opus-module-bottom { margin-left: 20px !important; margin-right: 20px !important; }
+  html[data-margin-detail="dyn"] .bili-dyn-item__main { padding-right: 16px !important; }
+}

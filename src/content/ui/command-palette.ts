@@ -50,8 +50,9 @@ export function createCommandPalette(commands: Command[], available = () => true
   const morphKbd = h('kbd', { class: 'cp-morph-kbd', 'aria-hidden': 'true' }, 'Esc');
   panel.append(morphKbd);
   const morphShadow = h('div', { class: 'cp-morph-shadow', 'aria-hidden': 'true' });
+  const morphRim = h('div', { class: 'cp-morph-rim', 'aria-hidden': 'true' });
   const shell = h('div', { class: 'cp-shell' }, panel);
-  const el = h('div', { class: 'cp', 'data-open': 'false', hidden: '' }, h('div', { class: 'cp-scrim' }), morphShadow, shell);
+  const el = h('div', { class: 'cp', 'data-open': 'false', hidden: '' }, h('div', { class: 'cp-scrim' }), morphShadow, shell, morphRim);
   acceptTextDrop(panel.querySelector<HTMLElement>('.cp-input')!, (text) => {
     input.value = text;
     input.focus();
@@ -264,6 +265,7 @@ export function createCommandPalette(commands: Command[], available = () => true
   function concealOrigin(): void {
     if (!morphOrigin || hiddenOrigin === morphOrigin) return;
     revealOrigin();
+    morphOrigin.style.removeProperty('transition');
     morphOrigin.style.opacity = '0';
     morphOrigin.style.visibility = 'hidden';
     morphOrigin.style.pointerEvents = 'none';
@@ -271,6 +273,7 @@ export function createCommandPalette(commands: Command[], available = () => true
   }
   function revealOrigin(): void {
     if (!hiddenOrigin) return;
+    hiddenOrigin.style.removeProperty('transition');
     hiddenOrigin.style.removeProperty('opacity');
     hiddenOrigin.style.removeProperty('visibility');
     hiddenOrigin.style.removeProperty('pointer-events');
@@ -328,6 +331,10 @@ export function createCommandPalette(commands: Command[], available = () => true
     morphKbd.style.transform = `translate3d(${-rInset}px, -50%, 0)`;
     morphShadow.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
     morphShadow.style.opacity = String(shadowOpacity);
+    morphRim.style.transform = `translate3d(${box.left}px, ${box.top}px, 0)`;
+    morphRim.style.width = `${box.width}px`;
+    morphRim.style.height = `${box.height}px`;
+    morphRim.style.borderRadius = radius;
   }
   function clearMorphListener(): void {
     if (!onMorphEnd) return;
@@ -361,6 +368,7 @@ export function createCommandPalette(commands: Command[], available = () => true
     panel.style.removeProperty('transition');
     morphKbd.removeAttribute('style');
     morphShadow.removeAttribute('style');
+    morphRim.removeAttribute('style');
     morphTarget = null;
   }
   function cleanupMorph(): void {
@@ -414,12 +422,14 @@ export function createCommandPalette(commands: Command[], available = () => true
       panel.style.transition = 'none';
       morphKbd.style.transition = 'none';
       morphShadow.style.transition = 'none';
+      morphRim.style.transition = 'none';
       setMorphFrame(to, current ?? from!, currentRadius || usedRadius(origin!, from!), currentShape || cornerShape(origin!), currentShadowOpacity);
       void panel.offsetWidth;
       shell.style.removeProperty('transition');
       panel.style.removeProperty('transition');
       morphKbd.style.removeProperty('transition');
       morphShadow.style.removeProperty('transition');
+      morphRim.style.removeProperty('transition');
     }
     concealOrigin();
     el.dataset.open = 'true';
@@ -481,14 +491,25 @@ export function createCommandPalette(commands: Command[], available = () => true
       panel.style.transition = 'none';
       morphKbd.style.transition = 'none';
       morphShadow.style.transition = 'none';
+      morphRim.style.transition = 'none';
+      if (hiddenOrigin) {
+        hiddenOrigin.style.transition = 'none';
+        hiddenOrigin.style.visibility = 'visible';
+        hiddenOrigin.style.opacity = '0';
+      }
       setMorphFrame(anchor, from, fromRadius, fromShape, fromShadowOpacity);
       void panel.offsetWidth;
       shell.style.removeProperty('transition');
       panel.style.removeProperty('transition');
       morphKbd.style.removeProperty('transition');
       morphShadow.style.removeProperty('transition');
+      morphRim.style.removeProperty('transition');
       el.dataset.morph = 'close';
       setMorphFrame(anchor, to, usedRadius(morphOrigin!, to), cornerShape(morphOrigin!), 0);
+      if (hiddenOrigin) {
+        hiddenOrigin.style.transition = `opacity ${Math.round(55 * animK)}ms var(--ease-out) ${Math.round(130 * animK)}ms`;
+        hiddenOrigin.style.opacity = '1';
+      }
       // 收到搜索框尺寸后在完成帧无缝换回原控件，无多余尾停顿
       waitMorphFinish(Math.round(CLOSE_MS * animK) + 45, () => {
         el.hidden = true;
@@ -532,8 +553,8 @@ export function createCommandPalette(commands: Command[], available = () => true
     if (!hotPrefsReady || n.hideHotSearch !== p.hideHotSearch) applyHideHot(n.hideHotSearch);
   });
   addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || !available()) return;
-    if (e.key === 'Escape' && el.dataset.open === 'true') { e.preventDefault(); close(); return; }
+    if (e.defaultPrevented || e.isComposing || !available()) return;
+    if (e.key === 'Escape' && el.dataset.open === 'true') { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (isCommandShortcut(e)) { e.preventDefault(); el.dataset.open === 'true' ? close() : open(); return; }
   }, { capture: true, signal });
   // 单键 `/` 放冒泡阶段并尊重 defaultPrevented，避免抢在 Vimium 等键盘扩展的捕获监听前劫持查找键。

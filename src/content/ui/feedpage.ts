@@ -434,7 +434,7 @@ export class FeedApp {
     } finally {
       if (gen === this.gen) this.loading = false;
     }
-    if (gen === this.gen) requestAnimationFrame(() => this.fill());
+    if (gen === this.gen) requestAnimationFrame(() => { if (gen === this.gen) this.fill(); });
   }
 
   /** 哨兵加载完仍在视口附近时 IntersectionObserver 不会再触发，按剩余高度补查 */

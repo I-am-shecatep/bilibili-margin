@@ -14,11 +14,11 @@ import { targetOfPopRow } from '../filter-targets';
 import { laterButton } from './later-btn';
 import { openBili } from '../navigation';
 import { loadSettings, onSettingsChange, saveSettings } from '../../shared/settings';
+import { inSafeTriangle, type Point2D } from './safe-triangle';
 
-/** 悬停多久才弹出：只是路过顶栏时不打扰 */
-// 用户 2026-11-01：悬停立即展开，不要等
-const OPEN_DELAY = 0;
-const CLOSE_DELAY = 220;
+/** 悬停触发：微延迟滤掉无意划过，移往面板期间走 Safe Triangle 走廊不误关 */
+const OPEN_DELAY = 60;
+const CLOSE_DELAY = 180;
 
 /** 列表里的一行：头像或封面 + 两行文字，或一个计数 */
 export interface PopRow { href: string; face?: string; title: string; who?: string; sub?: string; cover?: string; progress?: number; count?: number; live?: boolean; laterBvid?: string; dynamic?: Dyn; remove?: () => Promise<boolean> }
@@ -349,6 +349,7 @@ export function attachHoverList(btn: HTMLElement, spec: PopSpec, filter?: Filter
     const left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), innerWidth - w - 12);
     pop.style.left = `${left - o.left}px`;
     pop.style.top = `${r.bottom - o.top + 10}px`;
+    pop.style.setProperty('--ox', `${Math.round(r.left + r.width / 2 - left)}px`);
   };
 
   const expandedRect = (host: HTMLElement): DOMRect => {
@@ -395,23 +396,67 @@ export function attachHoverList(btn: HTMLElement, spec: PopSpec, filter?: Filter
   };
   pop.addEventListener('dp-close', hide);
 
+  let leaveAnchor: Point2D | null = null;
+  let corridorTimer = 0;
+  const inCorridor = (p: Point2D) => {
+    if (!open || !leaveAnchor) return false;
+    const pr = pop.getBoundingClientRect();
+    if (p.x >= pr.left - 8 && p.x <= pr.right + 8 && p.y >= pr.top - 8 && p.y <= pr.bottom + 8) return true;
+    const topY = pr.top + 4;
+    if (p.y < leaveAnchor.y - 4 || p.y > pr.top + 28) return false;
+    return inSafeTriangle(p, leaveAnchor, { x: pr.left - 20, y: topY }, { x: pr.right + 20, y: topY });
+  };
+  const stopCorridor = () => {
+    leaveAnchor = null;
+    clearTimeout(corridorTimer);
+    removeEventListener('pointermove', onCorridorMove);
+  };
+  const onCorridorMove = (e: PointerEvent) => {
+    if (!open) { stopCorridor(); return; }
+    if (!inCorridor({ x: e.clientX, y: e.clientY })) {
+      stopCorridor();
+      clearTimeout(closeT);
+      closeT = window.setTimeout(hide, CLOSE_DELAY);
+    }
+  };
   const enter = (e: Event) => {
     if ((e as PointerEvent).pointerType === 'touch') return;
     if (spec.enabled && !spec.enabled()) return;
+    stopCorridor();
     clearTimeout(closeT);
-    if (!open) { clearTimeout(openT); if (OPEN_DELAY) openT = window.setTimeout(show, OPEN_DELAY); else show(); }
+    if (!open) { clearTimeout(openT); openT = window.setTimeout(show, OPEN_DELAY); }
   };
-  const leave = () => { clearTimeout(previewT); clearTimeout(openT); clearTimeout(closeT); closeT = window.setTimeout(hide, CLOSE_DELAY); };
+  const leave = (e: Event) => {
+    clearTimeout(previewT); clearTimeout(openT); clearTimeout(closeT);
+    const pe = e as PointerEvent;
+    if (open && pe.currentTarget === btn && pe.pointerType !== 'touch') {
+      leaveAnchor = { x: pe.clientX, y: pe.clientY };
+      if (inCorridor(leaveAnchor)) {
+        addEventListener('pointermove', onCorridorMove, { passive: true });
+        corridorTimer = window.setTimeout(() => {
+          stopCorridor();
+          closeT = window.setTimeout(hide, CLOSE_DELAY);
+        }, 320);
+        return;
+      }
+    }
+    stopCorridor();
+    closeT = window.setTimeout(hide, CLOSE_DELAY);
+  };
   btn.setAttribute('aria-haspopup', 'dialog');
   btn.setAttribute('aria-expanded', 'false');
   btn.addEventListener('pointerenter', enter);
   btn.addEventListener('pointerleave', leave);
-  btn.addEventListener('click', () => { clearTimeout(openT); hide(); });
-  pop.addEventListener('pointerenter', () => clearTimeout(closeT));
+  btn.addEventListener('click', () => { clearTimeout(openT); stopCorridor(); hide(); });
+  pop.addEventListener('pointerenter', () => { stopCorridor(); clearTimeout(closeT); });
   pop.addEventListener('pointerleave', leave);
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!detail.hidden) closeDetail(true); else hide(); } });
-  addEventListener('resize', () => { closeDetail(); if (open) place(); });
-  btn.ownerDocument.addEventListener('pointerdown', (e) => { if (open && !e.composedPath().includes(pop) && !e.composedPath().includes(btn)) hide(); });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !open || e.defaultPrevented || e.isComposing) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!detail.hidden) closeDetail(true); else { hide(); btn.focus({ preventScroll: true }); }
+  });
+  addEventListener('resize', () => { closeDetail(); if (open) place(); }, { passive: true });
+  btn.ownerDocument.addEventListener('pointerdown', (e) => { if (open && !e.composedPath().includes(pop) && !e.composedPath().includes(btn)) { stopCorridor(); hide(); } });
   return {
     close: hide,
     invalidate() { loadedAt = 0; if (open) load(); },

@@ -24,9 +24,10 @@ export function containModalFocus(layer: HTMLElement, panel: HTMLElement, close:
   const previous = focused();
   top()?.restoreSiblings();
   const saved = new Map<HTMLElement, boolean>();
-  // A sheet's context menu and a minimized player live beside the sheet in the same shadow root.
-  const sheet = layer.classList.contains('sheet-layer');
-  const companion = (selector: string) => sheet ? layer.parentElement?.querySelector(selector) : null;
+  // A sheet, drawer, context menu, toast, and minimized player live beside overlays in the same shadow root.
+  const modalHost = layer.matches(`.sheet-layer, .dw, [data-modal-layer="true"]`);
+  const hostParent = layer.parentNode;
+  const companion = (selector: string) => modalHost && hostParent ? (hostParent as ParentNode).querySelector(selector) : null;
   const scope: Scope = {
     layer, close,
     isolate() {
@@ -34,7 +35,7 @@ export function containModalFocus(layer: HTMLElement, panel: HTMLElement, close:
       while (branch.parentNode) {
         const parent = branch.parentNode;
         for (const sibling of parent.children) {
-          if (sheet && parent === layer.parentElement && sibling.matches(`.cm, ${dock}`)) continue;
+          if (modalHost && parent === hostParent && sibling.matches(`.cm, .toast, ${dock}`)) continue;
           if (sibling !== branch && sibling instanceof HTMLElement && !sibling.matches('style, script, link')) {
             saved.set(sibling, sibling.inert); sibling.inert = true;
           }
@@ -65,13 +66,13 @@ export function containModalFocus(layer: HTMLElement, panel: HTMLElement, close:
     e.preventDefault(); (items[next] ?? panel).focus({ preventScroll: true });
   };
   const escape = (e: KeyboardEvent) => {
-    if (top() === scope && e.key === 'Escape' && !document.fullscreenElement && !e.defaultPrevented) {
+    if (top() === scope && e.key === 'Escape' && !e.isComposing && !document.fullscreenElement && !e.defaultPrevented && !targetsVideoDock(e)) {
       e.preventDefault(); e.stopImmediatePropagation(); close();
     }
   };
   const refocus = (e: FocusEvent) => {
     if (top() !== scope || e.composedPath().includes(panel)) return;
-    const auxiliary = companion('.cm[data-state="open"]') ?? companion(dock);
+    const auxiliary = companion('.cm[data-state="open"]') ?? companion('.toast') ?? companion(dock);
     if (!auxiliary || !e.composedPath().includes(auxiliary)) panel.focus({ preventScroll: true });
   };
   document.addEventListener('keydown', keydown, true);

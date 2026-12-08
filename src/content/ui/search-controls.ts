@@ -45,10 +45,20 @@ function attachSearchPanelGlass(wrap: HTMLElement): () => void {
   const foot = document.createElement('div');
   foot.className = 'ms-panel-foot';
   foot.setAttribute('aria-hidden', 'true');
-  foot.innerHTML =
-    '<span class="ms-foot-keys"><kbd>↑</kbd><kbd>↓</kbd><span>选择</span></span>'
-    + '<span class="ms-foot-keys"><kbd>↵</kbd><span>搜索</span></span>'
-    + '<span class="ms-foot-keys"><kbd>Esc</kbd><span>关闭</span></span>';
+  const footHint = (keys: string[], label: string) => {
+    const row = document.createElement('span');
+    row.className = 'ms-foot-keys';
+    for (const k of keys) {
+      const kbd = document.createElement('kbd');
+      kbd.textContent = k;
+      row.append(kbd);
+    }
+    const text = document.createElement('span');
+    text.textContent = label;
+    row.append(text);
+    return row;
+  };
+  foot.append(footHint(['↑', '↓'], '选择'), footHint(['↵'], '搜索'), footHint(['Esc'], '关闭'));
 
   glass.append(hl, foot);
   let mounted = false;
@@ -67,7 +77,7 @@ function attachSearchPanelGlass(wrap: HTMLElement): () => void {
       y += cur.offsetTop;
       cur = cur.offsetParent as HTMLElement | null;
     }
-    return cur === ancestor ? { x, y, w: el.offsetWidth, h: el.offsetHeight } : null;
+    return cur === ancestor ? { x: x + ancestor.clientLeft, y: y + ancestor.clientTop, w: el.offsetWidth, h: el.offsetHeight } : null;
   };
   const ensureMounted = () => {
     if (mounted || !host.isConnected) return;
@@ -91,6 +101,7 @@ function attachSearchPanelGlass(wrap: HTMLElement): () => void {
       return;
     }
     const { x, y, w, h } = box;
+    hl.dataset.kind = item.classList.contains('trending-item') ? 'trending' : 'suggest';
     if (!hlReady) {
       hl.dataset.instant = 'true';
       hl.style.transform = `translate3d(${x}px, ${y}px, 0)`;
@@ -237,10 +248,14 @@ export function mountSearchControls(): () => void {
   const align = () => {
     frame = 0;
     const current = new Set([...document.querySelectorAll('.search-tabs .vui_tabs--nav-num')]
-      .filter(badge => badge.textContent?.trim() === '0'));
+      .filter(badge => {
+        const t = badge.textContent?.trim() ?? '';
+        return t === '' || /^0+$/.test(t);
+      }));
     for (const badge of zeroBadges) if (!current.has(badge)) badge.removeAttribute('data-margin-zero');
     for (const badge of current) if (!zeroBadges.has(badge)) badge.setAttribute('data-margin-zero', '');
     zeroBadges = current;
+    // Read all layout boxes in one batch after zero-badge visibility settles, before mutating CSS variables.
     const positions = [...tracks].map(el => {
       const selected = el.querySelector<HTMLElement>('.vui_tabs--nav-item-active .vui_tabs--nav-link, .vui_button--active');
       const box = el.getBoundingClientRect(), cell = selected?.getBoundingClientRect();
@@ -258,7 +273,11 @@ export function mountSearchControls(): () => void {
     if (groups.has(el)) return;
     el.setAttribute('data-margin-search-controls', '');
     const search = el.matches('.search-input-wrap');
-    const releaseGlass = search ? attachSearchLens(el, filters) : attachGlass(el, filters, { profile: 'gradient', blur: 1, strength: .4, sat: '130%' });
+    const releaseGlass = search
+      ? attachSearchLens(el, filters)
+      : el.matches('.vui_tabs--nav')
+        ? attachGlass(el, filters, { profile: 'gradient', blur: 6, strength: .32, sat: '132%' })
+        : () => {};
     const releasePanel = search ? attachSearchPanelGlass(el) : null;
     const state = el.matches('.vui_tabs--nav, .search-condition-row') ? new MutationObserver(schedule) : null;
     if (state) {

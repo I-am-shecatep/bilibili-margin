@@ -39,9 +39,12 @@ export class PageShell {
   private sunMoon: SunMoon;
   private bg = new BackgroundLayer();
   private panel: SettingsPanel;
+  private readonly panelMap: Record<'fav' | 'hist' | 'later', { open(): void }>;
   private fadeTimer = 0;
   private media = matchMedia('(prefers-color-scheme: dark)');
   private themeWriter = new ThemeWriter();
+
+  readonly contextMenu = createContextMenu();
 
   constructor(public settings: Settings, kind: string) {
     this.host = h('div', { id: 'margin-root' });
@@ -53,7 +56,7 @@ export class PageShell {
     const fav = createFavorites((g) => attachPreview(g, () => this.settings.hoverPreview), () => this.settings.favDirect, this.filter);
     const later = createLaterDrawer(() => this.app, this.filter);
     const hist = createHistoryDrawer();
-    const cm = createContextMenu();
+    const cm = this.contextMenu;
     const palette = createCommandPalette([
       { id: 'wallpaper-studio', title: '打开动态壁纸库', desc: '管理本地视频与 Steam 431960 动态壁纸', cat: '操作', icon: ICONS.play, keys: ['壁纸', '动态壁纸', '背景', 'wallpaper', 'steam', '431960'], run: () => { void chrome.runtime.sendMessage({ margin: 'open-wallpaper-manager' }); } },
       { id: 'page-settings', title: '设置', cat: '操作', icon: ICONS.gear, run: () => this.panel.sheet.open() },
@@ -63,6 +66,7 @@ export class PageShell {
     panels.fav = fav;
     panels.later = later;
     panels.hist = hist;
+    this.panelMap = { fav, later, hist };
     this.head = createHeader({
       onTheme: () => this.toggleTheme(),
       onSettings: () => this.panel.sheet.open(),
@@ -97,6 +101,11 @@ export class PageShell {
     attachNavigationGlass(this.head, lg);
     this.applyTheme();
     this.media.addEventListener('change', () => this.applyTheme());
+  }
+
+  /** 空间页内部复用同一个外壳实例持有的抽屉，避免重复挂载隐藏 DOM。 */
+  openPanel(kind: 'fav' | 'hist' | 'later'): void {
+    this.panelMap[kind].open();
   }
 
   /** 页面里的胶囊控件也做成液态玻璃 */

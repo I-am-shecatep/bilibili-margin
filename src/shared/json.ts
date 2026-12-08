@@ -13,7 +13,9 @@ const idKeys = new Set([
 // Consume whole string tokens, including escapes, so quoted message text can never look like a key.
 // The lookahead excludes fractions and exponents. JSON.parse still validates the complete document.
 const token = /("(?:[^"\\]|\\.)*")(?:([ \t\r\n]*:[ \t\r\n]*)(-?[1-9]\d{15,})(?=[ \t\r\n]*[,}]))?/g;
+const hasLongDigits = /[1-9]\d{15}/;
 export function parseJson<T = ReturnType<typeof JSON.parse>>(text: string, extraIdKeys: readonly string[] = []): T {
+  if (!hasLongDigits.test(text)) return JSON.parse(text);
   return JSON.parse(text.replace(token, (match, key: string, colon?: string, digits?: string) => {
     if (digits === undefined) return match;
     const name = key.includes('\\') ? JSON.parse(key) : key.slice(1, -1);

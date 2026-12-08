@@ -14,6 +14,7 @@ describe('弹幕空降时间解析', () => {
     expect(parseAirborneTime('三分二十秒')).toBe(200);
     expect(parseAirborneTime('十一:30')).toBe(690);
     expect(parseAirborneTime('一小时02分33秒')).toBe(3753);
+    expect(parseAirborneTime('1:02:33 十分感动')).toBe(3753);
   });
 
   it('没分隔符的 3~4 位紧凑数字按分秒读', () => {

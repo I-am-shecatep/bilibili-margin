@@ -1,4 +1,4 @@
-import { h, icon, ICONS } from '../dom';
+import { h, icon, ICONS, revealInContainer } from '../dom';
 import { httpUrl } from '../../shared/url';
 import { containModalFocus } from './modal-focus';
 
@@ -39,7 +39,7 @@ export function openLightbox(sources: string[], start: number, root: Node): void
     raw.setAttribute('href', pics[i]);
     count.textContent = pics.length > 1 ? `${i + 1} / ${pics.length}` : '';
     thumbs?.querySelectorAll('.lb-th').forEach((t, n) => t.toggleAttribute('data-on', n === i));
-    (thumbs?.children[i] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    revealInContainer(thumbs?.children[i] as HTMLElement | undefined, thumbs, { block: 'nearest', inline: 'center', pad: 4 });
     pre(i + 1); pre(i - 1);
   }
   const key = (e: KeyboardEvent) => {

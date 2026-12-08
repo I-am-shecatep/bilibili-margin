@@ -332,6 +332,8 @@ export class BackgroundLayer {
     this.pending = 0;
     this.unmountGate();
     this.disposeFlux();
+    this.lens?.dispose();
+    this.lens = null;
     if (this.prog) this.gl?.deleteProgram(this.prog.prog);
     this.prog = null;
     this.current = null;

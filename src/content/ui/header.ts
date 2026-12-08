@@ -152,7 +152,7 @@ export function createHeader(o: { tabs: TabItem[]; onTheme: () => void; onSearch
   let msgOn = o.msgRemind?.() ?? true;
   const user = h('a', { class: 'user', href: 'https://passport.bilibili.com/login', target: '_blank', rel: 'noopener' }, '登录');
   const userSlot = h('div', { class: 'um-wrap' }, user);
-  const upload = h('a', { class: 'upload', href: 'https://member.bilibili.com/platform/upload/video/frame', target: '_blank', rel: 'noopener' }, icon(ICONS.upload), h('span', {}, '投稿'));
+  const upload = h('a', { class: 'upload', title: '投稿', 'aria-label': '投稿', href: 'https://member.bilibili.com/platform/upload/video/frame', target: '_blank', rel: 'noopener' }, icon(ICONS.upload), h('span', {}, '投稿'));
   const command = o.commandOnly && o.onSearch ? commandButton(o.onSearch) : null;
   const search = command ?? searchField(o.onSearch);
   const syncShortcut = (enabled: boolean) => {

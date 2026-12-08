@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { GLASS_PRESETS, glassPresetOf, koraChromaticScales, koraSpring, smin, snellBend } from '../../src/shared/glass';
+import { GLASS_PRESETS, compactPrismBend, glassPresetOf, koraChromaticScales, koraSpring, smin, snellBend } from '../../src/shared/glass';
 import { DEFAULTS, sanitizeSettings } from '../../src/shared/settings';
 import { koraLensData } from '../../src/content/ui/material-maps';
 
@@ -68,6 +68,24 @@ describe('Kora Liquid Glass optical formulas and presets', () => {
     expect(GLASS_PRESETS.prism.panelBlur).toBeLessThan(GLASS_PRESETS.clear.panelBlur);
     expect(GLASS_PRESETS.clear.panelBlur).toBeLessThan(GLASS_PRESETS.frost.panelBlur);
     expect(glassPresetOf('invalid').id).toBe('clear');
+  });
+
+  it('concentrates prism dispersion in a narrow outer rim while keeping interior unobstructed', () => {
+    expect(compactPrismBend(0)).toBe(1);
+    expect(compactPrismBend(1)).toBe(0);
+    expect(compactPrismBend(0.25)).toBeGreaterThan(compactPrismBend(0.5));
+    expect(compactPrismBend(0.5)).toBeGreaterThan(compactPrismBend(0.75));
+    const prismBevel = GLASS_PRESETS.prism.bevel;
+    expect(prismBevel).toBeLessThanOrEqual(10);
+    const data = koraLensData(160, 42, 21, prismBevel, true);
+    // Exterior rim at y=2, x=80 (depth = 2.5px) retains high optical bend for vivid thin dispersion
+    const outerRimG = data[(2 * 160 + 80) * 4 + 1];
+    expect(outerRimG - 128).toBeGreaterThan(Math.round(127 * 0.65));
+    // Central interior across rows y=9..32 remains strictly undistorted [128, 128, 128, 255]
+    for (let y = 9; y <= 32; y++) {
+      const idx = (y * 160 + 80) * 4;
+      expect([...data.slice(idx, idx + 4)]).toEqual([128, 128, 128, 255]);
+    }
   });
 
   it('implements smin fusion bridge and closed-form damped spring (z=0.53, wn=11.1)', () => {

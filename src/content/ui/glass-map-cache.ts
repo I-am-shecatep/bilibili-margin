@@ -20,8 +20,8 @@ function trim(): void {
   }
 }
 
-export function acquireGlassMap(w: number, h: number, radius: number, bezel: number, gradient: boolean): GlassMap {
-  const key = `${gradient ? 'gradient' : 'kora'}:${w}x${h}r${radius}b${bezel}`;
+export function acquireGlassMap(w: number, h: number, radius: number, bezel: number, gradient: boolean, prism = false): GlassMap {
+  const key = `${gradient ? 'gradient' : prism ? 'prism' : 'kora'}:${w}x${h}r${radius}b${bezel}`;
   const cached = maps.get(key);
   if (cached) {
     maps.delete(key);
@@ -30,7 +30,7 @@ export function acquireGlassMap(w: number, h: number, radius: number, bezel: num
     return cached;
   }
   const blob = new Promise<Blob | null>(resolve => {
-    const canvas = gradient ? materialCanvas(w, h, radius, bezel, 'gradient') : koraGlassCanvas(w, h, radius, bezel);
+    const canvas = gradient ? materialCanvas(w, h, radius, bezel, 'gradient') : koraGlassCanvas(w, h, radius, bezel, prism);
     canvas.toBlob(resolve);
   });
   const ready = blob.then(b => b && URL.createObjectURL(b)).catch(() => null);

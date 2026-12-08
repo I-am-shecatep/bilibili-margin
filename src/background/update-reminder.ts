@@ -85,7 +85,7 @@ export async function runCheck(): Promise<void> {
   await markBadge();
 }
 
-/** 后台启动时对一遍账：版本已经追上就清掉提醒 */
+/** 后台启动时对一遍账：版本已经追上就清掉提醒，未读提醒补亮角标 */
 export async function initReminder(): Promise<void> {
   await syncSchedule();
   const state = await readReminder();
@@ -93,12 +93,15 @@ export async function initReminder(): Promise<void> {
   if (!newerRelease(state.tag, chrome.runtime.getManifest().version)) {
     await clearReminder();
     await clearBadge();
+    return;
   }
+  if (!state.seen && await enabledInterval()) await markBadge();
 }
 
 export async function claimReminder() {
   const state = await readReminder();
   if (!state || state.seen || !newerRelease(state.tag, chrome.runtime.getManifest().version) || !await enabledInterval()) return null;
   await writeReminder({ ...state, seen: true });
+  await clearBadge();
   return state;
 }

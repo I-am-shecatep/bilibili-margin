@@ -58,11 +58,17 @@ function streamSpectrum(
 }
 
 /** Only one library window publishes audio. Stages receive frequency bands, never the capture stream. */
-export function wireWallpaperAudio(button: HTMLButtonElement, status: (message: string) => void): void {
+export type CapturePhase = 'idle' | 'pending' | 'connected';
+
+export function wireAudioCapture(button: HTMLButtonElement, status: (message: string) => void,
+  changed: (phase: CapturePhase, label: string) => void): () => void {
   const audioState = document.getElementById('wallpaperAudioState')!;
   const displaySound = (heard: boolean) => {
     const label = heard ? '正在接收声音' : '等待音源播放';
-    if (audioState.textContent !== label) audioState.textContent = label;
+    if (audioState.textContent !== label) {
+      audioState.textContent = label;
+      changed('connected', label);
+    }
   };
   let active: AbortController | undefined;
   window.addEventListener('pagehide', () => active?.abort());
@@ -81,6 +87,7 @@ export function wireWallpaperAudio(button: HTMLButtonElement, status: (message: 
     const { signal } = session;
     active = session;
     button.textContent = '取消音频连接';
+    changed('pending', '等待选择音源');
     const stopped = new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
 
     const capture = async () => {
@@ -128,7 +135,7 @@ export function wireWallpaperAudio(button: HTMLButtonElement, status: (message: 
         audioState.hidden = false;
         button.setAttribute('aria-pressed', 'true');
         button.textContent = '断开壁纸音频';
-        status('壁纸已连接音频，使用期间请保持此壁纸库页面打开');
+        status('壁纸已连接音频，使用期间可最小化此窗口并关闭壁纸库');
         await stopped;
       } finally {
         signal.removeEventListener('abort', cleanup);
@@ -140,7 +147,7 @@ export function wireWallpaperAudio(button: HTMLButtonElement, status: (message: 
       await navigator.locks.request(WALLPAPER_AUDIO_CHANNEL, { ifAvailable: true }, async lock => {
         if (signal.aborted) return;
         if (!lock) {
-          status('另一个壁纸库页面正在共享音频。更换来源前，请先在那个页面断开。');
+          status('另一个音频窗口正在共享音频。请先在壁纸库断开当前来源。');
           return;
         }
         // A picker can remain unanswered, even when this document is cached. Release the
@@ -158,6 +165,8 @@ export function wireWallpaperAudio(button: HTMLButtonElement, status: (message: 
       button.disabled = false;
       button.setAttribute('aria-pressed', 'false');
       button.textContent = '连接壁纸音频';
+      changed('idle', '');
     }
   });
+  return () => active?.abort();
 }

@@ -135,7 +135,7 @@ export class HistoryApp {
       if (gen !== this.gen) return;
       sk.forEach((n) => n.remove());
       for (const it of items) this.add(it);
-      this.applyFilters();
+      this.syncGroupVisibility();
       this.total += items.length;
       this.updateCount();
       if (!this.total) this.list.append(h('div', { class: 'ms-empty' }, h('p', {}, this.keyword ? `没有找到「${this.keyword}」` : '这里还空着')));
@@ -227,23 +227,30 @@ export class HistoryApp {
     return li;
   }
 
+  /** 隐藏所有条目均被屏蔽的日期分组 */
+  private syncGroupVisibility(): void {
+    this.list.querySelectorAll<HTMLElement>('.hi-group').forEach((group) => {
+      const hide = !group.querySelector('.hi-row:not([data-margin-filtered])');
+      group.hidden = hide;
+      const day = group.previousElementSibling;
+      if (day?.classList.contains('hi-day')) (day as HTMLElement).hidden = hide;
+    });
+  }
+
   /** 标记命中屏蔽词的记录，并藏掉没有可见行的日期分组 */
   private applyFilters(): void {
+    const gen = this.gen;
     const filter = this.shell.filter;
     const items = [...this.list.querySelectorAll<HTMLElement>('.hi-row')]
       .map((li) => histData.get(li))
       .filter((it): it is HistItem => !!it);
     void filter.prepare(items.map((it) => bvidFromHref(it.url))).then(() => {
+      if (gen !== this.gen) return;
       this.list.querySelectorAll<HTMLElement>('.hi-row').forEach((li) => {
         const it = histData.get(li);
         if (it) li.toggleAttribute('data-margin-filtered', !filter.allows(targetOfHistory(it)));
       });
-      this.list.querySelectorAll<HTMLElement>('.hi-group').forEach((group) => {
-        const hide = !group.querySelector('.hi-row:not([data-margin-filtered])');
-        group.hidden = hide;
-        const day = group.previousElementSibling;
-        if (day?.classList.contains('hi-day')) (day as HTMLElement).hidden = hide;
-      });
+      this.syncGroupVisibility();
     });
   }
 }

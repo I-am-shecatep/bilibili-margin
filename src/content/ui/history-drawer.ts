@@ -1,6 +1,6 @@
 import { historyList, type Cursor, type HistItem } from '../api/history';
 import { fmtAgo, h, icon, ICONS } from '../dom';
-import { targetsVideoDock } from './modal-focus';
+import { containModalFocus } from './modal-focus';
 
 /**
  * 历史记录抽屉（空间页用）。不复用 drawer.ts 的弹簧实现——那边绑死了「稍后再看」的数据源；
@@ -23,11 +23,11 @@ export function createHistoryDrawer(): Panel {
   }, icon(ICONS.close));
   const head = h('div', {
     class: 'dw-head',
-    style: 'display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)',
+    style: 'display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line, rgba(255,255,255,.08))',
   }, h('div', {}, h('h2', { style: 'margin:0;font-size:15px;font-weight:600' }, '历史记录', count)), closeBtn);
   const foot = h('a', {
     href: 'https://www.bilibili.com/history', target: '_blank', rel: 'noopener',
-    style: 'display:block;padding:12px 16px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;opacity:.7;text-decoration:none;color:inherit',
+    style: 'display:block;padding:12px 16px;border-top:1px solid var(--line, rgba(255,255,255,.08));font-size:12px;opacity:.7;text-decoration:none;color:inherit',
   }, '在 B 站打开完整历史 →');
   const col = h('div', { style: 'display:flex;flex-direction:column;flex:1;min-height:0' }, body, more, foot);
   const panel = h('aside', {
@@ -39,30 +39,25 @@ export function createHistoryDrawer(): Panel {
   const scrim = h('div', {
     style: 'position:fixed;inset:0;background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .3s;z-index:60',
   });
-  const el = h('div', { hidden: '' }, scrim, panel);
+  const el = h('div', { hidden: '', 'data-modal-layer': 'true' }, scrim, panel);
 
   let cursor: Cursor | null = null;
   let loaded = false;
   let loading = false;
   let done = false;
-  let returnTo: HTMLElement | null = null;
   let isOpen = false;
   let closeTimer = 0;
   let openFrame = 0;
   let scrollRoot: HTMLElement | null = null;
   let previousOverflow = '';
   let previousBodyOverflow = '';
-
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !el.inert && !document.fullscreenElement && !targetsVideoDock(e)) { e.stopPropagation(); close(); }
-  };
+  let stopFocus: (() => void) | null = null;
 
   function open(): void {
     if (isOpen) return;
     isOpen = true;
     clearTimeout(closeTimer);
     closeTimer = 0;
-    returnTo = (el.getRootNode() as ShadowRoot | Document).activeElement as HTMLElement | null;
     scrollRoot = el.closest<HTMLElement>('.app') ?? document.body;
     previousOverflow = scrollRoot.style.overflow;
     previousBodyOverflow = document.body.style.overflow;
@@ -71,11 +66,11 @@ export function createHistoryDrawer(): Panel {
     el.hidden = false;
     el.inert = false;
     el.style.pointerEvents = 'auto';
+    stopFocus = containModalFocus(el, panel, close);
     openFrame = requestAnimationFrame(() => {
       openFrame = 0;
       panel.style.transform = 'translateX(0)'; scrim.style.opacity = '1'; scrim.style.pointerEvents = 'auto';
     });
-    document.addEventListener('keydown', onKey, true);
     scrim.onclick = () => close();
     panel.focus({ preventScroll: true });
     if (!loaded) void load();
@@ -88,13 +83,13 @@ export function createHistoryDrawer(): Panel {
     panel.style.transform = 'translateX(102%)';
     scrim.style.opacity = '0';
     scrim.style.pointerEvents = 'none';
-    document.removeEventListener('keydown', onKey, true);
+    stopFocus?.();
+    stopFocus = null;
     el.inert = true;
     el.style.pointerEvents = 'none';
     if (scrollRoot) scrollRoot.style.overflow = previousOverflow;
     document.body.style.overflow = previousBodyOverflow;
     closeTimer = window.setTimeout(() => { el.hidden = true; closeTimer = 0; }, 360);
-    returnTo?.focus?.({ preventScroll: true });
   }
 
   function row(it: HistItem): HTMLElement {

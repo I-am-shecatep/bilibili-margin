@@ -57,11 +57,11 @@ const textOf = (el: Element, selector?: string): string => {
 function targetOfNative(el: Element, rule: NativeRule): FilterTarget | null {
   const title = textOf(el, rule.title);
   if (!title) return null; // 标题都读不到就不猜
+  const videoHref = el.querySelector<HTMLAnchorElement>('a[href*="/video/"]')?.href ?? '';
   const author = textOf(el, rule.author) || null;
   const space = el.querySelector<HTMLAnchorElement>('a[href*="space.bilibili.com/"]')?.href;
   const mid = space?.match(/space\.bilibili\.com\/(?:\d+\/)?(\d+)/)?.[1];
-  const video = el.querySelector<HTMLAnchorElement>('a[href*="/video/"]')?.href;
-  const bvid = /\/video\/(BV[0-9A-Za-z]+)/.exec(video ?? '')?.[1];
+  const bvid = /\/video\/(BV[0-9A-Za-z]+)/.exec(videoHref)?.[1];
   return {
     title,
     author,
@@ -106,6 +106,7 @@ export function startNativeFilter(kind: NativeKind, settings: Settings): () => v
       }
     }
     const next = new Set<HTMLElement>();
+    const missingBvids: string[] = [];
 
     for (const [el, rule] of found) {
       let parent = el.parentElement;
@@ -114,10 +115,10 @@ export function startNativeFilter(kind: NativeKind, settings: Settings): () => v
       if (el.closest('#margin-root, #margin-watch-top, #margin-bg, #margin-aside')) continue;
       const target = targetOfNative(el, rule);
       if (!target) continue;
-      // 关键词也要能命中视频标签：缺标签时补拉一次，回来后再扫描并标记
+      // 关键词也要能命中视频标签：缺标签时本轮合批补拉一次，回来后再扫描并标记
       if (current.filters.keywords.length && target.bvid && !target.tags && !requested.has(target.bvid)) {
         requested.add(target.bvid);
-        void ensureTags(target.bvid).then(() => schedule());
+        missingBvids.push(target.bvid);
       }
       if (filter.allows(target)) {
         if (el.getAttribute('data-margin-filtered') === 'native') el.removeAttribute('data-margin-filtered');
@@ -125,6 +126,9 @@ export function startNativeFilter(kind: NativeKind, settings: Settings): () => v
         if (el.getAttribute('data-margin-filtered') !== 'native') el.setAttribute('data-margin-filtered', 'native');
         next.add(el);
       }
+    }
+    if (missingBvids.length) {
+      void Promise.all(missingBvids.map((b) => ensureTags(b))).then(() => schedule());
     }
     for (const el of marked) {
       if (!next.has(el) && el.getAttribute('data-margin-filtered') === 'native') el.removeAttribute('data-margin-filtered');
@@ -144,11 +148,24 @@ export function startNativeFilter(kind: NativeKind, settings: Settings): () => v
     if (scanT) return; // The scheduled scan covers the final state of this batch too.
     // 只看 childList：自己写 data-margin-filtered 属于 attributes，观察它会造成死循环
     // 评论、弹幕等区域更新不影响视频过滤；同时覆盖列表的延迟挂载与整块替换。
-    const changed = records.some((r) =>
-      r.target instanceof Element && r.target.closest(rootSelector) ||
-      [...r.addedNodes, ...r.removedNodes].some((node) =>
-        node instanceof Element && (node.matches(rootSelector) || (node.firstElementChild && node.querySelector(rootSelector)))));
-    if (changed) schedule();
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i];
+      if (r.target instanceof Element && typeof r.target.closest === 'function') {
+        if (r.target.closest('.bpx-player-dm-wrap, .bpx-player-row-dm-wrap, .bili-danmaku-x-container, #chat-items')) continue;
+        if (r.target.closest(rootSelector)) { schedule(); return; }
+      }
+      const lists = [r.addedNodes, r.removedNodes];
+      for (let li = 0; li < 2; li++) {
+        const list = lists[li];
+        for (let j = 0; j < list.length; j++) {
+          const node = list[j];
+          if (node instanceof Element && (node.matches(rootSelector) || (node.firstElementChild && node.querySelector(rootSelector)))) {
+            schedule();
+            return;
+          }
+        }
+      }
+    }
   });
   const stopWatching = () => {
     active = false;

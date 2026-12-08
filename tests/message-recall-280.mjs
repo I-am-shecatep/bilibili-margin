@@ -160,12 +160,24 @@ try {
   await remove.click();
   await root.getByText('删除会话失败：测试失败').waitFor();
   await side.waitFor();
-  page.once('dialog', dialog => dialog.accept());
-  await remove.click();
+  await root.locator('.wh-s[data-talker="3"]').click();
+  const removeFromList = async accept => {
+    await root.locator('.wh-s[data-talker="2"]').click({button:'right'});
+    page.once('dialog', dialog => {
+      assert.match(dialog.message(), /测试会话/);
+      return accept ? dialog.accept() : dialog.dismiss();
+    });
+    await root.getByRole('menuitem',{name:'删除会话'}).click();
+  };
+  await removeFromList(false);
+  assert.equal(attempts,1);
+  await removeFromList(true);
   await side.waitFor({ state: 'detached' });
   await root.locator('.wh-s[data-talker="3"]').waitFor();
   assert.equal(attempts, 2);
-  assert.equal(new URL(page.url()).hash, '#/whisper');
+  assert.equal(new URL(page.url()).hash, '#/whisper/mid3');
+  await page.reload(); await root.locator('.wh-s[data-selected][data-talker="3"]').waitFor();
+  assert.equal(await side.count(),0);
   assert.deepEqual(errors, []);
   console.log('PASS #280 exact recall keys, both actions, delayed history, cross-device notices and previews');
 } finally {

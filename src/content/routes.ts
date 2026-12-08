@@ -58,16 +58,17 @@ export function spaceMatch(loc: Address = location): RegExpMatchArray | null {
   if (ftype && ftype !== 'create') return null;
   return match;
 }
-/** 空间页里由映间整页接管的路径（原生空间子页切到这些路径时要整页跳转） */
-const SPACE_APP = new RegExp(`^/${LOC}(\\d+)(?:/(video|upload/video|dynamic|upload))?/?$`);
+/** 空间页里由映间整页接管的路径（原生空间子页切到这些路径时要整页跳转，保留原生收藏夹等除外） */
+const SPACE_APP = new RegExp(`^/${LOC}(\\d+)(?:/(video|upload/(?:video|opus|article|audio)|dynamic|article|opus|audio|upload))?/?$`);
 export const isSpaceAppPath = (loc: Address = location): boolean => host('space.bilibili.com')(loc) && SPACE_APP.test(loc.pathname);
 
+const DETAIL = new RegExp(`^/${LOC}(opus/\\d|read/cv\\d|bangumi/play/(?:ep|ss)\\d)`);
 /** 详情页：返回类型，不是详情页返回 null */
 export function detailKind(loc: Address = location): DetailKind | null {
   const p = loc.pathname;
   if (host('t.bilibili.com')(loc) && /^\/\d+\/?$/.test(p)) return 'dyn';
   if (!WWW(loc)) return null;
-  const m = p.match(new RegExp(`^/${LOC}(opus/\\d|read/cv\\d|bangumi/play/(?:ep|ss)\\d)`));
+  const m = p.match(DETAIL);
   return m ? (m[1].startsWith('opus') ? 'opus' : m[1].startsWith('read') ? 'read' : 'bangumi') : null;
 }
 

@@ -3,7 +3,7 @@ import { toast } from './controls';
 import { fmtAgo, fmtDuration, h, icon, ICONS } from '../dom';
 import { uiReducedMotion as reducedMotion } from '../motion';
 import type { FilterRuntime } from '../filter-runtime';
-import { targetsVideoDock } from './modal-focus';
+import { containModalFocus } from './modal-focus';
 import { targetOfLater } from '../filter-targets';
 
 /**
@@ -34,7 +34,8 @@ export function createLaterDrawer(toastRoot: () => HTMLElement, filter?: FilterR
   const el = h('div', { class: 'dw', hidden: '' }, scrim, panel);
 
   const away = WIDTH + 24;
-  let x = away, v = 0, target = away, raf = 0, isOpen = false, returnTo: HTMLElement | null = null, loaded = false;
+  let x = away, v = 0, target = away, raf = 0, isOpen = false;
+  let stopFocus: (() => void) | null = null;
   const reduced = reducedMotion;
   const paint = () => {
     panel.style.transform = `translateX(${x}px)`;
@@ -144,57 +145,97 @@ export function createLaterDrawer(toastRoot: () => HTMLElement, filter?: FilterR
   }
   async function refresh(): Promise<void> {
     const current = ++generation;
-    tools.hidden = true;
-    count.textContent = '';
-    body.replaceChildren(...Array.from({ length: 5 }, () => h('div', { class: 'dw-item sk' }, h('span', { class: 'dw-cover' }), h('span', { class: 'dw-meta' }, h('span', { class: 'line' }), h('span', { class: 'line short' })))));
+    if (raw === null) {
+      tools.hidden = true;
+      count.textContent = '';
+      body.replaceChildren(...Array.from({ length: 5 }, () => h('div', { class: 'dw-item sk' }, h('span', { class: 'dw-cover' }), h('span', { class: 'dw-meta' }, h('span', { class: 'line' }), h('span', { class: 'line short' })))));
+    }
     try {
       const list = await watchLater();
       if (current !== generation) return;
-      raw = list; render(raw); loaded = true;
+      raw = list; render(raw);
     } catch {
       if (current !== generation) return;
-      body.replaceChildren(h('div', { class: 'dw-empty' }, h('p', {}, '加载失败'), h('button', { type: 'button', class: 'ghost', onclick: () => refresh() }, '重试')));
+      if (raw !== null) toast(toastRoot(), '刷新稍后再看失败，已保留当前列表');
+      else body.replaceChildren(h('div', { class: 'dw-empty' }, h('p', {}, '加载失败'), h('button', { type: 'button', class: 'ghost', onclick: () => refresh() }, '重试')));
     }
   }
   filter?.onChange(() => { if (raw !== null) render(raw); });
+
+  let drag: { x0: number; xs: number; pointerId: number; samples: { x: number; t: number }[] } | null = null;
+  const onBlur = () => end();
+  const clearDrag = () => {
+    if (!drag) return;
+    const pid = drag.pointerId;
+    drag = null;
+    panel.classList.remove('dragging');
+    removeEventListener('blur', onBlur);
+    try { if (head.hasPointerCapture(pid)) head.releasePointerCapture(pid); } catch {}
+  };
 
   function open(): void {
     if (isOpen) return;
     isOpen = true;
     el.style.pointerEvents = '';
-    returnTo = ((el.getRootNode() as ShadowRoot).activeElement as HTMLElement | null) ?? null;
     el.hidden = false; paint();
+    stopFocus = containModalFocus(el, panel, () => {
+      const cp = (el.getRootNode() as ShadowRoot).querySelector('.cp[data-open="true"]');
+      if (!cp) close();
+    });
     glide(0);
     panel.focus({ preventScroll: true });
-    void loaded; refresh();
+    void refresh();
   }
   function close(): void {
     if (!isOpen) return;
     isOpen = false;
+    clearDrag();
     el.style.pointerEvents = 'none';
+    stopFocus?.();
+    stopFocus = null;
     glide(away);
-    returnTo?.focus?.({ preventScroll: true });
   }
 
-  // 拖动头部甩出
-  let drag: { x0: number; t0: number; xs: number; last: number; lt: number } | null = null;
+  // 拖动头部甩出（80ms 滑动窗口速度积分 + 惯性预测，防止瞬时采样毛刺与停顿误甩）
+  const pushSample = (xNow: number, tNow: number) => {
+    if (!drag) return;
+    drag.samples.push({ x: xNow, t: tNow });
+    const cutoff = tNow - 80;
+    while (drag.samples.length > 2 && drag.samples[0].t < cutoff) drag.samples.shift();
+  };
+  const dragVelocity = (now = performance.now()): number => {
+    if (!drag || drag.samples.length < 2) return 0;
+    const first = drag.samples[0], last = drag.samples[drag.samples.length - 1];
+    if (now - last.t > 80) return 0;
+    const dt = last.t - first.t;
+    return dt >= 4 ? ((last.x - first.x) / dt) * 1000 : 0;
+  };
   head.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('button')) return;
-    drag = { x0: e.clientX, t0: performance.now(), xs: x, last: e.clientX, lt: performance.now() };
-    head.setPointerCapture(e.pointerId); cancelAnimationFrame(raf); raf = 0; panel.classList.add('dragging');
+    if (e.button !== 0 || drag || (e.target as Element).closest('button')) return;
+    const tNow = e.timeStamp || performance.now();
+    drag = { x0: e.clientX, xs: x, pointerId: e.pointerId, samples: [{ x: e.clientX, t: tNow }] };
+    addEventListener('blur', onBlur);
+    try { head.setPointerCapture(e.pointerId); } catch {}
+    cancelAnimationFrame(raf); raf = 0; panel.classList.add('dragging');
   });
   head.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const now = e.timeStamp || performance.now();
     const dx = e.clientX - drag.x0;
     x = Math.max(dx < 0 ? dx * 0.15 : 0, drag.xs + dx); // 往里拖有阻尼
-    v = (e.clientX - drag.last) / Math.max(1, performance.now() - drag.lt) * 1000;
-    drag.last = e.clientX; drag.lt = performance.now();
+    pushSample(e.clientX, now);
+    v = dragVelocity(now);
     paint();
   });
-  const end = () => {
+  const end = (e?: PointerEvent) => {
     if (!drag) return;
-    drag = null; panel.classList.remove('dragging');
-    if (x > WIDTH * 0.38 || v > 600) close(); else glide(0);
+    if (e && e.pointerId !== drag.pointerId) return;
+    const vel = dragVelocity(e?.timeStamp || performance.now());
+    clearDrag();
+    if (!isOpen) return;
+    v = vel;
+    const projected = x + vel * 0.14;
+    if (x > WIDTH * 0.38 || vel > 480 || (vel > 120 && projected > WIDTH * 0.36)) close(); else glide(0);
   };
   head.addEventListener('pointerup', end);
   head.addEventListener('pointercancel', end);
@@ -202,19 +243,5 @@ export function createLaterDrawer(toastRoot: () => HTMLElement, filter?: FilterR
   el.addEventListener('wheel', (e) => { if (!(e.target as Element).closest('.dw-body')) e.preventDefault(); }, { passive: false });
   closeBtn.addEventListener('click', close);
   scrim.addEventListener('click', close);
-  el.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-      const f = [...panel.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),select,input')].filter(node => node.getClientRects().length);
-      if (!f.length) return;
-      const active = (el.getRootNode() as ShadowRoot).activeElement;
-      if (e.shiftKey && (active === f[0] || active === panel)) { e.preventDefault(); f[f.length - 1].focus(); }
-      else if (!e.shiftKey && active === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
-    }
-  });
-  addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !isOpen || el.inert || document.fullscreenElement || targetsVideoDock(e)) return;
-    const cp = (el.getRootNode() as ShadowRoot).querySelector('.cp[data-open="true"]');
-    if (!cp) close();
-  }, true);
   return { el, open, close, refresh };
 }

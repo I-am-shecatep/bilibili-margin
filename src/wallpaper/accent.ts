@@ -21,9 +21,22 @@ function srgbLinear(c: number): number {
   return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
 }
 
+const SRGB_LIN = new Float64Array(256);
+for (let i = 0; i < 256; i++) SRGB_LIN[i] = srgbLinear(i);
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+
 export function relativeLuminance(rgb: [number, number, number]): number {
-  return 0.2126 * srgbLinear(rgb[0]) + 0.7152 * srgbLinear(rgb[1]) + 0.0722 * srgbLinear(rgb[2]);
+  const lin = (c: number) => {
+    const ic = clamp(Math.round(c), 0, 255);
+    return SRGB_LIN[ic];
+  };
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
 }
+
+const lumRgb = (r: number, g: number, b: number) => 0.2126 * SRGB_LIN[r] + 0.7152 * SRGB_LIN[g] + 0.0722 * SRGB_LIN[b];
+const LUM_LIGHT = lumRgb(0xf5, 0xf4, 0xf1);
+const LUM_DARK = lumRgb(0x1a, 0x1a, 0x1c);
+const LUM_INK = lumRgb(0x11, 0x11, 0x12);
 
 export function contrastRatio(a: string, b: string): number {
   const l1 = relativeLuminance(hexToRgb(a));
@@ -47,6 +60,15 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   return [h * 360, s, l];
 }
 
+function hslChannel(p: number, q: number, t: number): number {
+  if (t < 0) t += 1;
+  if (t > 1) t -= 1;
+  if (t < 1 / 6) return p + (q - p) * 6 * t;
+  if (t < 1 / 2) return q;
+  if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+  return p;
+}
+
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const hn = ((h % 360) + 360) % 360 / 360;
   if (s <= 0) {
@@ -55,39 +77,39 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   }
   const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
   const p = 2 * l - q;
-  const hue = (t: number) => {
-    let x = t;
-    if (x < 0) x += 1;
-    if (x > 1) x -= 1;
-    if (x < 1 / 6) return p + (q - p) * 6 * x;
-    if (x < 1 / 2) return q;
-    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
-    return p;
-  };
   return [
-    Math.round(hue(hn + 1 / 3) * 255),
-    Math.round(hue(hn) * 255),
-    Math.round(hue(hn - 1 / 3) * 255),
+    Math.round(hslChannel(p, q, hn + 1 / 3) * 255),
+    Math.round(hslChannel(p, q, hn) * 255),
+    Math.round(hslChannel(p, q, hn - 1 / 3) * 255),
   ];
 }
 
 /** 保持色相和饱和度，通过二分亮度把颜色钳位到目标对比度（≥ targetRatio）。 */
-function tuneForContrast(h: number, s: number, baseL: number, bgHex: string, targetRatio: number, darker: boolean): string {
+function tuneForContrastLum(h: number, s: number, baseL: number, bgLum: number, targetRatio: number, darker: boolean): string {
+  const hn = ((h % 360) + 360) % 360 / 360;
   let lo = darker ? 0.14 : baseL;
   let hi = darker ? baseL : 0.88;
-  let best = rgbToHex(...hslToRgb(h, s, darker ? 0.24 : 0.78));
+  const defL = darker ? 0.24 : 0.78;
+  const dq = defL < 0.5 ? defL * (1 + s) : defL + s - defL * s, dp = 2 * defL - dq;
+  let br = (hslChannel(dp, dq, hn + 1 / 3) * 255 + 0.5) | 0;
+  let bg = (hslChannel(dp, dq, hn) * 255 + 0.5) | 0;
+  let bb = (hslChannel(dp, dq, hn - 1 / 3) * 255 + 0.5) | 0;
   for (let i = 0; i < 16; i++) {
-    const mid = (lo + hi) / 2;
-    const hex = rgbToHex(...hslToRgb(h, s, mid));
-    const ok = contrastRatio(hex, bgHex) >= targetRatio;
-    if (ok) {
-      best = hex;
+    const mid = (lo + hi) * 0.5;
+    const q = mid < 0.5 ? mid * (1 + s) : mid + s - mid * s, p = 2 * mid - q;
+    const cr = (hslChannel(p, q, hn + 1 / 3) * 255 + 0.5) | 0;
+    const cg = (hslChannel(p, q, hn) * 255 + 0.5) | 0;
+    const cb = (hslChannel(p, q, hn - 1 / 3) * 255 + 0.5) | 0;
+    const l = lumRgb(cr, cg, cb);
+    const ratio = ((l > bgLum ? l : bgLum) + 0.05) / ((l < bgLum ? l : bgLum) + 0.05);
+    if (ratio >= targetRatio) {
+      br = cr; bg = cg; bb = cb;
       if (darker) lo = mid; else hi = mid;
     } else {
       if (darker) hi = mid; else lo = mid;
     }
   }
-  return best;
+  return `#${HEX[br]}${HEX[bg]}${HEX[bb]}`;
 }
 
 /**
@@ -100,18 +122,26 @@ export function buildWallpaperAccent(rgb: [number, number, number]): WallpaperAc
 
   // 保留真实鲜活度：高明度色相（金黄/亮绿/青蓝）不再被硬压成暗泥色，按钮字由 pickAccentForeground 自动选深墨字
   const targetL = clamp(rawL, 0.44, 0.62);
-  let primary = rgbToHex(...hslToRgb(h, s, targetL));
+  const [pr, pg, pb] = hslToRgb(h, s, targetL);
+  const pLum = lumRgb(pr, pg, pb);
+  const darkFg = (pLum + 0.05) / 0.0545 > 1.05 / (pLum + 0.05);
+  const fgLum = darkFg ? LUM_INK : 1;
+  const cr = ((pLum > fgLum ? pLum : fgLum) + 0.05) / ((pLum < fgLum ? pLum : fgLum) + 0.05);
+  let primary = cr < 4.55
+    ? (darkFg ? tuneForContrastLum(h, s, targetL, LUM_INK, 4.6, false) : tuneForContrastLum(h, s, targetL, 1, 4.55, true))
+    : `#${HEX[pr]}${HEX[pg]}${HEX[pb]}`;
+  // Preserve exact foreground check consistency for boundary luminance values
   const bestFg = pickAccentForeground(primary);
   if (contrastRatio(primary, bestFg) < 4.55) {
     primary = bestFg === '#111112'
-      ? tuneForContrast(h, s, targetL, '#111112', 4.6, false)
-      : tuneForContrast(h, s, targetL, '#ffffff', 4.55, true);
+      ? tuneForContrastLum(h, s, targetL, LUM_INK, 4.6, false)
+      : tuneForContrastLum(h, s, targetL, 1, 4.55, true);
   }
 
   // 浅色主题强调文字：在 #f5f4f1 画布上对比度 ≥ 4.65:1
-  const lightText = tuneForContrast(h, clamp(s, 0.36, 0.86), 0.50, '#f5f4f1', 4.65, true);
+  const lightText = tuneForContrastLum(h, clamp(s, 0.36, 0.86), 0.50, LUM_LIGHT, 4.65, true);
   // 暗色主题强调文字：在 #1a1a1c 卡片表面上对比度 ≥ 4.8:1
-  const darkText = tuneForContrast(h, clamp(s * 0.96, 0.36, 0.84), 0.56, '#1a1a1c', 4.8, false);
+  const darkText = tuneForContrastLum(h, clamp(s * 0.96, 0.36, 0.84), 0.56, LUM_DARK, 4.8, false);
   return [primary, lightText, darkText];
 }
 

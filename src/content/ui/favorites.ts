@@ -1,7 +1,7 @@
 import { type BiliId } from '../../shared/json';
 import { collectedFolders, createFolder, deleteFolder, folderPlayUrl, folderUrl, folderVideos, followedMedia, folders, seasonVideos, type Folder, type FollowMedia } from '../api/fav';
 import { videoCard, skeleton, cardData } from './card';
-import { h, icon, ICONS } from '../dom';
+import { h, icon, ICONS, revealInContainer } from '../dom';
 import { glassFolder, type GFFile, type GlassFolderApi } from './glass-folder';
 import type { ArtPreset } from './folder-art';
 import type { Video } from '../api/feed';
@@ -388,9 +388,9 @@ export function createFavorites(onRender: (grid: HTMLElement) => void, direct: (
       appearDelay: i < 3 ? i * 40 : 0,
       onOpenChange: (o) => { if (o) open(f); },
       direct,
-      onDirect: () => { open(f); requestAnimationFrame(() => crumb.scrollIntoView({ behavior: 'smooth', block: 'start' })); },
+      onDirect: () => { open(f); requestAnimationFrame(() => revealInContainer(crumb, sheet.body, { block: 'start', smooth: true })); },
       menu: [
-        { label: '查看全部视频', onSelect: () => { open(f); crumb.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+        { label: '查看全部视频', onSelect: () => { open(f); revealInContainer(crumb, sheet.body, { block: 'start', smooth: true }); } },
         { label: '在 B 站打开', onSelect: () => openBili(folderUrl(f)) },
         ...(f.isDefault || f.kind ? [] : [{ label: '删除收藏夹', danger: true, onSelect: () => remove(f) }]),
       ],

@@ -25,6 +25,7 @@ export function createScrollRuler(backTop?: HTMLButtonElement): HTMLElement {
   const { signal } = lifetime;
   const measure = () => { max = document.documentElement.scrollHeight - innerHeight; };
   const ro = new ResizeObserver(() => measure());
+  ro.observe(document.documentElement);
   const watchBody = () => { if (document.body) ro.observe(document.body); else bodyFrame = requestAnimationFrame(watchBody); };
   watchBody();
   addEventListener('resize', measure, { passive: true, signal });
@@ -42,8 +43,8 @@ export function createScrollRuler(backTop?: HTMLButtonElement): HTMLElement {
     raf = requestAnimationFrame(tick);
   };
   const update = (top: number) => {
-    // 搜索结果可溢出固定高度的 body；列表增长时 body 的 ResizeObserver 不一定触发。
     if (backTop) {
+      // 搜索列表可以溢出固定高度的 body，此时 ResizeObserver 看不到滚动范围变化。
       measure();
       const hidden = top < innerHeight;
       if (backTop.hidden !== hidden) backTop.hidden = hidden;
