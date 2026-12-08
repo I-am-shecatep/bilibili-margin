@@ -459,6 +459,7 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   .app { --g: 18px; }
   .top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; }
   .brand small { display: none; }
+  .home .top .acts, .home .top .et { gap: 6px; }
 }
 @media (max-width: 560px) {
   .app { --g: 12px; }

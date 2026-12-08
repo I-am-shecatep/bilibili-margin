@@ -54,29 +54,15 @@ const textOf = (el: Element, selector?: string): string => {
   return (el.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
 };
 
-interface CachedCard {
-  rule: NativeRule;
-  title: string;
-  href: string;
-  target: FilterTarget;
-}
-
-const cardTargetCache = new WeakMap<object, CachedCard>();
-
 function targetOfNative(el: Element, rule: NativeRule): FilterTarget | null {
   const title = textOf(el, rule.title);
   if (!title) return null; // 标题都读不到就不猜
   const videoHref = el.querySelector<HTMLAnchorElement>('a[href*="/video/"]')?.href ?? '';
-  const hit = cardTargetCache.get(el);
-  if (hit && hit.rule === rule && hit.title === title && hit.href === videoHref) {
-    hit.target.tags = cachedTags(hit.target.bvid);
-    return hit.target;
-  }
   const author = textOf(el, rule.author) || null;
   const space = el.querySelector<HTMLAnchorElement>('a[href*="space.bilibili.com/"]')?.href;
   const mid = space?.match(/space\.bilibili\.com\/(?:\d+\/)?(\d+)/)?.[1];
   const bvid = /\/video\/(BV[0-9A-Za-z]+)/.exec(videoHref)?.[1];
-  const target: FilterTarget = {
+  return {
     title,
     author,
     mid: mid ?? null,
@@ -85,8 +71,6 @@ function targetOfNative(el: Element, rule: NativeRule): FilterTarget | null {
     bvid,
     tags: cachedTags(bvid),
   };
-  cardTargetCache.set(el, { rule, title, href: videoHref, target });
-  return target;
 }
 
 const hasFilters = (s: Settings): boolean =>
