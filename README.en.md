@@ -18,6 +18,7 @@
 
 <p>
   <a href="https://github.com/jiuyang5354/bilibili-margin/releases/latest">Download</a> ·
+  <a href="https://gitee.com/jiuyang5354/bilibili-margin">Gitee mirror</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
   <a href="#faq">FAQ</a> ·
@@ -56,14 +57,14 @@ Screenshots illustrate the main interfaces; details may differ in the current ve
 
 ## Quick start
 
-1. Download [`margin.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin.zip) from the [latest release](https://github.com/jiuyang5354/bilibili-margin/releases/latest) and extract it to a permanent folder.
+1. Download [`margin.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin.zip) from the [latest release](https://github.com/jiuyang5354/bilibili-margin/releases/latest) (or [Gitee Releases](https://gitee.com/jiuyang5354/bilibili-margin/releases) in mainland China) and extract it to a permanent folder.
 2. Open `edge://extensions` or `chrome://extensions` and enable **Developer mode**.
 3. Select **Load unpacked** and choose the folder containing `manifest.json`.
 4. Open or refresh [Bilibili](https://www.bilibili.com/).
 
 To update a manual installation, replace the extracted files, click **Reload** on the extension management page, then refresh Bilibili. See the [changelog](CHANGELOG.en.md) for release details.
 
-**Firefox (140+)**: [install from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/%E6%98%A0%E9%97%B4-margin/) (recommended; permanent, auto-updating). Fallback: download [`margin-firefox.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin-firefox.zip) (direct link, always the latest), open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the zip; temporary add-ons are removed when Firefox restarts.
+**Firefox (140+)**: [install from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/%E6%98%A0%E9%97%B4-margin/) (recommended; permanent, auto-updating). Fallback: download [`margin-firefox.zip`](https://github.com/jiuyang5354/bilibili-margin/releases/latest/download/margin-firefox.zip) (direct link, always the latest; also mirrored on [Gitee Releases](https://gitee.com/jiuyang5354/bilibili-margin/releases)), open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the zip; temporary add-ons are removed when Firefox restarts.
 
 Other Chromium browsers (Brave, Opera, Vivaldi, Arc and others) can follow the Chrome steps but are not individually tested. Safari is not supported yet.
 

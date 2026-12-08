@@ -112,3 +112,60 @@ jobs:
           npx --yes web-ext@8 sign --source-dir dist-firefox --channel listed \
             --upload-source-code margin-source.zip --approval-timeout 0 \
             --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --artifacts-dir web-ext-artifacts
+      - name: Publish to Gitee Releases
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_REPO: ${{ secrets.GITEE_REPO || vars.GITEE_REPO }}
+          GITEE_OWNER: ${{ secrets.GITEE_OWNER || vars.GITEE_OWNER }}
+          RELEASE_NAME: ${{ needs.build.outputs.release_name }}
+        run: |
+          trim() {
+            local v="$1"
+            v="${v#"${v%%[![:space:]]*}"}"
+            v="${v%"${v##*[![:space:]]}"}"
+            printf '%s' "$v"
+          }
+          GITEE_TOKEN="$(trim "$GITEE_TOKEN")"
+          GITEE_REPO="$(trim "$GITEE_REPO")"
+          GITEE_OWNER="$(trim "$GITEE_OWNER")"
+          export GITEE_TOKEN GITEE_REPO GITEE_OWNER
+
+          if [[ -z "$GITEE_TOKEN" || -z "$GITEE_REPO" ]]; then
+            echo 'Gitee credentials are incomplete; skipping submission.'
+            exit 0
+          fi
+
+          repo_spec="$(node --input-type=module -e '
+            import { parseGiteeRepo } from "./scripts/gitee-publish.mjs";
+            const parsed = parseGiteeRepo(process.env);
+            if (!parsed) process.exit(2);
+            process.stdout.write(`${parsed.owner}/${parsed.repo}`);
+          ')"
+
+          if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+            git fetch --unshallow origin
+          fi
+          git fetch origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" --force
+
+          askpass="$(mktemp)"
+          trap 'rm -f "$askpass"' EXIT
+          printf '%s\n' \
+            '#!/bin/sh' \
+            'case "$1" in' \
+            '  *Username*|*username*) printf "%s\n" "oauth2" ;;' \
+            '  *) printf "%s\n" "$GITEE_TOKEN" ;;' \
+            'esac' >"$askpass"
+          chmod 700 "$askpass"
+
+          if ! GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 \
+            git -c credential.helper= push "https://oauth2@gitee.com/${repo_spec}.git" "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"; then
+            echo "Failed to push tag ${GITHUB_REF_NAME} to Gitee (${repo_spec})." >&2
+            exit 1
+          fi
+
+          node scripts/gitee-publish.mjs \
+            --tag "$GITHUB_REF_NAME" \
+            --name "${RELEASE_NAME:-$GITHUB_REF_NAME}" \
+            --notes-file release-notes.md \
+            --files margin.zip,margin-firefox.zip \
+            --target "$GITHUB_SHA"
