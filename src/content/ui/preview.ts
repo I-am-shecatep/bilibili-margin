@@ -41,9 +41,14 @@ export function attachPreview(container: HTMLElement, enabled: () => boolean): (
     const { signal } = activeEvents;
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); }, { signal });
     document.addEventListener('margin:modal-open', stop, { signal });
+    if (card instanceof Element) {
+      const mo = new MutationObserver(() => { if (!card.isConnected || card.hasAttribute('data-margin-filtered')) stop(); });
+      mo.observe(card, { attributes: true, attributeFilter: ['data-margin-filtered'] });
+      signal.addEventListener('abort', () => mo.disconnect(), { once: true });
+    }
     const current = generation;
     timer = window.setTimeout(async () => {
-      if (current !== generation || !enabled() || document.hidden || !cover.isConnected) return;
+      if (current !== generation || !enabled() || document.hidden || !cover.isConnected || (card instanceof Element && card.hasAttribute('data-margin-filtered'))) return;
       const cid = v?.cid || await cidOf(bvid);
       if (!cid || current !== generation || !enabled() || document.hidden || !cover.isConnected) return;
       const url = await previewUrl(bvid, cid);
@@ -51,7 +56,10 @@ export function attachPreview(container: HTMLElement, enabled: () => boolean): (
       const video = h('video', { muted: true, playsinline: true, loop: true, preload: 'auto', class: 'pv' }) as HTMLVideoElement;
       video.muted = true;
       const bar = h('span', { class: 'pv-bar' });
-      video.addEventListener('timeupdate', () => { if (video.duration) bar.style.transform = `scaleX(${video.currentTime / video.duration})`; }, { signal });
+      video.addEventListener('timeupdate', () => {
+        if (!cover.isConnected || document.hidden || (card instanceof Element && card.hasAttribute('data-margin-filtered'))) { stop(); return; }
+        if (video.duration) bar.style.transform = `scaleX(${video.currentTime / video.duration})`;
+      }, { signal });
       video.addEventListener('playing', () => cover.classList.add('playing'), { once: true, signal });
       video.addEventListener('error', () => { invalidatePreview(bvid, cid); if (active?.video === video) stop(); }, { once: true, signal });
       video.src = url;

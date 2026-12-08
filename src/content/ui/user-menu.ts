@@ -3,6 +3,7 @@ import { loadSettings, onSettingsChange, type Settings } from '../../shared/sett
 import { account, accountStat, dynamicUpdates, logout, resetDynamicBaseline, unreadTotal, type Account } from '../api/account';
 import { fmtCount, h, icon, ICONS, setMarkup } from '../dom';
 import { onUiMotionChange, uiReducedMotion as reducedMotion } from '../motion';
+import { inSafeTriangle } from './safe-triangle';
 import { LANYARD_STEP_MS, LanyardClock, lanyardCardBounds, lanyardEase, type LanyardBounds } from './user-menu-motion';
 
 /**
@@ -92,7 +93,41 @@ export function createUserMenu(a: Account): HTMLElement {
   return wrap;
 }
 
+let umPropsRegistered = false;
+function registerUmProps(): void {
+  if (umPropsRegistered) return;
+  umPropsRegistered = true;
+  if (typeof CSS !== 'undefined' && typeof CSS.registerProperty === 'function') {
+    for (const name of ['--mx', '--my']) {
+      try { CSS.registerProperty({ name, syntax: '*', inherits: false, initialValue: '50%' }); } catch { /* ignore */ }
+    }
+  }
+}
+
+const beadSprites = new Map<boolean, HTMLCanvasElement>();
+function getBeadSprite(dark: boolean): HTMLCanvasElement | null {
+  let c = beadSprites.get(dark);
+  if (c) return c;
+  c = document.createElement('canvas');
+  const scale = 2, r = 3.2, pad = 3, size = Math.ceil((r + pad) * 2);
+  c.width = size * scale; c.height = size * scale;
+  const sctx = c.getContext('2d');
+  if (!sctx) return null;
+  sctx.scale(scale, scale);
+  const cx = size / 2, cy = size / 2;
+  sctx.beginPath(); sctx.arc(cx + 0.6, cy + 1.2, r, 0, Math.PI * 2);
+  sctx.fillStyle = 'rgba(0,0,0,.18)'; sctx.fill();
+  const g = sctx.createRadialGradient(cx - 0.7, cy - 0.8, 0.2, cx, cy, r);
+  if (dark) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#c9ccd2'); g.addColorStop(1, '#6d7178'); }
+  else { g.addColorStop(0, '#fafbfc'); g.addColorStop(0.45, '#a9adb4'); g.addColorStop(1, '#4f535a'); }
+  sctx.beginPath(); sctx.arc(cx, cy, r, 0, Math.PI * 2);
+  sctx.fillStyle = g; sctx.fill();
+  beadSprites.set(dark, c);
+  return c;
+}
+
 function mountCard(a: Account, wrap: HTMLElement, trigger: HTMLElement, face: (px: number) => string): void {
+  registerUmProps();
   /* ── 卡面 ───────────────────────────────────────── */
   const space = `https://space.bilibili.com/${a.mid}`;
   const n = (v: string) => h('b', {}, v);
@@ -311,12 +346,19 @@ function mountCard(a: Account, wrap: HTMLElement, trigger: HTMLElement, face: (p
     for (let i = 1; i < rendered.length; i++) ctx.lineTo(rendered[i].x, rendered[i].y);
     ctx.strokeStyle = dark ? 'rgba(200,204,210,.55)' : 'rgba(90,94,100,.6)'; ctx.lineWidth = 0.8; ctx.stroke();
     // 珠子
-    for (const b of beads) {
-      ctx.beginPath(); ctx.arc(b.x + 0.6, b.y + 1.2, BEAD_R, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
-      const g = ctx.createRadialGradient(b.x - 0.7, b.y - 0.8, 0.2, b.x, b.y, BEAD_R);
-      if (dark) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#c9ccd2'); g.addColorStop(1, '#6d7178'); }
-      else { g.addColorStop(0, '#fafbfc'); g.addColorStop(0.45, '#a9adb4'); g.addColorStop(1, '#4f535a'); }
-      ctx.beginPath(); ctx.arc(b.x, b.y, BEAD_R, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+    const sprite = getBeadSprite(dark);
+    if (sprite) {
+      const half = sprite.width / 4; // 2x DPI backing -> CSS radius half-box
+      const size = half * 2;
+      for (const b of beads) ctx.drawImage(sprite, b.x - half, b.y - half, size, size);
+    } else {
+      for (const b of beads) {
+        ctx.beginPath(); ctx.arc(b.x + 0.6, b.y + 1.2, BEAD_R, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
+        const g = ctx.createRadialGradient(b.x - 0.7, b.y - 0.8, 0.2, b.x, b.y, BEAD_R);
+        if (dark) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#c9ccd2'); g.addColorStop(1, '#6d7178'); }
+        else { g.addColorStop(0, '#fafbfc'); g.addColorStop(0.45, '#a9adb4'); g.addColorStop(1, '#4f535a'); }
+        ctx.beginPath(); ctx.arc(b.x, b.y, BEAD_R, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+      }
     }
     // 末端扣环：穿过工牌的孔
     ctx.save(); ctx.translate(last.x, last.y);
@@ -415,14 +457,14 @@ function mountCard(a: Account, wrap: HTMLElement, trigger: HTMLElement, face: (p
   /* ── 指针 ──────────────────────────────────────── */
   const pos = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
   card.addEventListener('pointerdown', (e) => {
-    if ((e.target as HTMLElement).closest('a, button')) return;
+    if (e.button !== 0 || dragging || (e.target as HTMLElement).closest('a, button')) return;
     pendingMove = null;
     overControl = false;
     e.preventDefault();
     if (stage.classList.contains('idcl-fixed')) { downPos = pos(e); tapDown = true; return; }
     dragging = true; dragPointerId = e.pointerId; wake();
     if (!interacted) { interacted = true; hint.classList.add('idcl-hint-hidden'); localStorage.setItem(HINT_KEY, '1'); }
-    card.setPointerCapture(e.pointerId);
+    try { card.setPointerCapture(e.pointerId); } catch {}
     // 记住抓的位置相对绳端的偏移，免得一按下卡片顶端就跳到鼠标处（原组件会跳）
     const raw = pos(e), last = rendered[rendered.length - 1];
     grab = { x: raw.x - last.x, y: raw.y - last.y };
@@ -431,12 +473,26 @@ function mountCard(a: Account, wrap: HTMLElement, trigger: HTMLElement, face: (p
     lastPointerTime = e.timeStamp;
     velocity.x = velocity.y = 0;
   });
-  // 是否还在「头像 + 绳子 + 卡片」范围里：卡片会甩到鼠标下面又甩走，用 pointerleave 判断会误收
+  let lastTriggerPoint = { x: 0, y: 0 };
+  // 是否还在「头像 + 安全三角走廊 + 绳子 + 卡片」范围里：防止斜向滑向卡片时过早收起
   const inside = (x: number, y: number) => {
     const pad = 16;
     const hit = (r: LanyardBounds) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
     if (triggerBoundsDirty) { triggerBounds = trigger.getBoundingClientRect(); triggerBoundsDirty = false; }
-    if (hit(triggerBounds) || hit(cardBounds)) return true;
+    if (hit(triggerBounds)) {
+      lastTriggerPoint = { x, y };
+      return true;
+    }
+    if (hit(cardBounds)) return true;
+    if (cardBounds && cardBounds.right > cardBounds.left) {
+      const topY = Math.max(anchor.y + 4, cardBounds.top);
+      const apex = lastTriggerPoint.x >= triggerBounds.left - pad && lastTriggerPoint.x <= triggerBounds.right + pad
+        ? lastTriggerPoint
+        : { x: anchor.x, y: triggerBounds.top };
+      if (y >= apex.y && y <= topY + 24 && inSafeTriangle({ x, y }, apex, { x: cardBounds.left - 24, y: topY }, { x: cardBounds.right + 24, y: topY })) {
+        return true;
+      }
+    }
     let l = anchor.x, r = anchor.x, t = anchor.y, b = anchor.y;
     for (const p of rendered) { l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y); }
     return x >= l - 28 && x <= r + 28 && y >= t - 28 && y <= b + 4;
@@ -563,8 +619,9 @@ function mountCard(a: Account, wrap: HTMLElement, trigger: HTMLElement, face: (p
     addEventListener('pointerup', onUp);
     addEventListener('pointercancel', onOut);
     addEventListener('resize', resize); addEventListener('resize', wake);
-    addEventListener('scroll', onScroll, true);
+    addEventListener('scroll', onScroll, { capture: true, passive: true });
     addEventListener('blur', onOut);
+    addEventListener('keydown', esc);
     document.addEventListener('visibilitychange', onVisibility);
     cancelAnimationFrame(raf); raf = 0; still = 0;
     openDragCards.add(syncDragMode);
@@ -604,6 +661,7 @@ function mountCard(a: Account, wrap: HTMLElement, trigger: HTMLElement, face: (p
       removeEventListener('resize', resize); removeEventListener('resize', wake);
       removeEventListener('scroll', onScroll, true);
       removeEventListener('blur', onOut);
+      removeEventListener('keydown', esc);
       document.removeEventListener('visibilitychange', onVisibility);
     }, 220);
   };
@@ -613,7 +671,11 @@ function mountCard(a: Account, wrap: HTMLElement, trigger: HTMLElement, face: (p
   wrap.addEventListener('pointerleave', () => { if (!isOpen) clearTimeout(t); });
   wrap.addEventListener('focusin', open);
   card.addEventListener('focusout', (e) => { if (!card.contains((e as FocusEvent).relatedTarget as Node)) scheduleClose(); });
-  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && isOpen) { dragging = false; close(); trigger.focus(); } };
+  const esc = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && isOpen && !e.defaultPrevented && !e.isComposing) {
+      e.preventDefault(); e.stopPropagation(); dragging = false; close(); trigger.focus({ preventScroll: true });
+    }
+  };
   wrap.addEventListener('keydown', esc);
   card.addEventListener('keydown', esc);
 }

@@ -1,5 +1,5 @@
 import { readJson, positiveId, type BiliId } from '../../shared/json';
-import { csrf, getJSON, getWbi, https } from './http';
+import { csrf, getJSON, getWbi, https, nav } from './http';
 import { unread } from './msg';
 
 /** 顶栏用到的账号信息：等级、硬币、B 币、大会员 */
@@ -10,8 +10,7 @@ export interface Account {
 export interface AccountStat { following: number; follower: number; dynamic: number }
 
 export async function account(): Promise<Account | null> {
-  const r = await fetch('https://api.bilibili.com/x/web-interface/nav', { credentials: 'include' }).then(readJson).catch(() => null);
-  const d = r?.data;
+  const d = await nav().catch(() => null);
   const mid = positiveId(d?.mid);
   if (!d?.isLogin || !mid) return null;
   const lv = d.level_info ?? {};

@@ -51,10 +51,13 @@ try {
         }
         if (route === 'search') {
           await page.locator('#accent-fixture .vui_tabs--nav-item-active').hover();
-          // Glass controls use a sliding ::before pill rather than the native underline/button fill.
-          const expectedPill = accent === 'classic' ? (theme === 'light' ? 'rgba(255, 255, 255, 0.85)' : 'rgb(242, 245, 248)') : filled;
-          const expectedText = accent === 'classic' ? (theme === 'light' ? 'rgb(23, 29, 40)' : 'rgb(32, 38, 48)') : foreground;
-          for (const selector of ['.vui_tabs--nav', '.search-condition-row']) {
+          // Search filter pills stay neutral translucent glass unified with Home/Topbar regardless of accent.
+          const expectedText = theme === 'light' ? 'rgb(23, 29, 40)' : 'rgb(245, 247, 250)';
+          const expectedPills = {
+            '.vui_tabs--nav': theme === 'light' ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.15)',
+            '.search-condition-row': theme === 'light' ? 'rgba(255, 255, 255, 0.68)' : 'rgba(255, 255, 255, 0.11)',
+          };
+          for (const [selector, expectedPill] of Object.entries(expectedPills)) {
             const group = page.locator(`#accent-fixture ${selector}`);
             await group.waitFor();
             const actual = await group.evaluate(el => ({ pill: getComputedStyle(el, '::before').backgroundColor,

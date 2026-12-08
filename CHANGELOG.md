@@ -4,6 +4,17 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.44](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.44) · 2026-12-08
+
+### 新增
+
+- 聆听列表支持跨标签加歌（顶栏或 Alt+Q）、按 BV 号去重、列表循环、随机和单曲。切歌时主页面保持打开，视频、字幕和弹幕由同一原生播放器提供。
+
+### 改进
+
+- 纳入本地试用版的聆听卡片布局、壁纸独立音频窗口和场景渲染更新。
+- 更新搜索框、命令面板、固定导航和足迹的玻璃材质与动效，改善滚动、筛选和接口请求的性能。
+
 ## [v0.7.12](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.12) · 2026-12-07
 
 ### 新增

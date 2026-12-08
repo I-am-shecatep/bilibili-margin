@@ -94,6 +94,7 @@ export class MessageApp {
   }
   /** 上次刷新当前视图的时间：标签页切回来太久没刷就自动重拉（点赞/回复不刷新的反馈） */
   private shownAt = 0;
+  private lastReturnAt = 0;
   /** 当前通知流已加载页数（>1 表示用户点了「加载更多」在翻旧消息，被动刷新不清空列表） */
   private feedPage = 1;
   /** 已推过已读游标的视图：15 秒轮询会反复走 feed()，游标只推一次 */
@@ -154,8 +155,11 @@ export class MessageApp {
   /** 私信增量更新；通知被动刷新时保留已翻页或已滚动的列表。 */
   private async hardRefresh(mode: 'poll' | 'return' | 'manual'): Promise<void> {
     if (this.view === 'whisper') {
-      if (mode === 'poll' && Date.now() - this.shownAt < 10_000) return;
-      this.shownAt = Date.now();
+      const now = Date.now();
+      if (mode === 'poll' && now - this.shownAt < 10_000) return;
+      if (mode === 'return' && now - this.lastReturnAt < 3_000) return;
+      if (mode === 'return') this.lastReturnAt = now;
+      this.shownAt = now;
       await Promise.allSettled([this.refreshUnread(), this.refreshSessions?.(), this.refreshChat?.()]);
       return;
     }
@@ -497,6 +501,8 @@ export class MessageApp {
     const want = location.hash.match(/mid([1-9]\d*)$/)?.[1];
     // v0.49：会话分页（每页 20 个，滚到底自动加载下一页）+ 一键全部已读
     const models = this.visibleSessions = new Map<string, Session>();
+    const rowByTalker = new Map<string, HTMLElement>();
+    this.lastReturnAt = Date.now();
     let endTs = 0, more = true, busy = false, first = true;
     const sentinel = h('button', { class: 'wh-more', type: 'button' }, '加载更多会话');
     sentinel.addEventListener('click', () => page());
@@ -568,7 +574,12 @@ export class MessageApp {
         for (const s of rows) {
           const b = s.ts ? dayBucket(s.ts) : '';
           if (b && b !== bucket) { bucket = b; nodes.push(h('div', { class: 'wh-day' }, b)); }
-          const row = list.querySelector<HTMLElement>(`[data-talker="${s.talker}"]`) ?? this.sessionRow(s, chat, list);
+          const key = String(s.talker);
+          let row = rowByTalker.get(key);
+          if (!row) {
+            row = this.sessionRow(s, chat, list);
+            rowByTalker.set(key, row);
+          }
           row.querySelector('.wh-sl')!.textContent = s.last;
           row.querySelector('time')!.textContent = s.ts ? fmtAgo(s.ts) : '';
           const dot = row.querySelector('.wh-dot');
@@ -582,8 +593,8 @@ export class MessageApp {
         list.replaceChildren(...nodes);
         list.scrollTop = top;
         focused?.focus({ preventScroll: true });
-        if (target) (list.querySelector(`[data-talker="${target.talker}"]`) as HTMLElement)?.click();
-        this.hydrateSessions(ss, list, chat, gen);
+        if (target) rowByTalker.get(String(target.talker))?.click();
+        this.hydrateSessions(ss, rowByTalker, chat, gen);
         sentinel.textContent = '加载更多会话';
       } catch (e) {
         if (gen === this.gen) {
@@ -618,12 +629,12 @@ export class MessageApp {
     return b;
   }
 
-  private hydrateSessions(ss: Session[], list: HTMLElement, chat: HTMLElement, gen: number): void {
+  private hydrateSessions(ss: Session[], rowByTalker: Map<string, HTMLElement>, chat: HTMLElement, gen: number): void {
     void fillPeople(ss, () => {
-      if (gen !== this.gen || !list.isConnected) return;
+      if (gen !== this.gen || !this.pane.isConnected) return;
       for (const s of ss) {
-        const p = s.person, row = list.querySelector<HTMLElement>(`[data-talker="${s.talker}"]`);
-        if (!p?.name || !row) continue;
+        const p = s.person, row = rowByTalker.get(String(s.talker));
+        if (!p?.name || !row || !row.isConnected) continue;
         const label = row.querySelector('b'); if (label && label.textContent !== p.name) label.textContent = p.name;
         if (p.face) {
           const face = row.querySelector('.ms-face'), src = `${p.face}@80w_80h_1c.webp`;
@@ -695,7 +706,24 @@ export class MessageApp {
     chat.replaceChildren(
       h('header', { class: 'wh-head' }, h('a', { href: `https://space.bilibili.com/${s.talker}`, target: '_blank', rel: 'noopener' }, name), h('span', { class: 'eyebrow' }, `UID ${s.talker}`), remove),
       log, composer.el);
+    let renderedSig = '';
     const paint = (list: Msg[], bottom = false) => {
+      const sig = list.map((m) => `${m.key}:${m.type}:${m.pendingKey ? 1 : 0}:${m.text.length}`).join('|');
+      if (sig === renderedSig && log.children.length === list.length && !bottom) {
+        for (let i = 0; i < list.length; i++) {
+          const row = log.children[i] as HTMLElement | undefined;
+          const m = list[i];
+          if (!row) continue;
+          const tEl = row.querySelector('time');
+          const nextTime = m.pendingKey ? '已发送，等待同步' : fmtAgo(m.ts);
+          if (tEl && tEl.textContent !== nextTime) tEl.textContent = nextTime;
+          const cardEl = row.querySelector<HTMLElement>('.wh-card');
+          const cardData = cardEl ? msgCardData.get(cardEl) : undefined;
+          if (cardEl && cardData) cardEl.toggleAttribute('data-margin-filtered', !this.shell.filter.allows(targetOfMsgCard(cardData)));
+        }
+        return;
+      }
+      renderedSig = sig;
       closeMenu?.();
       const top = log.scrollTop, atBottom = log.scrollHeight - top - log.clientHeight < 40;
       const focused = log.querySelector<HTMLElement>(':focus'), focusKey = focused?.closest<HTMLElement>('[data-key]')?.dataset.key;
@@ -775,8 +803,9 @@ export class MessageApp {
             closeMenu = close;
             document.addEventListener('pointerdown', e => { if (!e.composedPath().includes(popup)) close(); }, options);
             document.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'Tab') close(); }, options);
-            this.shell.app.addEventListener('scroll', close, options);
-            window.addEventListener('scroll', close, options);
+            const scrollOptions = { capture: true, passive: true, signal: controller.signal };
+            this.shell.app.addEventListener('scroll', close, scrollOptions);
+            window.addEventListener('scroll', close, scrollOptions);
             action.focus({ preventScroll: true });
           };
           installRightDragGuard();

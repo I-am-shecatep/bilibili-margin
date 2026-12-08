@@ -77,10 +77,11 @@ export function createSettingsPage(opts: { title: string; eyebrow: string; onOpe
     animateIndicator ||= animate;
     if (!indicatorFrame) indicatorFrame = requestAnimationFrame(placeIndicator);
   };
-  new ResizeObserver(() => {
+  const navObserver = new ResizeObserver(() => {
     nav.setAttribute('aria-orientation', getComputedStyle(nav).flexDirection === 'row' ? 'horizontal' : 'vertical');
     alignIndicator();
-  }).observe(nav);
+  });
+  navObserver.observe(nav);
 
   const activate = (id: string, focus = false) => {
     const target = sections.find((s) => s.id === id) ?? sections[0];
@@ -100,6 +101,11 @@ export function createSettingsPage(opts: { title: string; eyebrow: string; onOpe
       active = target.id;
     }
     if (focus) target.btn.focus({ preventScroll: true });
+    if (el.dataset.open === 'true' && nav.scrollWidth > nav.clientWidth) {
+      const box = target.btn.getBoundingClientRect(), parent = nav.getBoundingClientRect();
+      if (box.left < parent.left + 12) nav.scrollLeft -= parent.left + 12 - box.left;
+      else if (box.right > parent.right - 12) nav.scrollLeft += box.right - (parent.right - 12);
+    }
     alignIndicator(true);
   };
   const show = (id: string, focus = false) => {

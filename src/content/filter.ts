@@ -21,39 +21,83 @@ export interface FilterTarget {
 /** 返回 true 表示保留 */
 export type Predicate = (t: FilterTarget) => boolean;
 
-function keywordTest(k: string): ((s: string) => boolean) | null {
-  const t = k.trim();
-  if (!t) return null;
-  const m = /^\/(.+)\/([a-z]*)$/.exec(t);
-  if (m) {
-    try {
-      const re = new RegExp(m[1], m[2].includes('i') ? m[2] : `${m[2]}i`);
-      // 带 g/y 的正则 test() 会推进 lastIndex，同一个关键词第二次就可能匹配失败
-      return (s) => { re.lastIndex = 0; return re.test(s); };
-    } catch { return null; }
+const ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
+
+/**
+ * Compile mixed plain-text + `/regex/` keywords into one fast matcher:
+ * all plain keywords collapse into a single case-insensitive alternation RegExp
+ * executed in one native Irregexp pass with zero per-item `.toLowerCase()` allocations.
+ */
+function compileKeywordMatcher(keywords: readonly string[]): ((s: string) => boolean) | null {
+  const plain: string[] = [];
+  const regexes: RegExp[] = [];
+  for (const k of keywords) {
+    const t = k.trim();
+    if (!t) continue;
+    const m = /^\/(.+)\/([a-z]*)$/.exec(t);
+    if (m) {
+      try {
+        regexes.push(new RegExp(m[1], m[2].includes('i') ? m[2] : `${m[2]}i`));
+      } catch { /* ignore invalid user regex individually */ }
+    } else {
+      plain.push(t.replace(ESCAPE_RE, '\\$&'));
+    }
   }
-  const low = t.toLowerCase();
-  return (s) => s.toLowerCase().includes(low);
+  let plainRe: RegExp | null = null;
+  if (plain.length) {
+    try {
+      plainRe = new RegExp(plain.join('|'), 'i');
+    } catch {
+      for (const p of plain) {
+        try { regexes.push(new RegExp(p, 'i')); } catch { /* ignore */ }
+      }
+    }
+  }
+  if (!plainRe && !regexes.length) return null;
+  return (s: string) => {
+    if (!s) return false;
+    if (plainRe !== null && plainRe.test(s)) return true;
+    for (let i = 0; i < regexes.length; i++) {
+      const re = regexes[i];
+      // Reset lastIndex so /g or /y user patterns remain deterministic across calls.
+      re.lastIndex = 0;
+      if (re.test(s)) return true;
+    }
+    return false;
+  };
 }
 
-export function compileFilter(f: Filters): Predicate {
-  const kws = f.keywords.map(keywordTest).filter(Boolean) as ((s: string) => boolean)[];
+function compileUps(ups: readonly string[]): { mids: Set<string>; names: Set<string> } {
   const mids = new Set<string>();
   const names = new Set<string>();
-  for (const u of f.ups) {
+  for (const u of ups) {
     const t = u.trim();
     if (/^\d+$/.test(t)) mids.add(t.replace(/^0+(?=\d)/, ''));
     else if (t) names.add(t.toLowerCase());
   }
+  return { mids, names };
+}
+
+export function compileFilter(f: Filters): Predicate {
+  const matchKw = compileKeywordMatcher(f.keywords);
+  const { mids, names } = compileUps(f.ups);
+  const hasMids = mids.size > 0;
+  const hasNames = names.size > 0;
+  if (!matchKw && !hasMids && !hasNames && f.minViews <= 0 && f.minDuration <= 0) return () => true;
   return (t) => {
-    // 关键词同时匹配标题和视频标签（v0.5x：屏蔽词对播放页那种标签也生效）
-    if (kws.some((k) => k(t.title) || (t.tags ?? []).some((tag) => k(tag)))) return false;
-    if (t.mid != null && mids.has(String(t.mid))) return false;
-    if (t.author && names.has(t.author.toLowerCase())) return false;
-    // 未知播放量 / 时长放行：历史、稍后再看、动态、私信卡片没有这些字段
+    // Run O(1) numeric and UP lookups before scanning title and video tags.
     if (f.minViews > 0 && t.views != null && t.views < f.minViews) return false;
     // 0 / null 都按「未知时长」放行；和旧版逐项过滤的行为一致
     if (f.minDuration > 0 && t.duration != null && t.duration > 0 && t.duration < f.minDuration) return false;
+    if (hasMids && t.mid != null && mids.has(String(t.mid))) return false;
+    if (hasNames && t.author && names.has(t.author.toLowerCase())) return false;
+    if (matchKw) {
+      if (matchKw(t.title)) return false;
+      const tags = t.tags;
+      if (tags) {
+        for (let i = 0; i < tags.length; i++) if (matchKw(tags[i])) return false;
+      }
+    }
     return true;
   };
 }
@@ -64,20 +108,26 @@ export function compileFilter(f: Filters): Predicate {
  */
 export interface DynLike { author: string; mid: BiliId; title?: string; text?: string; video?: { title: string; bvid?: string } | null; article?: { title: string } | null; orig?: DynLike | null }
 export function compileDynFilter(f: Filters, tagsOf?: (bvid: string) => readonly string[] | undefined): (d: DynLike) => boolean {
-  const kws = f.keywords.map(keywordTest).filter(Boolean) as ((s: string) => boolean)[];
-  const mids = new Set<string>();
-  const names = new Set<string>();
-  for (const u of f.ups) {
-    const t = u.trim();
-    if (/^\d+$/.test(t)) mids.add(t.replace(/^0+(?=\d)/, ''));
-    else if (t) names.add(t.toLowerCase());
-  }
-  if (!kws.length && !mids.size && !names.size) return () => true;
-  const hay = (d: DynLike): string => [
-    d.title, d.text, d.video?.title,
-    d.video?.bvid && tagsOf ? (tagsOf(d.video.bvid) ?? []).join(' ') : '',
-    d.article?.title, d.orig ? hay(d.orig) : '',
-  ].filter(Boolean).join('\n');
-  const upOk = (d: DynLike) => !mids.has(String(d.mid)) && !names.has(String(d.author).toLowerCase());
-  return (d) => upOk(d) && (!d.orig || upOk(d.orig)) && !kws.some((k) => k(hay(d)));
+  const matchKw = compileKeywordMatcher(f.keywords);
+  const { mids, names } = compileUps(f.ups);
+  const hasMids = mids.size > 0;
+  const hasNames = names.size > 0;
+  if (!matchKw && !hasMids && !hasNames) return () => true;
+  const upOk = (d: DynLike) =>
+    (!hasMids || !mids.has(String(d.mid))) && (!hasNames || !names.has(String(d.author).toLowerCase()));
+  if (!matchKw) return (d) => upOk(d) && (!d.orig || upOk(d.orig));
+  const matchesDyn = (d: DynLike): boolean => {
+    if (d.title && matchKw(d.title)) return true;
+    if (d.text && matchKw(d.text)) return true;
+    if (d.video?.title && matchKw(d.video.title)) return true;
+    if (d.video?.bvid && tagsOf) {
+      const tags = tagsOf(d.video.bvid);
+      if (tags) {
+        for (let i = 0; i < tags.length; i++) if (matchKw(tags[i])) return true;
+      }
+    }
+    if (d.article?.title && matchKw(d.article.title)) return true;
+    return !!d.orig && matchesDyn(d.orig);
+  };
+  return (d) => upOk(d) && (!d.orig || upOk(d.orig)) && !matchesDyn(d);
 }

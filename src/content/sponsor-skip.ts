@@ -40,7 +40,7 @@ export function setSponsorSkip(enabled: boolean): void {
   const clearNotice = () => { clearTimeout(timer); notice?.remove(); notice = null; };
   const tick = () => {
     const v = video;
-    if (!v || v.paused || v.ended || v.seeking || currentVideo()?.key !== key) return;
+    if (!v || v.paused || v.ended || v.seeking || !Number.isFinite(v.duration) || v.duration <= 0 || currentVideo()?.key !== key) return;
     const range = sponsorRanges(segments, cid, v.duration).find((s) => v.currentTime >= s.start && v.currentTime < s.end && !ignored.has(`${s.start}:${s.end}`));
     if (!range) return;
     const resume = v.currentTime, source = v, generation = gen;

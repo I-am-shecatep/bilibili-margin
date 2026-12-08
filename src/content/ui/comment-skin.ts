@@ -354,7 +354,22 @@ function replyCollapse(list: HTMLElement): void {
       const collapsed = target.toggleAttribute('data-margin-replies-collapsed');
       control.textContent = collapsed ? '展开回复' : '收起回复';
       control.setAttribute('aria-expanded', String(!collapsed));
-      control.scrollIntoView({ block: 'nearest' });
+      const rect = control.getBoundingClientRect();
+      let scroller: HTMLElement | null = control.parentElement;
+      while (scroller && scroller !== document.documentElement) {
+        const overflow = getComputedStyle(scroller).overflowY;
+        if ((overflow === 'auto' || overflow === 'scroll') && scroller.scrollHeight > scroller.clientHeight + 2) break;
+        scroller = scroller.parentElement;
+      }
+      if (scroller && scroller !== document.documentElement) {
+        const sr = scroller.getBoundingClientRect();
+        if (rect.top < sr.top + 8) scroller.scrollTop = Math.max(0, scroller.scrollTop - (sr.top + 8 - rect.top));
+        else if (rect.bottom > sr.bottom - 8) scroller.scrollTop += rect.bottom - (sr.bottom - 8);
+      } else if (rect.top < 88) {
+        scrollTo({ top: Math.max(0, rect.top + scrollY - 88), behavior: 'auto' });
+      } else if (rect.bottom > innerHeight - 16) {
+        scrollTo({ top: Math.max(0, scrollY + rect.bottom - (innerHeight - 16)), behavior: 'auto' });
+      }
     });
     replyControls.set(list, button);
   }

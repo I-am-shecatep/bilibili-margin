@@ -10,7 +10,7 @@
  *     操作按钮转发点击给被藏起来的原生侧边工具条，计数和点亮状态从它那儿同步，行为和原版完全一致。
  */
 import { positiveId, type BiliId } from '../../shared/json';
-import { h, icon, ICONS, fmtCount, guardTyping } from '../dom';
+import { h, icon, ICONS, fmtCount, guardTyping, scrollWindowToElement } from '../dom';
 import { getJSON } from '../api/http';
 import { spaceVideos, follow } from '../api/space';
 import { csrf, https } from '../api/http';
@@ -252,6 +252,9 @@ export class DetailAside {
   private toolbar: HTMLElement | null = null;
   private acts = new Map<string, HTMLButtonElement>();
   private disposers: (() => void)[] = [];
+  private disposed = false;
+  private waitTimer = 0;
+  private toolbarTimer = 0;
 
   constructor(private kind: Exclude<DetailKind, 'bangumi'>, private filter?: FilterRuntime) {
     this.root = this.host.attachShadow({ mode: 'open' });
@@ -269,26 +272,41 @@ export class DetailAside {
     };
     syncMotion();
     syncAppearance();
-    onUiMotionChange(syncMotion);
+    this.disposers.push(onUiMotionChange(syncMotion));
     const appearMo = new MutationObserver(syncAppearance);
     appearMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-margin-theme', 'data-margin-glass', 'data-margin-glass-preset'] });
     this.disposers.push(() => appearMo.disconnect());
+    const onDispose = () => this.dispose();
+    addEventListener('margin:page-dispose', onDispose, { once: true });
+    this.disposers.push(() => removeEventListener('margin:page-dispose', onDispose));
     document.documentElement.append(this.host);
     this.waitMain();
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    clearTimeout(this.waitTimer);
+    clearTimeout(this.toolbarTimer);
+    for (const stop of this.disposers.splice(0)) stop();
+    this.host.remove();
+    document.documentElement.classList.remove('margin-detail-narrow');
   }
 
   /** 等原生正文出现（opus 是 SSR，动态详情是前端渲染），最多 20 秒 */
   private waitMain(): void {
     const t0 = performance.now();
     const tick = () => {
+      if (this.disposed) return;
       this.main = document.querySelector<HTMLElement>(MAIN[this.kind]);
       if (this.main && this.main.getBoundingClientRect().height > 40) return this.ready();
-      if (performance.now() - t0 < 20000) setTimeout(tick, 250);
+      if (performance.now() - t0 < 20000) this.waitTimer = window.setTimeout(tick, 250);
     };
     tick();
   }
 
   private ready(): void {
+    if (this.disposed) return;
     const main = this.main!;
     // 定位：侧栏贴在正文右边 48px（gap-12），顶栏下 24px 固定，等价于 lg:sticky lg:top
     const place = () => {
@@ -303,7 +321,7 @@ export class DetailAside {
     ro.observe(main);
     ro.observe(document.documentElement);
     addEventListener('resize', place, { passive: true });
-    this.disposers.push(() => ro.disconnect());
+    this.disposers.push(() => { ro.disconnect(); removeEventListener('resize', place); });
     place();
 
     this.aside.append(this.authorSkeleton(), this.tocSection(), this.relatedSection(), h('hr'), this.actionSection());
@@ -418,23 +436,24 @@ export class DetailAside {
       const ul = h('ul', { class: 'toc' });
       for (const el of heads.slice(0, 24)) {
         const a = h('a', { href: '#', 'data-lv': el.tagName[1] }, el.innerText.trim());
-        a.addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: el.getBoundingClientRect().top + scrollY - 96, behavior: 'smooth' }); });
+        a.addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: el.getBoundingClientRect().top + scrollY - 96, behavior: uiReducedMotion() ? 'auto' : 'smooth' }); });
         ul.append(h('li', {}, a));
         links.push([el, a]);
       }
       sec.append(ul);
     }
-    // 滚动时更新进度和当前小节（rAF 节流）
+    // 滚动时更新进度和当前小节（rAF 节流；先批量读完布局再写样式避免强制回流）
     let pending = false;
+    const fillBar = bar.firstElementChild as HTMLElement;
     const update = () => {
       pending = false;
-      if (!body) return;
+      if (!body || this.disposed) return;
       const r = body.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, (innerHeight * 0.6 - r.top) / Math.max(1, r.height)));
-      (bar.firstElementChild as HTMLElement).style.setProperty('--p', p.toFixed(3));
-      pct.textContent = `${Math.round(p * 100)}%`;
       let cur: HTMLAnchorElement | null = null;
       for (const [el, a] of links) if (el.getBoundingClientRect().top < 140) cur = a;
+      const p = Math.min(1, Math.max(0, (innerHeight * 0.6 - r.top) / Math.max(1, r.height)));
+      fillBar.style.setProperty('--p', p.toFixed(3));
+      pct.textContent = `${Math.round(p * 100)}%`;
       for (const [, a] of links) a.classList.toggle('on', a === cur);
     };
     const onScroll = () => { if (!pending) { pending = true; requestAnimationFrame(update); } };
@@ -450,9 +469,11 @@ export class DetailAside {
   private relatedSection(): HTMLElement { this.relEl.hidden = true; return this.relEl; }
   private async loadRelated(mid: BiliId): Promise<void> {
     const r = await spaceVideos(mid, 1, 'pubdate').catch(() => null);
+    if (this.disposed) return;
     this.relVideos = r?.list.slice(0, 3) ?? [];
     if (!this.relVideos.length) { this.relEl.remove(); return; }
-    this.filter?.onChange(() => this.paintRelated());
+    const stopFilter = this.filter?.onChange(() => this.paintRelated());
+    if (stopFilter) this.disposers.push(stopFilter);
     this.paintRelated();
   }
   private paintRelated(): void {
@@ -519,8 +540,9 @@ export class DetailAside {
     };
     let mo: MutationObserver | null = null;
     const attach = () => {
+      if (this.disposed) return;
       this.toolbar = document.querySelector<HTMLElement>('.side-toolbar');
-      if (!this.toolbar) { setTimeout(attach, 500); return; }
+      if (!this.toolbar) { this.toolbarTimer = window.setTimeout(attach, 500); return; }
       sync();
       mo = new MutationObserver(sync);
       mo.observe(this.toolbar, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
@@ -539,7 +561,7 @@ export function mountDetail(kind: DetailKind, filter?: FilterRuntime): DetailAsi
     let n = 0;
     const tryScroll = () => {
       const c = document.querySelector('bili-comments, #comment-module, .bili-comment-container');
-      if (c && c.getBoundingClientRect().height > 40) { c.scrollIntoView({ block: 'start' }); scrollBy(0, -80); return; }
+      if (c && c.getBoundingClientRect().height > 40) { scrollWindowToElement(c, { offset: 80 }); return; }
       if (++n < 40) setTimeout(tryScroll, 250);
     };
     setTimeout(tryScroll, 300);

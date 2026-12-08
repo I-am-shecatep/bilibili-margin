@@ -39,6 +39,7 @@ function openFolderPicker(trigger: HTMLButtonElement, form: HTMLFormElement, fol
   menu.style.left = `${Math.max(inset, Math.min(rect.left, viewportWidth - inset - width))}px`;
   const below = innerHeight - rect.bottom;
   const above = below < Math.min(248, menu.offsetHeight + 12);
+  menu.dataset.side = above ? 'top' : 'bottom';
   menu.style.maxHeight = `${Math.min(240, Math.max(0, (above ? rect.top : below) - gap - inset))}px`;
   menu.style.top = `${above ? rect.top - menu.offsetHeight - gap : rect.bottom + gap}px`;
   trigger.setAttribute('aria-controls', id);
@@ -83,10 +84,11 @@ function openFolderPicker(trigger: HTMLButtonElement, form: HTMLFormElement, fol
     if (!path.includes(trigger) && !path.includes(menu)) close();
   };
   for (const event of ['pointerdown', 'focusin']) document.addEventListener(event, outside, { capture: true, signal });
-  app.addEventListener('scroll', e => { if (e.target !== menu) close(); }, { capture: true, signal });
+  const scrollOpts = { capture: true, passive: true, signal };
+  app.addEventListener('scroll', e => { if (e.target !== menu) close(); }, scrollOpts);
   app.addEventListener('margin:sheet', close, { signal });
-  window.addEventListener('scroll', close, { signal });
-  window.addEventListener('resize', close, { signal });
+  window.addEventListener('scroll', close, scrollOpts);
+  window.addEventListener('resize', close, { passive: true, signal });
   return close;
 }
 

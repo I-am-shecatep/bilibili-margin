@@ -231,7 +231,7 @@ async function startWatch(kind: SkinKind = 'watch'): Promise<void> {
     }
   }
   const settings = await startupSettings().catch(error => { unskin(kind); throw error; });
-  if (settingsReload) return;
+  if (settingsReload) { unskin(kind); return; }
   // 屏蔽词在原生页面独立生效；即使关闭了「其他页面重设计」，只开过滤也能用
   if (settings.enabled && kind !== 'live') startNativeFilter(kind, settings);
   const on = redesignOn(settings);
@@ -364,7 +364,7 @@ async function start(): Promise<void> {
     restoreNative(hide, guardEnabled());
     throw error;
   });
-  if (settingsReload) return;
+  if (settingsReload) { unmute(); return; }
   setSkinMirror(redesignOn(settings) ? settings.theme : '0');
   if (!redesignOn(settings)) { hide.remove(); unmute(); return disabledAfterMute(); }
   setGuard(true);
@@ -393,7 +393,7 @@ async function takeover<M>(mod: Promise<M>, make: (m: M, s: Settings) => { shell
     restoreNative(hide, mute && guardEnabled());
     throw error;
   });
-  if (settingsReload) return;
+  if (settingsReload) { unmute(); return; }
   setSkinMirror(redesignOn(settings) ? settings.theme : '0');
   if (!redesignOn(settings)) { hide.remove(); unmute(); return mute ? disabledAfterMute() : undefined; }
   if (mute) setGuard(true);
@@ -456,7 +456,8 @@ const SANS = '"Geist", "Margin Sans SC", "PingFang SC", "Microsoft YaHei", syste
 function applyFont(s: Settings): void {
   const de = document.documentElement;
   const on = redesignOn(s);
-  const custom = on && s.bodyFont ? `"${s.bodyFont}", ` : '';
+  const safeFont = on && s.bodyFont ? s.bodyFont.replace(/["\\;{}<>]/g, '').trim() : '';
+  const custom = safeFont ? `"${safeFont}", ` : '';
   const sans = custom + SANS;
   const set = (k: string, v: string | null) => { if (v) de.style.setProperty(k, v); else de.style.removeProperty(k); };
   set('--margin-sans', custom ? sans : null);

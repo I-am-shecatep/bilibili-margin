@@ -3,6 +3,11 @@
 export type VisualizerMode = 'bars' | 'radial' | 'grid' | 'line' | 'dots';
 
 const MAX_BANDS = 64;
+const RADIAL_SPOKES = 48;
+const LINE_BANDS = 56;
+const RADIAL_COS = Float64Array.from({ length: RADIAL_SPOKES }, (_, i) => Math.cos((i / RADIAL_SPOKES) * Math.PI * 2 - Math.PI / 2));
+const RADIAL_SIN = Float64Array.from({ length: RADIAL_SPOKES }, (_, i) => Math.sin((i / RADIAL_SPOKES) * Math.PI * 2 - Math.PI / 2));
+const LINE_ENV = Float64Array.from({ length: LINE_BANDS }, (_, i) => Math.sin((Math.PI * i) / (LINE_BANDS - 1)) ** .75);
 
 export function createVisualizer(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
@@ -168,16 +173,18 @@ export function createVisualizer(canvas: HTMLCanvasElement) {
         // Radial harmonic spokes (bilaterally mirrored so bass flows horizontally into flanking wings)
         ctx.lineWidth = stroke;
         const halfN = count / 2;
+        const useSpokeLut = count === RADIAL_SPOKES;
         for (let i = 0; i < count; i++) {
-          const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
+          const cos = useSpokeLut ? RADIAL_COS[i] : Math.cos((i / count) * Math.PI * 2 - Math.PI / 2);
+          const sin = useSpokeLut ? RADIAL_SIN[i] : Math.sin((i / count) * Math.PI * 2 - Math.PI / 2);
           const mirror = i < halfN ? i : count - 1 - i;
           const sampleIdx = Math.min(count - 1, Math.round((mirror / Math.max(1, halfN - 1)) * (count - 1)));
           const v = values[sampleIdx];
           const len = active ? stroke + v * (outer - inner - stroke) : stroke * 1.1;
           ctx.globalAlpha = active ? .24 + .76 * Math.min(1, v * 2.2) : .22;
           ctx.beginPath();
-          ctx.moveTo(cx + Math.cos(angle) * inner, midY + Math.sin(angle) * inner);
-          ctx.lineTo(cx + Math.cos(angle) * (inner + len), midY + Math.sin(angle) * (inner + len));
+          ctx.moveTo(cx + cos * inner, midY + sin * inner);
+          ctx.lineTo(cx + cos * (inner + len), midY + sin * (inner + len));
           ctx.stroke();
         }
 
@@ -237,7 +244,8 @@ export function createVisualizer(canvas: HTMLCanvasElement) {
       case 'line': {
         const amp = Math.max(4, height / 2 - 4);
         const step = width / (count - 1);
-        const yAt = (i: number) => values[i] * amp * (Math.sin((Math.PI * i) / (count - 1)) ** .75);
+        const useLineLut = count === LINE_BANDS;
+        const yAt = (i: number) => values[i] * amp * (useLineLut ? LINE_ENV[i] : Math.sin((Math.PI * i) / (count - 1)) ** .75);
 
         // Quiet horizon reference line
         ctx.lineWidth = 1;
@@ -250,11 +258,7 @@ export function createVisualizer(canvas: HTMLCanvasElement) {
         if (!active) break;
 
         // Translucent vertical ribbon fill between mirrored curves
-        const grad = ctx.createLinearGradient(0, 0, 0, height);
-        grad.addColorStop(0, color);
-        grad.addColorStop(.5, color);
-        grad.addColorStop(1, color);
-        ctx.fillStyle = grad;
+        ctx.fillStyle = color;
         ctx.globalAlpha = .16;
         ctx.beginPath();
         ctx.moveTo(0, midY);

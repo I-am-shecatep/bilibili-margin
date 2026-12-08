@@ -51,11 +51,18 @@ export function createFloatingMenu(items: MenuItem[], label = '快捷'): Floatin
     // #2：高度按实际内容算（列表 + 底栏），不再多留顶部空白；字体晚加载会变高，所以 fonts.ready 后再量一次
     box.style.height = isOpen ? `${list.scrollHeight + bar.offsetHeight}px` : '';
   };
-  new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['data-open'] });
+  const ac = new AbortController();
+  const mo = new MutationObserver(sync);
+  mo.observe(el, { attributes: true, attributeFilter: ['data-open'] });
   document.fonts?.ready.then(sync);
   box.addEventListener('click', (e) => { if (el.dataset.open !== 'true' && !(e.target as Element).closest('.fm-bar')) open(); });
   bar.addEventListener('click', () => (el.dataset.open === 'true' ? close() : open()));
-  document.addEventListener('pointerdown', (e) => { if (el.dataset.open === 'true' && !e.composedPath().includes(el)) close(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  document.addEventListener('pointerdown', (e) => { if (el.dataset.open === 'true' && !e.composedPath().includes(el)) close(); }, { signal: ac.signal });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && el.dataset.open === 'true' && !e.defaultPrevented && !e.isComposing) {
+      e.preventDefault(); e.stopPropagation(); close(); bar.focus({ preventScroll: true });
+    }
+  }, { signal: ac.signal });
+  addEventListener('margin:page-dispose', () => { ac.abort(); mo.disconnect(); }, { once: true, signal: ac.signal });
   return { el, close };
 }

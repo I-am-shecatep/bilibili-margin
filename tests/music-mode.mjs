@@ -140,10 +140,18 @@ try {
   await panel.getByRole('button',{name:'切换明暗主题',exact:true}).click();
   await page.waitForFunction(()=>document.documentElement.dataset.marginTheme==='light');
   assert(await panel.locator('.fv-app').evaluate(el=>el.classList.contains('fv-light')));
-  await page.waitForTimeout(150);
-  assert.equal(await worker.evaluate(async()=> (await chrome.storage.local.get('margin:settings'))['margin:settings'].theme),'light');
+  // The theme paints optimistically. Wait for its pending write before updating the fixture settings.
+  const waitStoredTheme = theme => worker.evaluate(async theme => {
+    const key = 'margin:settings', deadline = Date.now() + 5000;
+    while ((await chrome.storage.local.get(key))[key]?.theme !== theme) {
+      if (Date.now() > deadline) throw new Error('Theme was not saved: ' + theme);
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
+  }, theme);
+  await waitStoredTheme('light');
   await panel.getByRole('button',{name:'切换明暗主题',exact:true}).click();
   await page.waitForFunction(()=>document.documentElement.dataset.marginTheme==='dark');
+  await waitStoredTheme('dark');
   await setBg({mode:'fixed',shader:'ice',intensity:.8});
   results.push('the listening theme control updates the same persisted theme used by the home page');
   await page.evaluate(() => { const area=document.createElement('div');area.className='bpx-player-sending-area';area.textContent='晚挂载的原生弹幕发送栏';nativeFrame.append(area); });
@@ -221,6 +229,45 @@ try {
     const dock = await panel.locator('.fv-dock').boundingBox(); assert(dock.x >= 0 && dock.x + dock.width <= width + 1 && dock.y + dock.height <= 900);
   }
   results.push('desktop and narrow desktop windows retain accessible return and glass playback controls');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const menu = panel.getByText('布局与材质', {exact:true});
+  await menu.click();
+  const material = panel.getByLabel('聆听玻璃材质');
+  for (const [choice, glass, preset] of [['soft','soft','clear'],['flat','flat','clear'],['prism','liquid','prism'],['clear','liquid','clear']]) {
+    await material.selectOption(choice);
+    await panel.locator('.fv-app[data-glass="'+glass+'"][data-glass-preset="'+preset+'"]').waitFor();
+  }
+  await menu.click();
+  const movedCard = panel.locator('[data-layout-card="cover"]');
+  const beforeMove = await movedCard.boundingBox();
+  const grab = {x: beforeMove.x + 45, y: beforeMove.y + 40};
+  await page.mouse.move(grab.x, grab.y); await page.mouse.down();
+  await panel.locator('.fv-app[data-arranging]').waitFor();
+  await movedCard.locator('.fv-hud-light').waitFor({ state: 'attached' });
+  await movedCard.evaluate(el => {
+    window.hudFrames = [];
+    function sample() {
+      if (!el.hasAttribute('data-hud-moving')) return;
+      const scale = getComputedStyle(el).scale.split(' ').map(Number);
+      window.hudFrames.push([parseFloat(el.style.getPropertyValue('--move-x')) || 0, scale[0], scale[1] ?? scale[0]]);
+      requestAnimationFrame(sample);
+    }
+    sample();
+  });
+  await page.mouse.move(grab.x+115, grab.y+40, {steps: 4});
+  await page.waitForFunction(() => window.hudFrames.some(([x,sx,sy]) => x>1 && x<114 && sx>sy+.003));
+  await page.mouse.up();
+  await movedCard.locator('.fv-hud-light').waitFor({ state: 'detached' });
+  const afterMove = await movedCard.boundingBox();
+  assert(Math.abs(afterMove.x-beforeMove.x-115)<3, 'long press moves the actual cover');
+  const coverGrip = panel.getByRole('button',{name:'移动封面',exact:true});
+  await coverGrip.focus(); await page.keyboard.press('ArrowRight');
+  const adjusted = await movedCard.boundingBox();
+  assert(Math.abs(adjusted.x-afterMove.x-8)<2);
+  await page.keyboard.press('Escape');
+  assert(await panel.isVisible());
+  results.push('material control follows all home choices, long press moves cards and arrows fine-tune');
+
   await panel.getByRole('button', { name: '返回普通播放', exact: true }).click();
   assert(await panel.isHidden()); assert.deepEqual(await identity(), original);
   assert.equal(await activeGlassFilters(), 0, 'closing disposes listening glass filters');
@@ -232,10 +279,77 @@ try {
   await entry.click(); assert(await page.evaluate(() => nativeVideo.paused));
   await waitForGlassFilters(2);
   assert.equal(await activeGlassFilters(), 2, 'reopening does not accumulate glass filters');
+  await page.waitForFunction(() => {
+    const node=document.getElementById('margin-music').shadowRoot.querySelector('[data-layout-card="cover"]');
+    return parseFloat(getComputedStyle(node).getPropertyValue('--move-x')) > 100;
+  });
+  assert(Math.abs((await movedCard.boundingBox()).x-adjusted.x)<3);
+  await menu.click(); await panel.getByRole('button',{name:'调整卡片布局'}).click();
+  await menu.click(); await panel.getByRole('button',{name:'恢复默认布局'}).click();
+  assert(Math.abs((await movedCard.boundingBox()).x-beforeMove.x)<3);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  results.push('closing and reopening restores the saved layout and reset restores default positions');
+
   await panel.getByRole('button', { name: '播放', exact: true }).click();
   await panel.getByText('原生视频与弹幕 · 实时音频频谱', { exact: true }).waitFor();
   await page.keyboard.press('Escape'); assert(await panel.isHidden());
   results.push('exit restores native layout; reopening keeps pause state and restarts analysis on playback');
+  await context.route(/https:\/\/www\.bilibili\.com\/video\/BV1queue\d{4}\//, route => {
+    const id = new URL(route.request().url()).pathname.split('/')[2];
+    const player = id.endsWith('0003') ? '<p>不可播放</p>' :
+      '<div class="bpx-player-container"><video src="/tone.wav"></video><span class="dm">'+id+'</span></div>';
+    return route.fulfill({contentType:'text/html; charset=utf-8', body:'<!doctype html><h1 class="video-title">'+id+'</h1>'+player});
+  });
+  const originalUrl = page.url();
+  await entry.click();
+  await panel.locator('.lv-queue summary').click();
+  const other = await context.newPage();
+  for (const id of ['BV1queue0001','BV1queue0002','BV1queue0003']) {
+    await other.goto('https://www.bilibili.com/video/'+id+'/');
+    await other.getByRole('button',{name:'加入列表',exact:true}).click();
+    await other.keyboard.press('Alt+q');
+    await other.waitForFunction(id => JSON.parse(localStorage.getItem('margin:listen-queue') || '[]').some(e=>e.bvid===id),id);
+  }
+  await page.bringToFront();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('margin:listen-queue') || '[]').length),3);
+  await panel.getByText('列表 · 3',{exact:true}).waitFor();
+  const inherited = await page.evaluate(() => {
+    nativeVideo.pause(); nativeVideo.volume=.31; nativeVideo.muted=true; nativeVideo.currentTime=11;
+    return nativeVideo.volume;
+  });
+  const choose = name => panel.getByRole('button',{name,exact:true}).click();
+  const child = () => page.frames().find(f => f.url().includes('autoplay=0'));
+  async function track(id) {
+    await page.waitForFunction(id => {
+      const frame = [...document.querySelectorAll('iframe')].find(f => f.contentDocument?.querySelector('.dm')?.textContent === id && f.style.position === 'fixed' && f.style.left !== '-10000px');
+      return frame && !frame.contentDocument.querySelector('video').paused;
+    }, id);
+    assert.equal(page.url(),originalUrl);
+    assert.equal(await panel.locator('.fv-title').innerText(),id);
+  }
+  await choose('BV1queue0001'); await track('BV1queue0001');
+  assert.deepEqual(await child().locator('video').evaluate(v=>[v.volume,v.muted]),[inherited,true]);
+  await panel.getByRole('tab',{name:'视频视图',exact:true}).click();
+  assert(await child().locator('.dm').isVisible());
+  const seek = panel.locator('.fv-progress input');
+  await seek.evaluate(e => { e.value='19'; e.dispatchEvent(new Event('input')); });
+  assert(Math.abs(await child().locator('video').evaluate(v=>v.currentTime)-19)<2);
+  async function end() { await child().locator('video').evaluate(v=>{v.currentTime=v.duration-.1;}); }
+  await choose('移除 BV1queue0003');
+  await end(); await track('BV1queue0002'); await end(); await track('BV1queue0001');
+  await panel.getByLabel('播放模式').selectOption('shuffle');
+  await end(); await track('BV1queue0002');
+  await panel.getByLabel('播放模式').selectOption('single');
+  await end(); await page.waitForFunction(()=>document.querySelector('iframe[src*="autoplay=0"]').contentDocument.querySelector('video').currentTime<2);
+  await choose('移除 BV1queue0001');
+  await panel.getByLabel('播放模式').selectOption('list');
+  await end(); await panel.getByText('列表只有一首，播放完毕',{exact:true}).waitFor();
+  await other.keyboard.press('Alt+q'); await choose('BV1queue0003');
+  await panel.getByText(/无法播放 BV1queue0003/).waitFor({timeout:22000});
+  await panel.getByRole('button',{name:'返回普通播放',exact:true}).click();
+  assert.equal(await page.locator('iframe[src*="autoplay=0"]').count(),0);
+  assert(await page.evaluate(()=>nativeVideo.paused && Math.abs(nativeVideo.currentTime-11)<1 && nativeVideo.muted));
+  results.push('cross-tab deduplication, native video/danmaku, volume, mute, seek, list wrap, shuffle, repeat one, single stop, unavailable track and exit restoration');
   assert.deepEqual(errors, []);
   console.log(`PASS ${results.length} installed listening-mode groups`);
 } finally {

@@ -72,11 +72,6 @@ export function attachTakeoverScrollBridge(app: HTMLElement): () => void {
       lastWrittenAppTop = null;
       if (matched) return;
     }
-    const now = performance.now();
-    if (!syncHtmlTimer && now - lastSyncAt > 80) {
-      flushAppToHtml();
-      return;
-    }
     clearTimeout(syncHtmlTimer);
     syncHtmlTimer = window.setTimeout(flushAppToHtml, 48);
   };
@@ -121,7 +116,7 @@ export function attachTakeoverScrollBridge(app: HTMLElement): () => void {
     }
     scheduleHeight();
   });
-  mo.observe(app, { childList: true, subtree: true });
+  mo.observe(app, { childList: true });
 
   app.addEventListener('scroll', onAppScroll, { passive: true });
   app.addEventListener('scrollend', onAppScrollEnd, { passive: true });

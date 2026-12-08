@@ -43,8 +43,8 @@ try{
    const badge=document.querySelector('.vui_tabs--nav-item-active .vui_tabs--nav-num');
    return {boxes,dates,badge:badge?{text:badge.textContent,color:getComputedStyle(badge).color,bg:getComputedStyle(badge).backgroundColor}:null};
  });
- assert(alignment.boxes.length===4);assert(alignment.boxes.every(b=>Math.abs(b.x-alignment.boxes[0].x)<=1&&Math.abs(b.h-42)<=1));assert(alignment.dates.length===2&&alignment.dates.every(d=>d.h===32)&&Math.abs(alignment.dates[0].center-alignment.dates[1].center)<1);
- results.push('four native control rows align at one left edge and 42px height; date inputs centered at 32px');
+ assert(alignment.boxes.length===4);assert(alignment.boxes.every(b=>Math.abs(b.x-alignment.boxes[0].x)<=1)&&Math.abs(alignment.boxes[0].h-42)<=1&&alignment.boxes.slice(1).every(b=>Math.abs(b.h-34)<=1));assert(alignment.dates.length===2&&alignment.dates.every(d=>d.h===28)&&Math.abs(alignment.dates[0].center-alignment.dates[1].center)<1);
+ results.push('primary tabs at 42px and secondary filter rows at 34px align at one left edge; date inputs centered at 28px');
  writeFileSync(join(out,'alignment.json'),JSON.stringify(alignment,null,2));
  await crop('dark-expanded.png');
  await worker.evaluate(()=>chrome.storage.local.set({'margin:settings':{intro:false,theme:'light',glass:'liquid',bg:{mode:'off'}}}));await page.waitForTimeout(400);await crop('light-expanded.png');

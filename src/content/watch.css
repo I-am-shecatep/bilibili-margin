@@ -211,7 +211,9 @@ html.margin-watch #danmukuBox .bui-collapse-header {
 html.margin-watch #danmukuBox .bui-collapse-body { border: 0 !important; border-top: 1px solid var(--m-line) !important; background: transparent !important; }
 html.margin-watch #danmukuBox { margin-bottom: 16px !important; }
 /* 卡片外面那几层 B 站容器自带直角底色，收起时左侧露出直角：全部透明并跟随圆角 */
-html.margin-watch #danmukuBox, html.margin-watch #danmukuBox :has(.bui-collapse-wrap) {
+html.margin-watch #danmukuBox,
+html.margin-watch #danmukuBox > :has(.bui-collapse-wrap),
+html.margin-watch #danmukuBox > * > :has(.bui-collapse-wrap) {
   background: transparent !important; border-radius: var(--m-radius) !important; box-shadow: none !important;
 }
 

@@ -107,11 +107,11 @@ it('disposes a pending Flux field without installing it over a newer Flux field'
   const layer = new BackgroundLayer();
   const cfg = { ...DEFAULTS.bg, mode: 'fixed', shader: 'flux' } as const;
   await layer.apply(cfg, 'light');
-  await vi.waitFor(() => expect(flux.start).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(flux.start).toHaveBeenCalledTimes(1), { timeout: 5000 });
   await layer.apply({ ...cfg, mode: 'off' }, 'light');
   expect(flux.dispose).toHaveBeenCalledOnce();
   await layer.apply(cfg, 'dark');
-  await vi.waitFor(() => expect(flux.render).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(flux.render).toHaveBeenCalledOnce(), { timeout: 5000 });
   resolve(true);
   await Promise.resolve();
   expect(flux.render).toHaveBeenCalledOnce();

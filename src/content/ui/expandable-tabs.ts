@@ -1,6 +1,6 @@
 import { h, icon } from '../dom';
-import { koraSpring } from '../../shared/glass';
 import { uiReducedMotion as reducedMotion } from '../motion';
+import { attachTravelLens } from './travel-lens';
 
 export interface TabSpec {
   title: string;
@@ -35,6 +35,7 @@ export function createExpandableTabs(items: TabItem[], onChange?: (i: number | n
   const sat = h('span', { class: 'et-sat', 'aria-hidden': 'true' });
   el.append(thumb, sat);
   const buttons: HTMLElement[] = [];
+  const separators: HTMLElement[] = [];
   const byId = new Map<string, HTMLElement>();
   let selected: number | null = null;
   let hoverT = 0;
@@ -42,18 +43,30 @@ export function createExpandableTabs(items: TabItem[], onChange?: (i: number | n
   // 预览不等于选中：鼠标离开恢复键盘焦点，焦点离开恢复点选项。
   let hover: number | null = null, focused: number | null = null;
 
-  // Kora 水滴物理状态（静止时 raf === 0）
+  // 移动折射凸透镜（仅在液态/柔雾模式下响应 hover / 焦点 / 点击滑行，静止态 0 rAF 交回静态 .et-thumb）
+  const lens = attachTravelLens({
+    host: el,
+    getItems: () => buttons,
+    getSeparators: () => separators,
+    getStaticIndicator: () => thumb,
+    getHighlightColor: () => {
+      const cs = getComputedStyle(el);
+      return cs.getPropertyValue('--nav-ink').trim() || cs.color;
+    },
+  });
+
+  // Kora 水滴连续速度二阶弹簧状态（静止时 raf === 0，打断切换时继承当前速度不归零）
   let raf = 0;
-  let animStart = 0;
   let lastTick = 0;
   let hasPos = false;
-  let fromX = 0, fromW = 0;
-  let curX = 0, curW = 0;
+  let curX = 0, curW = 0, vx = 0, vw = 0;
   let targetX = 0, targetW = 0, targetY = 0, targetH = 0;
   let satX = 0, satRad = 0, satAge = 0;
 
   const stopSpring = () => {
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    vx = 0;
+    vw = 0;
     sat.removeAttribute('data-on');
     satRad = 0;
     thumb.removeAttribute('data-spring');
@@ -83,27 +96,34 @@ export function createExpandableTabs(items: TabItem[], onChange?: (i: number | n
 
   const runSpring = (now: number) => {
     raf = 0;
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000));
+    const frameDt = Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000));
     lastTick = now;
-    // 将 Kora z=0.53, wn=11.1 的 1.25s 曲线时间缩放至 ~208ms 利落 UI 手感
-    const elapsedSec = (now - animStart) / 1000;
-    const tCurve = elapsedSec * 6.0;
-    const p = koraSpring(tCurve);
-    const prevX = curX;
-    curX = fromX + (targetX - fromX) * p;
-    curW = fromW + (targetW - fromW) * p;
-    const vel = (curX - prevX) / dt;
-    const stretch = Math.min(26, Math.abs(vel) * 0.028);
-    const drawW = curW + stretch;
+    // 二阶欠阻尼弹簧（wn=40 rad/s, zeta=0.78）：保留切向速度并在 ~190ms 内落定到亚像素
+    const omega = 40;
+    const stiffness = omega * omega;
+    const damping = 2 * 0.78 * omega;
+    let rem = frameDt;
+    while (rem > 0) {
+      const hStep = Math.min(rem, 1 / 120);
+      rem -= hStep;
+      const ax = stiffness * (targetX - curX) - damping * vx;
+      const aw = stiffness * (targetW - curW) - damping * vw;
+      vx += ax * hStep;
+      curX += vx * hStep;
+      vw += aw * hStep;
+      curW += vw * hStep;
+    }
+    const stretch = Math.min(26, Math.abs(vx) * 0.022);
+    const drawW = Math.max(12, curW + stretch);
     const drawX = curX - stretch * 0.5;
 
     thumb.style.translate = `${drawX.toFixed(2)}px 0`;
     thumb.style.width = `${drawW.toFixed(2)}px`;
 
-    // 卫星滴分裂回收（Kora: satRad = 12 * exp(-age*4.2)，追赶率 1 - exp(-dt*11)）
+    // 卫星滴分裂回收（Kora: satRad = 12 * exp(-age*4.2)，追赶率 1 - exp(-dt*18)）
     if (satRad > 0.6) {
-      satAge += dt * 3.8;
-      satX += (curX + curW * 0.5 - satX) * (1 - Math.exp(-dt * 18));
+      satAge += frameDt * 3.8;
+      satX += (curX + curW * 0.5 - satX) * (1 - Math.exp(-frameDt * 18));
       satRad = 12 * Math.exp(-satAge * 4.2);
       if (satRad > 0.6) {
         const d = satRad * 2;
@@ -117,7 +137,13 @@ export function createExpandableTabs(items: TabItem[], onChange?: (i: number | n
       }
     }
 
-    if (tCurve >= 1.25 && satRad <= 0.6) {
+    if (
+      Math.abs(targetX - curX) < 0.3
+      && Math.abs(vx) < 2
+      && Math.abs(targetW - curW) < 0.3
+      && Math.abs(vw) < 2
+      && satRad <= 0.6
+    ) {
       snapThumb(targetX, targetY, targetW, targetH);
       return;
     }
@@ -130,32 +156,37 @@ export function createExpandableTabs(items: TabItem[], onChange?: (i: number | n
     const nw = b?.offsetWidth ?? 0;
     if (!b || (!nw && !b.getClientRects().length)) {
       stopSpring();
+      lens.cancel();
       hasPos = false;
       thumb.removeAttribute('data-on');
       return;
     }
     const nx = b.offsetLeft, ny = b.offsetTop, nh = b.offsetHeight;
-    if (!animate || !hasPos || !canSpring() || Math.abs(nx - curX) < 1) {
+    if (!animate || !hasPos || !canSpring() || (Math.abs(nx - curX) < 1 && Math.abs(nw - curW) < 1 && Math.abs(vx) < 2)) {
+      if (!animate) lens.cancel();
+      snapThumb(nx, ny, nw, nh);
+      lens.anchor({ x: nx, y: ny, w: nw, h: nh });
+      return;
+    }
+    const prevRect = { x: curX, y: targetY || ny, w: curW || nw, h: targetH || nh };
+    const nextRect = { x: nx, y: ny, w: nw, h: nh };
+    if (lens.travelTo(nextRect, prevRect)) {
+      // 透镜活跃期间立即把底层 .et-thumb 对齐目标并由 [data-lens-active] 隐藏，落定无缝交回零跳动
       snapThumb(nx, ny, nw, nh);
       return;
     }
-    fromX = curX;
-    fromW = curW;
     targetX = nx;
     targetW = nw;
     targetY = ny;
     targetH = nh;
     thumb.style.top = `${ny}px`;
     thumb.style.height = `${nh}px`;
-    animStart = lastTick = performance.now();
-    // 跨度 > 65px 时在起点生成卫星滴追回融合
-    if (Math.abs(nx - fromX) > 65) {
-      satX = fromX + fromW * 0.5;
+    if (!raf) lastTick = performance.now();
+    // 跨度 > 65px 时在当前水滴中心分裂卫星滴
+    if (Math.abs(nx - curX) > 65 && satRad <= 0.6) {
+      satX = curX + curW * 0.5;
       satRad = 12;
       satAge = 0;
-    } else {
-      satRad = 0;
-      sat.removeAttribute('data-on');
     }
     thumb.setAttribute('data-spring', '');
     if (!raf) raf = requestAnimationFrame(runSpring);
@@ -170,7 +201,12 @@ export function createExpandableTabs(items: TabItem[], onChange?: (i: number | n
   };
 
   for (const it of items) {
-    if (it === 'separator') { el.append(h('div', { class: 'et-sep', 'aria-hidden': 'true' })); continue; }
+    if (it === 'separator') {
+      const sep = h('div', { class: 'et-sep', 'aria-hidden': 'true' });
+      separators.push(sep);
+      el.append(sep);
+      continue;
+    }
     const idx = buttons.length;
     const label = h('span', {}, it.title);
     const b = it.href
@@ -211,17 +247,27 @@ export function createExpandableTabs(items: TabItem[], onChange?: (i: number | n
     sizes.disconnect();
     clearTimeout(hoverT);
     stopSpring();
+    lens.dispose();
   }, { once: true });
 
   const badge = (id: string, n: number, dot = false) => {
     const b = byId.get(id);
     if (!b) return;
     let m = b.querySelector<HTMLElement>('.et-badge');
-    if (n <= 0) { m?.remove(); b.setAttribute('aria-label', b.querySelector('span')?.textContent ?? ''); return; }
+    if (n <= 0) {
+      if (!m) return;
+      m.remove();
+      b.setAttribute('aria-label', b.querySelector('span')?.textContent ?? '');
+      return;
+    }
     if (!m) { m = h('i', { class: 'et-badge', 'aria-hidden': 'true' }); b.append(m); }
+    const count = n > 99 ? '99+' : String(n);
+    const text = dot ? '' : count;
+    const label = `${b.querySelector('span')?.textContent ?? ''}（${count} 条新）`;
+    if (m.textContent === text && m.hasAttribute('data-dot') === dot && b.getAttribute('aria-label') === label) return;
     m.toggleAttribute('data-dot', dot);
-    m.textContent = dot ? '' : n > 99 ? '99+' : String(n);
-    b.setAttribute('aria-label', `${b.querySelector('span')?.textContent ?? ''}（${n > 99 ? '99+' : n} 条新）`);
+    m.textContent = text;
+    b.setAttribute('aria-label', label);
   };
 
   return { el, thumb, buttons, select, badge, place: () => place(false), setHover(on) { hoverOn = on; } };

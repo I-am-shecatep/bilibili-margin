@@ -8,50 +8,73 @@ import { h } from '../dom';
  * - 智能定位：默认在下方，贴边时左右收进视口（collisionPadding 8）
  * 用法：给元素加 data-tip="说明"，可选 data-kbd="Ctrl K"。原有 title 会被接管成 data-tip，避免浏览器原生提示叠在一起。
  */
-export function attachTooltips(root: HTMLElement, host: ParentNode = root): void {
+export function attachTooltips(root: HTMLElement, host: ParentNode = root): () => void {
   const tip = h('div', { class: 'tt', role: 'tooltip', 'aria-hidden': 'true' });
   host.append(tip);
   let timer = 0, closedAt = 0, cur: HTMLElement | null = null;
+  const ac = new AbortController();
+  const { signal } = ac;
 
   const adopt = (el: Element) => {
     const t = el.getAttribute('title');
     if (t) { el.setAttribute('data-tip', t); el.removeAttribute('title'); }
   };
   root.querySelectorAll('[title]').forEach(adopt);
-  new MutationObserver((ms) => ms.forEach((m) => {
+  const mo = new MutationObserver((ms) => ms.forEach((m) => {
     if (m.type === 'attributes') adopt(m.target as Element);
     else m.addedNodes.forEach((n) => { if (n instanceof Element) { adopt(n); n.querySelectorAll('[title]').forEach(adopt); } });
-  })).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+  }));
+  mo.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
 
-  const show = (el: HTMLElement) => {
+  const hide = () => {
+    clearTimeout(timer);
+    if (tip.hasAttribute('data-open')) closedAt = performance.now();
+    tip.removeAttribute('data-open');
+    tip.removeAttribute('data-instant');
+    tip.removeAttribute('data-flip');
+    cur = null;
+  };
+  const show = (el: HTMLElement, instant = false) => {
+    if (!el.isConnected) { hide(); return; }
     const text = el.dataset.tip;
     if (!text) return;
-    // 已经展开显示文字的选中项不需要再提示
-    if (el.matches('[data-selected]')) return;
+    // 已经展开显示文字或弹出面板的触发器不再叠提示
+    if (el.matches('[data-selected], [aria-expanded="true"]')) return;
     const kbd = el.dataset.kbd;
     tip.replaceChildren(h('span', {}, text), ...(kbd ? [h('span', { class: 'tt-kbd' }, ...kbd.split(' ').map((k) => h('kbd', {}, k)))] : []));
+    tip.toggleAttribute('data-instant', instant);
     tip.setAttribute('data-open', '');
-    const r = el.getBoundingClientRect(), tw = tip.offsetWidth;
+    const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
     const x = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
+    const flip = r.bottom + 8 + th > innerHeight - 8 && r.top - 8 - th >= 8;
+    const top = flip ? r.top - th - 8 : r.bottom + 8;
+    tip.toggleAttribute('data-flip', flip);
     tip.style.left = `${x}px`;
-    tip.style.top = `${r.bottom + 8}px`;
+    tip.style.top = `${top}px`;
     tip.style.setProperty('--ox', `${r.left + r.width / 2 - x}px`);
   };
-  const hide = () => { clearTimeout(timer); if (tip.hasAttribute('data-open')) closedAt = performance.now(); tip.removeAttribute('data-open'); cur = null; };
 
   root.addEventListener('pointerover', (e) => {
+    if ((e as PointerEvent).pointerType === 'touch') return;
     const el = (e.target as Element).closest<HTMLElement>('[data-tip]');
     if (el === cur) return;
-    if (!el || !root.contains(el)) { hide(); return; }
+    if (!el || !root.contains(el) || el.matches('[data-selected], [aria-expanded="true"]')) { hide(); return; }
     clearTimeout(timer);
-    const warm = tip.hasAttribute('data-open') || performance.now() - closedAt < 600;
+    const warm = tip.hasAttribute('data-open') || performance.now() - closedAt < 450;
     tip.removeAttribute('data-open');
     cur = el;
-    if (warm) show(el); else timer = window.setTimeout(() => show(el), 400);
-  });
-  root.addEventListener('pointerleave', hide);
-  root.addEventListener('pointerdown', hide, true);
-  root.addEventListener('focusin', (e) => { const el = (e.target as Element).closest<HTMLElement>('[data-tip]'); if (el && el.matches(':focus-visible')) { cur = el; show(el); } });
-  root.addEventListener('focusout', hide);
-  addEventListener('scroll', hide, { capture: true, passive: true });
+    if (warm) show(el, true); else timer = window.setTimeout(() => show(el, false), 400);
+  }, { signal });
+  root.addEventListener('pointerleave', hide, { signal });
+  root.addEventListener('pointerdown', hide, { capture: true, signal });
+  root.addEventListener('focusin', (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-tip]');
+    if (el && el.matches(':focus-visible')) { cur = el; show(el, false); }
+  }, { signal });
+  root.addEventListener('focusout', hide, { signal });
+  addEventListener('scroll', hide, { capture: true, passive: true, signal });
+  addEventListener('blur', hide, { signal });
+  const dispose = () => { hide(); ac.abort(); mo.disconnect(); tip.remove(); };
+  addEventListener('margin:page-dispose', dispose, { once: true, signal });
+  return dispose;
 }

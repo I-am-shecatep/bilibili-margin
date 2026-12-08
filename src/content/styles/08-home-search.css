@@ -99,22 +99,25 @@
 .eyebrow .no { color: var(--accent-text); }
 .sheet-head h2 { font-family: var(--serif); font-weight: 400; letter-spacing: .01em; }
 /* 21st Tooltip（wensity）原生移植 */
-.tt { position: fixed; z-index: 10060; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 9px; font: 500 12px/1.3 var(--sans); white-space: nowrap;
+.tt { position: fixed; z-index: 10060; pointer-events: none; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 16px); padding: 6px 10px; border-radius: 9px; font: 500 12px/1.3 var(--sans); white-space: nowrap;
   background: var(--ink); color: var(--canvas); border: 1px solid color-mix(in srgb, var(--canvas) 10%, transparent);
   box-shadow: var(--sh-md);
   opacity: 0; scale: .96; transform-origin: var(--ox, 50%) 0; transition: opacity .15s var(--ease-out), scale .15s var(--ease-out); }
 .tt[data-open] { opacity: 1; scale: 1; transition-duration: .15s; }
+.tt[data-instant] { transition-duration: .05s; }
+.tt[data-flip] { transform-origin: var(--ox, 50%) 100%; }
 .tt-kbd { display: inline-flex; gap: 4px; }
 .tt kbd { min-width: 18px; padding: 1px 4px; border-radius: 6px; text-align: center; font: 500 11px/1.5 var(--mono); background: color-mix(in srgb, var(--canvas) 16%, transparent); color: color-mix(in srgb, var(--canvas) 80%, transparent); }
 @media (prefers-reduced-motion: reduce) { .tt { scale: 1; transition: opacity .15s var(--ease-out); } }
 
 /* ---- v0.16 顶栏补全：未读角标、投稿、头像卡片（21st User Profile Dropdown Menu） ---- */
 .et-btn { position: relative; }
-.et-badge { position: absolute; top: 3px; left: 20px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: linear-gradient(180deg, #ff82a8, #f35b8a); color: #fff;
-  font: 600 10px/16px var(--sans); font-style: normal; text-align: center; letter-spacing: 0; box-shadow: inset 0 1px 0 rgb(255 255 255 / .46), 0 1px 4px rgb(0 0 0 / .32); pointer-events: none; }
-.et-badge[data-dot] { top: 6px; left: 24px; min-width: 8px; width: 8px; height: 8px; padding: 0; }
-.et-btn[data-selected] .et-badge { left: 24px; }
-.upload { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 15px 0 12px; border-radius: 999px; background: var(--ink); color: var(--canvas);
+.et-badge { position: absolute; top: 1px; right: 1px; left: auto; z-index: 2; box-sizing: border-box; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 99px; background: #ff3b30; color: #fff;
+  font: 600 10px/15px var(--sans); font-variant-numeric: tabular-nums; font-style: normal; text-align: center; letter-spacing: 0; text-shadow: none;
+  box-shadow: 0 0 0 1.5px rgb(250 249 246 / .88), 0 1px 2px rgb(0 0 0 / .20); pointer-events: none; }
+.app[data-theme="dark"] .et-badge { background: #ff453a; box-shadow: 0 0 0 1.5px rgb(18 20 24 / .65), 0 1px 2px rgb(0 0 0 / .30); }
+.et-badge[data-dot] { top: 3px; right: 3px; left: auto; min-width: 7px; width: 7px; height: 7px; padding: 0; }
+.upload { position: relative; overflow: hidden; flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 15px 0 12px; border-radius: 999px; background: var(--ink); color: var(--canvas);
   font-size: 13px; font-weight: 600; letter-spacing: .04em; box-shadow: var(--sh-xs); transition: filter .16s var(--ease-out), transform .14s var(--ease-out), box-shadow .18s var(--ease-out), background .18s var(--ease-out); }
 .home .upload { height: 40px; padding: 0 16px 0 13px; font-size: 14px; }
 .upload:hover { filter: brightness(1.06); }
@@ -123,6 +126,24 @@
 @media (max-width: 1279px) {
   .top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; }
 }
+@media (max-width: 560px) {
+  .app .top { gap: 6px; padding-inline: 10px; display: flex; align-items: center; }
+  .app .top.no-search:not(.hs-away) > .search { display: none; }
+  .app .brand b { font-size: 20px; }
+  .app .top > .search { flex: none; width: 36px; min-width: 36px; height: 36px; padding: 0; justify-content: center; gap: 0; }
+  .app .top > .search input, .app .top > .search .search-ph, .app .top > .search kbd { display: none; }
+  .app .top .acts { flex: 1 1 auto; min-width: 0; gap: 5px; justify-content: flex-end; }
+  .app .top .et { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; gap: 2px; padding: 3px 10px 3px 3px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
+  .app .top :is(.hd-settings, .um-wrap, .ts) { flex: none; }
+  .app .top .ts { --toggle-size: 13px; }
+  .app .top .hd-settings { width: 36px; height: 36px; }
+  .app .top .upload { flex: none; white-space: nowrap; width: 34px; height: 34px; padding: 0; justify-content: center; gap: 0; }
+  .app .top .upload > span { display: none; }
+  .app.wt[data-kind="search"] .top { gap: 8px; padding-inline: 8px; }
+  .app.wt[data-kind="search"] .top .acts { flex: 0 1 auto; gap: 4px; }
+  .app .top .top-command { padding: 0 8px; }
+  .app .top .top-command kbd { display: none; }
+}
 .upload svg { width: 15px; height: 15px; }
 .um-wrap { position: relative; display: flex; }
 .um-wrap .user { margin-left: 0; }
@@ -130,8 +151,8 @@
 .hd-settings {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   flex: none;
   padding: 0;
   border: 1px solid var(--line);
@@ -143,7 +164,6 @@
 }
 .hd-settings:is(:hover, :focus-visible) { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
 .hd-settings svg { width: 18px; height: 18px; }
-.home .hd-settings { width: 44px; height: 44px; }
 @media (max-width: 900px) {
   .home .top .acts { gap: 6px; }
 }
@@ -192,6 +212,11 @@
 /* 视口外的卡片跳过布局和绘制（无限加载后几百张卡也不拖慢滚动） */
 .grid > .card:not(.sk) { content-visibility: auto; contain-intrinsic-size: auto 300px; }
 
+@media (max-width: 480px) {
+  .hs-hot { grid-template-columns: 1fr; }
+  .wx { grid-template-columns: 1fr; height: auto !important; }
+  .wx-sky { min-height: 152px; }
+}
 /* 布局：足迹(1216px，尺寸不变) + 天气同一排；放不下时天气换到下一行（480px 宽，靠左） */
 .dash { display: grid; grid-template-columns: 1216px minmax(0, 1fr); gap: 16px; margin-top: 24px; align-items: stretch; }
 .dash > .fp-card { margin-top: 0; min-width: 0; }
@@ -370,9 +395,9 @@
 .data-acts { display: flex; gap: 8px; flex: none; }
 
 /* 顶栏入口悬停列表：直播 / 消息 / 动态 / 历史 / 收藏 / 稍后（停留 1.5s 弹出） */
-.dp { position: absolute; z-index: 60; width: 360px; max-height: min(560px, calc(100vh - 96px)); display: flex; flex-direction: column;
+.dp { position: absolute; z-index: 60; width: 360px; max-width: calc(100vw - 24px); max-height: min(560px, calc(100vh - 96px)); display: flex; flex-direction: column;
   border-radius: 20px; background: var(--surface); box-shadow: var(--ring), var(--sh-lg); color: var(--ink); font-family: var(--sans);
-  opacity: 0; translate: 0 -6px; scale: .98; transform-origin: top center; transition: opacity .2s var(--ease-out), translate .3s var(--ease-out), scale .3s var(--ease-out); }
+  opacity: 0; translate: 0 -6px; scale: .98; transform-origin: var(--ox, 50%) top; transition: opacity .16s var(--ease-out), translate .22s var(--ease-out), scale .22s var(--ease-out); }
 .dp[data-open] { opacity: 1; translate: 0 0; scale: 1; }
 .dp[hidden] { display: none; }
 .dp-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 8px 20px; font-size: 14px; font-weight: 600; }
@@ -452,8 +477,8 @@
 .card-later.err { background: rgb(220 50 60 / .85); }
 .card-cover-wrap, .dy-media, .hi-media { min-width: 0; position: relative; }
 /* 与首页卡片统一：页内播放固定在封面左下角，稍后再看固定在封面右上角 */
-.dy-media { transition: transform .35s var(--ease-out); }
-.dy-media:hover { transform: translateY(-2px); }
+.dy-media { transition: transform .24s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .dy-media:hover { transform: translateY(-2px); } }
 .dy-media > .card-play { left: 19px; top: 110px; bottom: auto; }
 .dy-media > .card-later { left: 215px; right: auto; top: 19px; }
 .dp-detail-content .dy-media { container-type: inline-size; }

@@ -6,6 +6,27 @@ import { currentVideo } from '../routes';
 
 let stop: (() => void) | null = null;
 
+const JUMP_KW_RE = /(空降|跳伞|传送门)/;
+const ALLOWED_MODES = new Set(['1', '4', '5', '6']);
+
+/** Pre-filter on raw textContent before splitting `p` attributes to avoid 99.9% wasted allocations. */
+export function extractJumpComments(xml: Document): JumpComment[] {
+  const out: JumpComment[] = [];
+  const nodes = xml.querySelectorAll('d');
+  const limit = Math.min(nodes.length, 10_000);
+  for (let i = 0; i < limit; i++) {
+    const node = nodes[i];
+    const text = node.textContent ?? '';
+    if (!JUMP_KW_RE.test(text)) continue;
+    const p = node.getAttribute('p');
+    if (!p) continue;
+    const fields = p.split(',');
+    if (!ALLOWED_MODES.has(fields[1])) continue;
+    out.push({ text, at: Number(fields[0]), author: fields[6] ?? '' });
+  }
+  return out;
+}
+
 async function commentsFor(cid: string, signal: AbortSignal): Promise<JumpComment[]> {
   const response = await fetch(`https://api.bilibili.com/x/v1/dm/list.so?oid=${cid}`, { credentials: 'omit', signal });
   if (!response.ok || !response.body) return [];
@@ -23,11 +44,7 @@ async function commentsFor(cid: string, signal: AbortSignal): Promise<JumpCommen
   } finally { reader.releaseLock(); }
   const xml = new DOMParser().parseFromString(text, 'text/xml');
   if (xml.querySelector('parsererror') || xml.querySelector('chatid')?.textContent !== cid) return [];
-  return [...xml.querySelectorAll('d')].slice(0, 10_000).flatMap(node => {
-    const fields = node.getAttribute('p')?.split(',') ?? [];
-    if (!['1', '4', '5', '6'].includes(fields[1])) return [];
-    return [{ text: node.textContent ?? '', at: Number(fields[0]), author: fields[6] ?? '' }];
-  });
+  return extractJumpComments(xml);
 }
 
 /** 默认关闭，只在播放到候选附近时提示；点击后才修改原生媒体的时间。 */
@@ -94,7 +111,7 @@ export function setDanmakuJump(enabled: boolean): void {
         const cid = decimalId(part?.cid);
         if (!cid || cid === '0' || !Number.isFinite(part.duration) || part.duration <= 0) return;
         const comments = await commentsFor(cid, signal);
-        if (ownGeneration !== generation) return;
+        if (ownGeneration !== generation || currentVideo()?.key !== current.key) return;
         duration = part.duration; candidates = danmakuJumpCandidates(comments, duration); tick();
       } catch { /* 弹幕不可用时继续原生播放；本页不自动重试。 */ }
       finally { if (ownGeneration === generation) clearTimeout(requestTimer); }

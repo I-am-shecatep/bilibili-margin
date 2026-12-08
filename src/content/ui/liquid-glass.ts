@@ -19,6 +19,29 @@ let transparencyQuery: MediaQueryList | undefined;
 
 export interface GlassOpts { blur?: number; strength?: number; sat?: string; profile?: 'lens' | 'panel' | 'gradient' }
 
+const rootObservers = new WeakMap<Element, { mo: MutationObserver; subs: Set<() => void> }>();
+
+function observeRootGlass(de: Element, fn: () => void): () => void {
+  let entry = rootObservers.get(de);
+  if (!entry) {
+    const subs = new Set<() => void>();
+    const mo = new MutationObserver(() => {
+      for (const cb of [...subs]) cb();
+    });
+    mo.observe(de, { attributes: true, attributeFilter: ['data-margin-glass', 'data-margin-glass-preset'] });
+    entry = { mo, subs };
+    rootObservers.set(de, entry);
+  }
+  entry.subs.add(fn);
+  return () => {
+    entry!.subs.delete(fn);
+    if (!entry!.subs.size) {
+      entry!.mo.disconnect();
+      rootObservers.delete(de);
+    }
+  };
+}
+
 function createFilter(filters: SVGSVGElement, id: string, profile: GlassOpts['profile']) {
   const f = document.createElementNS(NS, 'filter');
   f.id = id;
@@ -112,14 +135,15 @@ export function attachGlass(el: HTMLElement, filters: SVGSVGElement, o: GlassOpt
     cssRadius ??= parseFloat(getComputedStyle(el).borderTopLeftRadius);
     const radius = Number.isFinite(cssRadius) ? Math.max(0, Math.min(cssRadius, limit)) : limit;
     const preset = currentPreset();
+    const prism = preset.id === 'prism' && (o.profile === 'lens' || o.profile === 'panel');
     const bezel = o.profile === 'lens'
       ? Math.min(limit, preset.bevel)
       : o.profile === 'panel'
-        ? Math.min(limit, Math.max(14, preset.bevel + 4))
+        ? Math.min(limit, Math.max(10, preset.bevel + 2))
         : Math.min(limit, 18);
-    const key = `${w}x${h}r${radius}b${bezel}`;
+    const key = `${prism ? 'p:' : ''}${w}x${h}r${radius}b${bezel}`;
     if (key === appliedKey) { applyScales(); paint(); return; }
-    const map = acquireGlassMap(w, h, radius, bezel, o.profile === 'gradient');
+    const map = acquireGlassMap(w, h, radius, bezel, o.profile === 'gradient', prism);
     void map.ready.then((u) => {
       if (!u || disposed || request !== revision) { releaseGlassMap(map); return; }
       appliedKey = key;
@@ -171,13 +195,13 @@ export function attachGlass(el: HTMLElement, filters: SVGSVGElement, o: GlassOpt
     }
     paint();
   };
-  const mode = new MutationObserver(sync); mode.observe(de, { attributes: true, attributeFilter: ['data-margin-glass', 'data-margin-glass-preset'] });
+  const stopRootObserver = observeRootGlass(de, sync);
   document.addEventListener('margin:radius', refreshRadius);
   transparency.addEventListener('change', sync);
   paint();
   const dispose = () => {
     if (disposed) return;
-    disposed = true; clearTimeout(timer); sizes.disconnect(); mode.disconnect();
+    disposed = true; clearTimeout(timer); sizes.disconnect(); stopRootObserver();
     disposeInteract?.();
     document.removeEventListener('margin:radius', refreshRadius);
     transparency.removeEventListener('change', sync); optics?.f.remove(); el.style.backdropFilter = previous;

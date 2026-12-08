@@ -142,14 +142,26 @@ export function block(label: string, hint: string | null, control: Node): HTMLEl
   return h('div', { class: 'block' }, h('div', { class: 'row-label' }, h('span', {}, label), hint ? h('small', {}, hint) : null), control);
 }
 
-let toastTimer = 0;
+let toastTimer = 0, toastOutTimer = 0;
+function removeToast(root: HTMLElement, t: HTMLElement): void {
+  if (!t.isConnected) return;
+  const rn = t.getRootNode() as Document | ShadowRoot;
+  const hadFocus = rn.activeElement instanceof Node && t.contains(rn.activeElement);
+  t.remove();
+  if (hadFocus) {
+    const target = root.querySelector<HTMLElement>('[role="dialog"]:not([inert]), .dw:not([hidden]) .dw-panel');
+    target?.focus({ preventScroll: true });
+  }
+}
 export function toast(root: HTMLElement, text: string, action?: { label: string; run: () => void }): void {
-  root.querySelector('.toast')?.remove();
-  const t = h('div', { class: 'toast', role: 'status' }, h('span', {}, text),
-    action ? h('button', { type: 'button', onclick: () => { action.run(); t.remove(); } }, action.label) : null);
-  root.append(t);
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 4200);
+  clearTimeout(toastOutTimer);
+  const existing = root.querySelector<HTMLElement>('.toast');
+  if (existing) removeToast(root, existing);
+  const t = h('div', { class: 'toast', role: 'status' }, h('span', {}, text),
+    action ? h('button', { type: 'button', onclick: () => { action.run(); removeToast(root, t); } }, action.label) : null);
+  root.append(t);
+  toastTimer = window.setTimeout(() => { t.classList.add('out'); toastOutTimer = window.setTimeout(() => removeToast(root, t), 300); }, 4200);
 }
 
 /** 多选小胶囊：每个都能单独开关（首页「卡片信息」用）。value 是打开的项 */

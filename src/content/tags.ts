@@ -22,16 +22,33 @@ const queue: Job[] = [];
 let active = 0;
 let saveTimer = 0;
 let ready: Promise<void> | null = null;
+let listenedStorage = false;
+const dirty = new Map<string, Entry>();
+const MAX_FAILED = 500;
+
+function mergeRawEntries(raw: Record<string, Entry> | undefined): void {
+  if (!raw || typeof raw !== 'object') return;
+  for (const [bvid, e] of Object.entries(raw)) {
+    if (!e || !Array.isArray(e.t)) continue;
+    const at = Number(e.at) || 0;
+    const prev = cache.get(bvid);
+    if (!prev || at > prev.at) cache.set(bvid, { t: e.t.map(String).filter(Boolean), at });
+  }
+}
 
 function load(): Promise<void> {
+  if (!listenedStorage && typeof chrome !== 'undefined' && chrome.storage?.onChanged?.addListener) {
+    listenedStorage = true;
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes[STORAGE_KEY]?.newValue) {
+        mergeRawEntries(changes[STORAGE_KEY].newValue as Record<string, Entry>);
+      }
+    });
+  }
   ready ??= (async () => {
     try {
       const raw = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY] as Record<string, Entry> | undefined;
-      if (!raw || typeof raw !== 'object') return;
-      for (const [bvid, e] of Object.entries(raw)) {
-        if (!e || !Array.isArray(e.t)) continue;
-        cache.set(bvid, { t: e.t.map(String).filter(Boolean), at: Number(e.at) || 0 });
-      }
+      mergeRawEntries(raw);
     } catch { /* 隐私模式 / 存储不可用：只用内存缓存 */ }
   })();
   return ready;
@@ -49,26 +66,41 @@ export function cachedTags(bvid: string | null | undefined): readonly string[] |
 function scheduleSave(): void {
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
-    const now = Date.now();
-    for (const [bvid, e] of cache) if (now - e.at > TTL) cache.delete(bvid);
-    while (cache.size > MAX) {
-      const oldest = cache.keys().next().value;
-      if (oldest == null) break;
-      cache.delete(oldest);
-    }
-    try { void chrome.storage.local.set({ [STORAGE_KEY]: Object.fromEntries(cache) }); } catch { /* 忽略存储失败 */ }
-  }, 800);
+    saveTimer = 0;
+    void (async () => {
+      try {
+        const stored = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY] as Record<string, Entry> | undefined;
+        mergeRawEntries(stored);
+      } catch { /* ignore */ }
+      for (const [bvid, e] of dirty) cache.set(bvid, e);
+      dirty.clear();
+      const now = Date.now();
+      for (const [bvid, e] of cache) if (now - e.at > TTL) cache.delete(bvid);
+      while (cache.size > MAX) {
+        const oldest = cache.keys().next().value;
+        if (oldest == null) break;
+        cache.delete(oldest);
+      }
+      try { void chrome.storage.local.set({ [STORAGE_KEY]: Object.fromEntries(cache) }); } catch { /* 忽略存储失败 */ }
+    })();
+  }, 2500);
 }
 
 async function fetchOne(bvid: string): Promise<readonly string[]> {
   try {
     const data = await getJSON<{ tag_name?: string }[]>('/x/tag/archive/tags', { bvid });
     const tags = (data ?? []).map((x) => String(x?.tag_name ?? '').trim()).filter(Boolean).slice(0, 32);
-    cache.set(bvid, { t: tags, at: Date.now() });
+    const entry = { t: tags, at: Date.now() };
+    cache.set(bvid, entry);
+    dirty.set(bvid, entry);
     failedAt.delete(bvid);
     scheduleSave();
     return tags;
   } catch {
+    if (failedAt.size >= MAX_FAILED) {
+      const oldest = failedAt.keys().next().value;
+      if (oldest !== undefined) failedAt.delete(oldest);
+    }
     failedAt.set(bvid, Date.now());
     return [];
   }

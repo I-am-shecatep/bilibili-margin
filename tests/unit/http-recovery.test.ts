@@ -33,4 +33,61 @@ describe('API 错误与重试恢复', () => {
     await expect(getWbi('/test', {})).rejects.toThrow('签名信息');
     await expect(getWbi('/test', {})).resolves.toBe(1);
   });
+  it('https 只允许安全协议并升级协议相对和 http 地址', async () => {
+    const { https } = await import('../../src/content/api/http');
+    expect(https('//i0.hdslb.com/a.jpg')).toBe('https://i0.hdslb.com/a.jpg');
+    expect(https('HTTP://i0.hdslb.com/a.jpg')).toBe('https://i0.hdslb.com/a.jpg');
+    expect(https('javascript:alert(1)')).toBe('');
+    expect(https('data:text/html,<script>')).toBe('');
+    expect(https('/x/web-interface/nav')).toBe('/x/web-interface/nav');
+  });
+  it('并发相同无 signal 的 GET 去重，并在 -403 时刷新 WBI 密钥重试一次', async () => {
+    let resolveFirst!: (r: Response) => void;
+    const fetcher = vi.fn()
+      .mockImplementationOnce(() => new Promise<Response>((r) => { resolveFirst = r; }))
+      .mockResolvedValueOnce(json(nav))
+      .mockResolvedValueOnce(json({ code: -403, message: 'wbi expired' }))
+      .mockResolvedValueOnce(json(nav))
+      .mockResolvedValueOnce(json({ code: 0, data: 'retried-ok' }));
+    vi.stubGlobal('fetch', fetcher);
+    const { getJSON, getWbi } = await import('../../src/content/api/http');
+    const p1 = getJSON('/dup', { a: 1 });
+    const p2 = getJSON('/dup', { a: 1 });
+    resolveFirst(json({ code: 0, data: 'shared' }));
+    expect(await Promise.all([p1, p2])).toEqual(['shared', 'shared']);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await expect(getWbi('/wbi-retry', {})).resolves.toBe('retried-ok');
+    expect(fetcher).toHaveBeenCalledTimes(5);
+  });
+  it('已中止的 signal 在请求 /nav 前立即拒绝，并发 -403 不破坏已刷新的新密钥', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const abortedFetch = vi.fn();
+    vi.stubGlobal('fetch', abortedFetch);
+    const { getWbi } = await import('../../src/content/api/http');
+    await expect(getWbi('/aborted', {}, controller.signal)).rejects.toThrow();
+    expect(abortedFetch).not.toHaveBeenCalled();
+
+    vi.resetModules();
+    const navOld = { code: 0, data: { isLogin: true, wbi_img: { img_url: 'https://i0.hdslb.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png', sub_url: 'https://i0.hdslb.com/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png' } } };
+    const navFresh = { code: 0, data: { isLogin: true, wbi_img: { img_url: 'https://i0.hdslb.com/cccccccccccccccccccccccccccccccc.png', sub_url: 'https://i0.hdslb.com/dddddddddddddddddddddddddddddddd.png' } } };
+    let navCount = 0;
+    let resolveSecond403!: (r: Response) => void;
+    const wbiUrls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url.includes('/x/web-interface/nav')) return Promise.resolve(json(++navCount === 1 ? navOld : navFresh));
+      wbiUrls.push(url);
+      if (wbiUrls.length === 1) return Promise.resolve(json({ code: -403, message: 'expired' }));
+      if (wbiUrls.length === 2) return new Promise<Response>((r) => { resolveSecond403 = r; });
+      return Promise.resolve(json({ code: 0, data: 'fresh-ok' }));
+    }));
+    const { getWbi: getWbiFresh } = await import('../../src/content/api/http');
+    const r1 = getWbiFresh('/race', { n: 1 });
+    const r2 = getWbiFresh('/race', { n: 2 });
+    await vi.waitFor(() => expect(typeof resolveSecond403).toBe('function'));
+    await expect(r1).resolves.toBe('fresh-ok');
+    resolveSecond403(json({ code: -403, message: 'stale expired' }));
+    await expect(r2).resolves.toBe('fresh-ok');
+    expect(navCount).toBe(2);
+  });
 });

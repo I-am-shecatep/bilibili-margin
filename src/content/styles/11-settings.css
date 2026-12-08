@@ -22,8 +22,9 @@
 
 .stg-body { display: grid; grid-template-columns: 168px minmax(0, 1fr); min-height: 0; padding: 0; overflow-y: auto; background: linear-gradient(90deg, transparent 0 168px, var(--line) 168px 169px, transparent 169px); }
 .stg-nav { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 24px; }
-.stg-nav button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 12px; border-radius: 10px; color: var(--muted); font: 500 13px/1.4 var(--sans); transition: background .15s var(--ease-out), color .15s var(--ease-out); }
+.stg-nav button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 12px; border-radius: 10px; color: var(--muted); font: 500 13px/1.4 var(--sans); transition: background .15s var(--ease-out), color .15s var(--ease-out), transform .12s var(--ease-out); }
 .stg-nav button:hover { background: var(--chip); color: var(--ink); }
+.stg-nav button:active { transform: scale(.98); }
 .stg-nav button { position: relative; z-index: 1; }
 .stg-nav button svg { width: 16px; height: 16px; flex: none; }
 .stg-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -71,7 +72,7 @@
   .stg-head .sheet-x { grid-column: 2; grid-row: 1; justify-self: end; }
   .stg-search, .stg-mod-filter { grid-row: 2; }
   .stg-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content auto; background: none; }
-  .stg-nav { position: sticky; top: 0; z-index: 1; background: var(--surface); flex-direction: row; overflow-x: auto; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+  .stg-nav { position: sticky; top: 0; z-index: 1; background: var(--surface); flex-direction: row; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding: 8px 22px 8px 12px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
   .stg-nav button { white-space: nowrap; }
   .stg-main { min-width: 0; padding: 4px 18px 48px; }
   .stg-main .row:has(.seg) { flex-wrap: wrap; }

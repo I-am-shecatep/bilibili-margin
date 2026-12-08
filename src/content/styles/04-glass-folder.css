@@ -460,6 +460,9 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   .top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; }
   .brand small { display: none; }
 }
+@media (max-width: 560px) {
+  .app { --g: 12px; }
+}
 @media (prefers-reduced-transparency: reduce) { .sheet, .top { backdrop-filter: none; background: var(--surface); } }
 @media (prefers-reduced-motion: reduce) { .sheet, .seg-thumb, .switch::after { transition: none; } .card, .card.sk .cover, .card.sk .line { animation: none; } .cover img { transition: none; } }
 

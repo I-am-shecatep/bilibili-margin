@@ -267,10 +267,21 @@ for (const theme of THEMES) {
       const before = await box.boundingBox();
       if (!before) return ['header search has no bounds'];
       const cp = page.locator('#margin-root .cp');
+      // Keep evidence of the opening frame even if the renderer finishes the
+      // animation before Playwright's next round trip.
+      await cp.evaluate(el => {
+        const observer = new MutationObserver(records => {
+          if (el.classList.contains('cp-clipping') || records.some(r => r.oldValue?.split(' ').includes('cp-clipping'))) {
+            el.dataset.testSawClipping = 'true';
+            observer.disconnect();
+          }
+        });
+        observer.observe(el, { attributes:true, attributeFilter:['class'], attributeOldValue:true });
+      });
       await box.click();
-      const immediate = await box.evaluate((e) => getComputedStyle(e).opacity);
+      const immediate = await box.evaluate(e => getComputedStyle(e).opacity);
       if (immediate !== '0') miss.push(`origin search box not hidden immediately after click: ${immediate}`);
-      if (!await cp.evaluate((e) => e.classList.contains('cp-clipping'))) miss.push('morph clipping not active after click');
+      if (!await cp.evaluate(el => el.dataset.testSawClipping === 'true')) miss.push('morph clipping not active after click');
       await cp.waitFor();
       await sleep(120);
       if (await page.locator('#margin-root .cp-panel').evaluate((e) => getComputedStyle(e).opacity) !== '1') miss.push('panel content hidden during expansion');

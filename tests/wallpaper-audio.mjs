@@ -65,8 +65,12 @@ try {
       window.framesHeard.last = data;
     };
   });
-  const sender = await context.newPage();
-  await sender.goto(url);
+  const library = await context.newPage();
+  await library.goto(url);
+  const windowOpened = context.waitForEvent('page');
+  await library.locator('#wallpaperAudioBtn').click();
+  const sender = await windowOpened;
+  await sender.waitForURL('**/wallpaper-audio.html');
   await sender.evaluate(() => {
     window.pickerMode = 'denied';
     window.AudioContext = class extends AudioContext {
@@ -127,6 +131,8 @@ try {
   await sender.evaluate(() => { window.pickerMode = 'tone'; });
   await button.click();
   await sender.waitForFunction(() => document.querySelector('#wallpaperAudioBtn').ariaPressed === 'true');
+  await library.waitForFunction(() => document.querySelector('#wallpaperAudioBtn').ariaPressed === 'true', null, { polling: 100 });
+  await library.close();
   await receiver.bringToFront();
   const expectTone = side => receiver.waitForFunction(side => {
     const { count, last } = window.framesHeard;
@@ -149,8 +155,9 @@ try {
   console.log('PASS suspended capture clears the spectrum and resumes on foreground without a new picker');
   await sender.evaluate(() => window.switchSide());
   await expectTone(1);
-  await receiver.locator('#wallpaperAudioBtn').click();
-  await receiver.waitForFunction(() => document.querySelector('#status').textContent.includes('另一个壁纸库'));
+  const reopened = await context.newPage();
+  await reopened.goto(url);
+  await reopened.waitForFunction(() => document.querySelector('#wallpaperAudioBtn').ariaPressed === 'true');
   await expectTone(1);
 
   await sender.evaluate(() => window.silenceTone());
@@ -163,7 +170,14 @@ try {
   assert.equal(await sender.evaluate(() => window.captureTrack.readyState), 'ended');
   assert.equal(await sender.locator('#wallpaperAudioState').isHidden(), true);
   await sender.evaluate(() => window.toneContext.close());
-  console.log('PASS picker cancellation, missing audio, timer-independent stereo, one capture owner and signed-off silence');
+  await button.click();
+  await expectTone(0);
+  await reopened.locator('#wallpaperAudioBtn').click();
+  await sender.waitForFunction(() => window.captureTrack.readyState === 'ended');
+  await receiver.waitForFunction(() => window.framesHeard.last === null);
+  await sender.evaluate(() => window.toneContext.close());
+  await reopened.close();
+  console.log('PASS closing the library keeps live stereo, reopening it can stop the capture');
   await installMocks(context);
   await worker.evaluate(async () => {
     const key = 'margin:settings';

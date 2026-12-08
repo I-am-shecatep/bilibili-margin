@@ -261,8 +261,14 @@ function detectImageMime(bytes: Uint8Array): string | null {
   return null;
 }
 
+const IS_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const DXT3_ALPHA4 = new Uint32Array(16);
+for (let i = 0; i < 16; i++) DXT3_ALPHA4[i] = (((i << 4) | i) << 24) >>> 0;
+
 // DXT decoders consume the palette synchronously before reading the next block.
 const dxtPalette = new Uint8Array(16);
+const dxtPal32 = new Uint32Array(4);
+const dxtAlphas32 = new Uint32Array(8);
 
 function decodeDxtColorBlock(src: Uint8Array, off: number, opaqueOnly: boolean): Uint8Array {
   const c0 = src[off] | (src[off + 1] << 8);
@@ -292,26 +298,118 @@ function decodeDxtColorBlock(src: Uint8Array, off: number, opaqueOnly: boolean):
   return pal;
 }
 
+function decodeDxt1Palette32(src: Uint8Array, off: number): void {
+  const c0 = src[off] | (src[off + 1] << 8);
+  const c1 = src[off + 2] | (src[off + 3] << 8);
+  const r0 = ((c0 >> 8) & 248) | (c0 >> 13);
+  const g0 = ((c0 >> 3) & 252) | ((c0 >> 9) & 3);
+  const b0 = ((c0 & 31) << 3) | ((c0 >> 2) & 7);
+  const r1 = ((c1 >> 8) & 248) | (c1 >> 13);
+  const g1 = ((c1 >> 3) & 252) | ((c1 >> 9) & 3);
+  const b1 = ((c1 & 31) << 3) | ((c1 >> 2) & 7);
+  dxtPal32[0] = ((0xff << 24) | (b0 << 16) | (g0 << 8) | r0) >>> 0;
+  dxtPal32[1] = ((0xff << 24) | (b1 << 16) | (g1 << 8) | r1) >>> 0;
+  if (c0 > c1) {
+    const r2 = Math.trunc((2 * r0 + r1 + 1) / 3);
+    const g2 = Math.trunc((2 * g0 + g1 + 1) / 3);
+    const b2 = Math.trunc((2 * b0 + b1 + 1) / 3);
+    const r3 = Math.trunc((r0 + 2 * r1 + 1) / 3);
+    const g3 = Math.trunc((g0 + 2 * g1 + 1) / 3);
+    const b3 = Math.trunc((b0 + 2 * b1 + 1) / 3);
+    dxtPal32[2] = ((0xff << 24) | (b2 << 16) | (g2 << 8) | r2) >>> 0;
+    dxtPal32[3] = ((0xff << 24) | (b3 << 16) | (g3 << 8) | r3) >>> 0;
+  } else {
+    dxtPal32[2] = ((0xff << 24) | (((b0 + b1) >> 1) << 16) | (((g0 + g1) >> 1) << 8) | ((r0 + r1) >> 1)) >>> 0;
+    dxtPal32[3] = 0;
+  }
+}
+
+function decodeDxtRgb24(src: Uint8Array, off: number): void {
+  const c0 = src[off] | (src[off + 1] << 8);
+  const c1 = src[off + 2] | (src[off + 3] << 8);
+  const r0 = ((c0 >> 8) & 248) | (c0 >> 13);
+  const g0 = ((c0 >> 3) & 252) | ((c0 >> 9) & 3);
+  const b0 = ((c0 & 31) << 3) | ((c0 >> 2) & 7);
+  const r1 = ((c1 >> 8) & 248) | (c1 >> 13);
+  const g1 = ((c1 >> 3) & 252) | ((c1 >> 9) & 3);
+  const b1 = ((c1 & 31) << 3) | ((c1 >> 2) & 7);
+  dxtPal32[0] = (b0 << 16) | (g0 << 8) | r0;
+  dxtPal32[1] = (b1 << 16) | (g1 << 8) | r1;
+  const r2 = Math.trunc((2 * r0 + r1 + 1) / 3);
+  const g2 = Math.trunc((2 * g0 + g1 + 1) / 3);
+  const b2 = Math.trunc((2 * b0 + b1 + 1) / 3);
+  const r3 = Math.trunc((r0 + 2 * r1 + 1) / 3);
+  const g3 = Math.trunc((g0 + 2 * g1 + 1) / 3);
+  const b3 = Math.trunc((b0 + 2 * b1 + 1) / 3);
+  dxtPal32[2] = (b2 << 16) | (g2 << 8) | r2;
+  dxtPal32[3] = (b3 << 16) | (g3 << 8) | r3;
+}
+
 export function decodeDxt1(src: Uint8Array, width: number, height: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(width * height * 4);
   const bw = Math.ceil(width / 4);
   const bh = Math.ceil(height / 4);
   let srcOff = 0;
+  if (!IS_LITTLE_ENDIAN) {
+    for (let by = 0; by < bh; by++) {
+      for (let bx = 0; bx < bw; bx++) {
+        if (srcOff + 8 > src.length) return out;
+        const pal = decodeDxtColorBlock(src, srcOff, false);
+        const bits = (src[srcOff + 4] | (src[srcOff + 5] << 8) | (src[srcOff + 6] << 16) | (src[srcOff + 7] << 24)) >>> 0;
+        srcOff += 8;
+        const yMax = Math.min(4, height - by * 4);
+        const xMax = Math.min(4, width - bx * 4);
+        for (let py = 0; py < yMax; py++) {
+          const y = by * 4 + py;
+          for (let px = 0; px < xMax; px++) {
+            const idx = ((bits >>> ((py * 4 + px) * 2)) & 3) * 4;
+            const dst = (y * width + bx * 4 + px) * 4;
+            out[dst] = pal[idx]; out[dst + 1] = pal[idx + 1]; out[dst + 2] = pal[idx + 2]; out[dst + 3] = pal[idx + 3];
+          }
+        }
+      }
+    }
+    return out;
+  }
+  const out32 = new Uint32Array(out.buffer);
   for (let by = 0; by < bh; by++) {
+    const y0 = by * 4;
+    const yMax = Math.min(4, height - y0);
     for (let bx = 0; bx < bw; bx++) {
       if (srcOff + 8 > src.length) return out;
-      const pal = decodeDxtColorBlock(src, srcOff, false);
+      decodeDxt1Palette32(src, srcOff);
       const bits = (src[srcOff + 4] | (src[srcOff + 5] << 8) | (src[srcOff + 6] << 16) | (src[srcOff + 7] << 24)) >>> 0;
       srcOff += 8;
-      for (let py = 0; py < 4; py++) {
-        const y = by * 4 + py;
-        if (y >= height) continue;
-        for (let px = 0; px < 4; px++) {
-          const x = bx * 4 + px;
-          if (x >= width) continue;
-          const idx = ((bits >>> ((py * 4 + px) * 2)) & 3) * 4;
-          const dst = (y * width + x) * 4;
-          out[dst] = pal[idx]; out[dst + 1] = pal[idx + 1]; out[dst + 2] = pal[idx + 2]; out[dst + 3] = pal[idx + 3];
+      const x0 = bx * 4;
+      const xMax = Math.min(4, width - x0);
+      if (yMax === 4 && xMax === 4) {
+        let dst = y0 * width + x0;
+        out32[dst] = dxtPal32[bits & 3];
+        out32[dst + 1] = dxtPal32[(bits >>> 2) & 3];
+        out32[dst + 2] = dxtPal32[(bits >>> 4) & 3];
+        out32[dst + 3] = dxtPal32[(bits >>> 6) & 3];
+        dst += width;
+        out32[dst] = dxtPal32[(bits >>> 8) & 3];
+        out32[dst + 1] = dxtPal32[(bits >>> 10) & 3];
+        out32[dst + 2] = dxtPal32[(bits >>> 12) & 3];
+        out32[dst + 3] = dxtPal32[(bits >>> 14) & 3];
+        dst += width;
+        out32[dst] = dxtPal32[(bits >>> 16) & 3];
+        out32[dst + 1] = dxtPal32[(bits >>> 18) & 3];
+        out32[dst + 2] = dxtPal32[(bits >>> 20) & 3];
+        out32[dst + 3] = dxtPal32[(bits >>> 22) & 3];
+        dst += width;
+        out32[dst] = dxtPal32[(bits >>> 24) & 3];
+        out32[dst + 1] = dxtPal32[(bits >>> 26) & 3];
+        out32[dst + 2] = dxtPal32[(bits >>> 28) & 3];
+        out32[dst + 3] = dxtPal32[(bits >>> 30) & 3];
+      } else {
+        for (let py = 0; py < yMax; py++) {
+          const rowBase = (y0 + py) * width + x0;
+          const rowBits = bits >>> (py * 8);
+          for (let px = 0; px < xMax; px++) {
+            out32[rowBase + px] = dxtPal32[(rowBits >>> (px * 2)) & 3];
+          }
         }
       }
     }
@@ -324,25 +422,77 @@ export function decodeDxt3(src: Uint8Array, width: number, height: number): Uint
   const bw = Math.ceil(width / 4);
   const bh = Math.ceil(height / 4);
   let srcOff = 0;
+  if (!IS_LITTLE_ENDIAN) {
+    for (let by = 0; by < bh; by++) {
+      for (let bx = 0; bx < bw; bx++) {
+        if (srcOff + 16 > src.length) return out;
+        const aOff = srcOff;
+        const cOff = srcOff + 8;
+        srcOff += 16;
+        const pal = decodeDxtColorBlock(src, cOff, true);
+        const bits = (src[cOff + 4] | (src[cOff + 5] << 8) | (src[cOff + 6] << 16) | (src[cOff + 7] << 24)) >>> 0;
+        const yMax = Math.min(4, height - by * 4);
+        const xMax = Math.min(4, width - bx * 4);
+        for (let py = 0; py < yMax; py++) {
+          const y = by * 4 + py;
+          const rowAlpha = src[aOff + py * 2] | (src[aOff + py * 2 + 1] << 8);
+          for (let px = 0; px < xMax; px++) {
+            const a4 = (rowAlpha >>> (px * 4)) & 0x0f;
+            const idx = ((bits >>> ((py * 4 + px) * 2)) & 3) * 4;
+            const dst = (y * width + bx * 4 + px) * 4;
+            out[dst] = pal[idx]; out[dst + 1] = pal[idx + 1]; out[dst + 2] = pal[idx + 2]; out[dst + 3] = (a4 << 4) | a4;
+          }
+        }
+      }
+    }
+    return out;
+  }
+  const out32 = new Uint32Array(out.buffer);
   for (let by = 0; by < bh; by++) {
+    const y0 = by * 4;
+    const yMax = Math.min(4, height - y0);
     for (let bx = 0; bx < bw; bx++) {
       if (srcOff + 16 > src.length) return out;
       const aOff = srcOff;
       const cOff = srcOff + 8;
       srcOff += 16;
-      const pal = decodeDxtColorBlock(src, cOff, true);
+      decodeDxtRgb24(src, cOff);
       const bits = (src[cOff + 4] | (src[cOff + 5] << 8) | (src[cOff + 6] << 16) | (src[cOff + 7] << 24)) >>> 0;
-      for (let py = 0; py < 4; py++) {
-        const y = by * 4 + py;
-        if (y >= height) continue;
-        const rowAlpha = src[aOff + py * 2] | (src[aOff + py * 2 + 1] << 8);
-        for (let px = 0; px < 4; px++) {
-          const x = bx * 4 + px;
-          if (x >= width) continue;
-          const a4 = (rowAlpha >>> (px * 4)) & 0x0f;
-          const idx = ((bits >>> ((py * 4 + px) * 2)) & 3) * 4;
-          const dst = (y * width + x) * 4;
-          out[dst] = pal[idx]; out[dst + 1] = pal[idx + 1]; out[dst + 2] = pal[idx + 2]; out[dst + 3] = (a4 << 4) | a4;
+      const x0 = bx * 4;
+      const xMax = Math.min(4, width - x0);
+      if (yMax === 4 && xMax === 4) {
+        let dst = y0 * width + x0;
+        const ra0 = src[aOff] | (src[aOff + 1] << 8);
+        out32[dst] = dxtPal32[bits & 3] | DXT3_ALPHA4[ra0 & 15];
+        out32[dst + 1] = dxtPal32[(bits >>> 2) & 3] | DXT3_ALPHA4[(ra0 >>> 4) & 15];
+        out32[dst + 2] = dxtPal32[(bits >>> 4) & 3] | DXT3_ALPHA4[(ra0 >>> 8) & 15];
+        out32[dst + 3] = dxtPal32[(bits >>> 6) & 3] | DXT3_ALPHA4[(ra0 >>> 12) & 15];
+        dst += width;
+        const ra1 = src[aOff + 2] | (src[aOff + 3] << 8);
+        out32[dst] = dxtPal32[(bits >>> 8) & 3] | DXT3_ALPHA4[ra1 & 15];
+        out32[dst + 1] = dxtPal32[(bits >>> 10) & 3] | DXT3_ALPHA4[(ra1 >>> 4) & 15];
+        out32[dst + 2] = dxtPal32[(bits >>> 12) & 3] | DXT3_ALPHA4[(ra1 >>> 8) & 15];
+        out32[dst + 3] = dxtPal32[(bits >>> 14) & 3] | DXT3_ALPHA4[(ra1 >>> 12) & 15];
+        dst += width;
+        const ra2 = src[aOff + 4] | (src[aOff + 5] << 8);
+        out32[dst] = dxtPal32[(bits >>> 16) & 3] | DXT3_ALPHA4[ra2 & 15];
+        out32[dst + 1] = dxtPal32[(bits >>> 18) & 3] | DXT3_ALPHA4[(ra2 >>> 4) & 15];
+        out32[dst + 2] = dxtPal32[(bits >>> 20) & 3] | DXT3_ALPHA4[(ra2 >>> 8) & 15];
+        out32[dst + 3] = dxtPal32[(bits >>> 22) & 3] | DXT3_ALPHA4[(ra2 >>> 12) & 15];
+        dst += width;
+        const ra3 = src[aOff + 6] | (src[aOff + 7] << 8);
+        out32[dst] = dxtPal32[(bits >>> 24) & 3] | DXT3_ALPHA4[ra3 & 15];
+        out32[dst + 1] = dxtPal32[(bits >>> 26) & 3] | DXT3_ALPHA4[(ra3 >>> 4) & 15];
+        out32[dst + 2] = dxtPal32[(bits >>> 28) & 3] | DXT3_ALPHA4[(ra3 >>> 8) & 15];
+        out32[dst + 3] = dxtPal32[(bits >>> 30) & 3] | DXT3_ALPHA4[(ra3 >>> 12) & 15];
+      } else {
+        for (let py = 0; py < yMax; py++) {
+          const rowBase = (y0 + py) * width + x0;
+          const rowBits = bits >>> (py * 8);
+          const rowAlpha = src[aOff + py * 2] | (src[aOff + py * 2 + 1] << 8);
+          for (let px = 0; px < xMax; px++) {
+            out32[rowBase + px] = dxtPal32[(rowBits >>> (px * 2)) & 3] | DXT3_ALPHA4[(rowAlpha >>> (px * 4)) & 15];
+          }
         }
       }
     }
@@ -355,35 +505,103 @@ export function decodeDxt5(src: Uint8Array, width: number, height: number): Uint
   const bw = Math.ceil(width / 4);
   const bh = Math.ceil(height / 4);
   let srcOff = 0;
-  const alphas = new Uint8Array(8);
+  if (!IS_LITTLE_ENDIAN) {
+    const alphas = new Uint8Array(8);
+    for (let by = 0; by < bh; by++) {
+      for (let bx = 0; bx < bw; bx++) {
+        if (srcOff + 16 > src.length) return out;
+        const a0 = src[srcOff], a1 = src[srcOff + 1];
+        alphas[0] = a0; alphas[1] = a1;
+        if (a0 > a1) {
+          for (let k = 1; k <= 6; k++) alphas[k + 1] = Math.trunc(((7 - k) * a0 + k * a1 + 3) / 7);
+        } else {
+          for (let k = 1; k <= 4; k++) alphas[k + 1] = Math.trunc(((5 - k) * a0 + k * a1 + 2) / 5);
+          alphas[6] = 0; alphas[7] = 255;
+        }
+        const loBits = (src[srcOff + 2] | (src[srcOff + 3] << 8) | (src[srcOff + 4] << 16)) >>> 0;
+        const hiBits = (src[srcOff + 5] | (src[srcOff + 6] << 8) | (src[srcOff + 7] << 16)) >>> 0;
+        const cOff = srcOff + 8;
+        srcOff += 16;
+        const pal = decodeDxtColorBlock(src, cOff, true);
+        const bits = (src[cOff + 4] | (src[cOff + 5] << 8) | (src[cOff + 6] << 16) | (src[cOff + 7] << 24)) >>> 0;
+        const yMax = Math.min(4, height - by * 4);
+        const xMax = Math.min(4, width - bx * 4);
+        for (let py = 0; py < yMax; py++) {
+          const y = by * 4 + py;
+          for (let px = 0; px < xMax; px++) {
+            const pIdx = py * 4 + px;
+            const aIdx = pIdx < 8 ? ((loBits >>> (pIdx * 3)) & 7) : ((hiBits >>> ((pIdx - 8) * 3)) & 7);
+            const idx = ((bits >>> (pIdx * 2)) & 3) * 4;
+            const dst = (y * width + bx * 4 + px) * 4;
+            out[dst] = pal[idx]; out[dst + 1] = pal[idx + 1]; out[dst + 2] = pal[idx + 2]; out[dst + 3] = alphas[aIdx];
+          }
+        }
+      }
+    }
+    return out;
+  }
+  const out32 = new Uint32Array(out.buffer);
   for (let by = 0; by < bh; by++) {
+    const y0 = by * 4;
+    const yMax = Math.min(4, height - y0);
     for (let bx = 0; bx < bw; bx++) {
       if (srcOff + 16 > src.length) return out;
       const a0 = src[srcOff], a1 = src[srcOff + 1];
-      alphas[0] = a0; alphas[1] = a1;
+      dxtAlphas32[0] = (a0 << 24) >>> 0;
+      dxtAlphas32[1] = (a1 << 24) >>> 0;
       if (a0 > a1) {
-        for (let k = 1; k <= 6; k++) alphas[k + 1] = Math.trunc(((7 - k) * a0 + k * a1 + 3) / 7);
+        dxtAlphas32[2] = (Math.trunc((6 * a0 + a1 + 3) / 7) << 24) >>> 0;
+        dxtAlphas32[3] = (Math.trunc((5 * a0 + 2 * a1 + 3) / 7) << 24) >>> 0;
+        dxtAlphas32[4] = (Math.trunc((4 * a0 + 3 * a1 + 3) / 7) << 24) >>> 0;
+        dxtAlphas32[5] = (Math.trunc((3 * a0 + 4 * a1 + 3) / 7) << 24) >>> 0;
+        dxtAlphas32[6] = (Math.trunc((2 * a0 + 5 * a1 + 3) / 7) << 24) >>> 0;
+        dxtAlphas32[7] = (Math.trunc((a0 + 6 * a1 + 3) / 7) << 24) >>> 0;
       } else {
-        for (let k = 1; k <= 4; k++) alphas[k + 1] = Math.trunc(((5 - k) * a0 + k * a1 + 2) / 5);
-        alphas[6] = 0; alphas[7] = 255;
+        dxtAlphas32[2] = (Math.trunc((4 * a0 + a1 + 2) / 5) << 24) >>> 0;
+        dxtAlphas32[3] = (Math.trunc((3 * a0 + 2 * a1 + 2) / 5) << 24) >>> 0;
+        dxtAlphas32[4] = (Math.trunc((2 * a0 + 3 * a1 + 2) / 5) << 24) >>> 0;
+        dxtAlphas32[5] = (Math.trunc((a0 + 4 * a1 + 2) / 5) << 24) >>> 0;
+        dxtAlphas32[6] = 0;
+        dxtAlphas32[7] = 0xff000000;
       }
       const loBits = (src[srcOff + 2] | (src[srcOff + 3] << 8) | (src[srcOff + 4] << 16)) >>> 0;
       const hiBits = (src[srcOff + 5] | (src[srcOff + 6] << 8) | (src[srcOff + 7] << 16)) >>> 0;
       const cOff = srcOff + 8;
       srcOff += 16;
-      const pal = decodeDxtColorBlock(src, cOff, true);
+      decodeDxtRgb24(src, cOff);
       const bits = (src[cOff + 4] | (src[cOff + 5] << 8) | (src[cOff + 6] << 16) | (src[cOff + 7] << 24)) >>> 0;
-      for (let py = 0; py < 4; py++) {
-        const y = by * 4 + py;
-        if (y >= height) continue;
-        for (let px = 0; px < 4; px++) {
-          const x = bx * 4 + px;
-          if (x >= width) continue;
-          const pIdx = py * 4 + px;
-          const aIdx = pIdx < 8 ? ((loBits >>> (pIdx * 3)) & 7) : ((hiBits >>> ((pIdx - 8) * 3)) & 7);
-          const idx = ((bits >>> (pIdx * 2)) & 3) * 4;
-          const dst = (y * width + x) * 4;
-          out[dst] = pal[idx]; out[dst + 1] = pal[idx + 1]; out[dst + 2] = pal[idx + 2]; out[dst + 3] = alphas[aIdx];
+      const x0 = bx * 4;
+      const xMax = Math.min(4, width - x0);
+      if (yMax === 4 && xMax === 4) {
+        let dst = y0 * width + x0;
+        out32[dst] = dxtPal32[bits & 3] | dxtAlphas32[loBits & 7];
+        out32[dst + 1] = dxtPal32[(bits >>> 2) & 3] | dxtAlphas32[(loBits >>> 3) & 7];
+        out32[dst + 2] = dxtPal32[(bits >>> 4) & 3] | dxtAlphas32[(loBits >>> 6) & 7];
+        out32[dst + 3] = dxtPal32[(bits >>> 6) & 3] | dxtAlphas32[(loBits >>> 9) & 7];
+        dst += width;
+        out32[dst] = dxtPal32[(bits >>> 8) & 3] | dxtAlphas32[(loBits >>> 12) & 7];
+        out32[dst + 1] = dxtPal32[(bits >>> 10) & 3] | dxtAlphas32[(loBits >>> 15) & 7];
+        out32[dst + 2] = dxtPal32[(bits >>> 12) & 3] | dxtAlphas32[(loBits >>> 18) & 7];
+        out32[dst + 3] = dxtPal32[(bits >>> 14) & 3] | dxtAlphas32[(loBits >>> 21) & 7];
+        dst += width;
+        out32[dst] = dxtPal32[(bits >>> 16) & 3] | dxtAlphas32[hiBits & 7];
+        out32[dst + 1] = dxtPal32[(bits >>> 18) & 3] | dxtAlphas32[(hiBits >>> 3) & 7];
+        out32[dst + 2] = dxtPal32[(bits >>> 20) & 3] | dxtAlphas32[(hiBits >>> 6) & 7];
+        out32[dst + 3] = dxtPal32[(bits >>> 22) & 3] | dxtAlphas32[(hiBits >>> 9) & 7];
+        dst += width;
+        out32[dst] = dxtPal32[(bits >>> 24) & 3] | dxtAlphas32[(hiBits >>> 12) & 7];
+        out32[dst + 1] = dxtPal32[(bits >>> 26) & 3] | dxtAlphas32[(hiBits >>> 15) & 7];
+        out32[dst + 2] = dxtPal32[(bits >>> 28) & 3] | dxtAlphas32[(hiBits >>> 18) & 7];
+        out32[dst + 3] = dxtPal32[(bits >>> 30) & 3] | dxtAlphas32[(hiBits >>> 21) & 7];
+      } else {
+        for (let py = 0; py < yMax; py++) {
+          const rowBase = (y0 + py) * width + x0;
+          const rowBits = bits >>> (py * 8);
+          const aSrc = py < 2 ? loBits : hiBits;
+          const aShiftBase = (py & 1) * 12;
+          for (let px = 0; px < xMax; px++) {
+            out32[rowBase + px] = dxtPal32[(rowBits >>> (px * 2)) & 3] | dxtAlphas32[(aSrc >>> (aShiftBase + px * 3)) & 7];
+          }
         }
       }
     }
@@ -397,7 +615,10 @@ export type ExtractedTex =
   | { kind: 'scene-rgba'; rgba: Uint8ClampedArray; width: number; height: number };
 
 /** 解析单个 `.tex` 文件（兼容 TEXV0001..0005 与 TEXB0001..0004），提取内嵌 MP4 或高清图像/RGBA 像素。 */
-export function extractTexMedia(bytes: Uint8Array): ExtractedTex | null {
+export function extractTexMedia(
+  bytes: Uint8Array,
+  shouldDecodePixels?: (width: number, height: number) => boolean,
+): ExtractedTex | null {
   if (bytes.length < 32) return null;
   try {
     const r = new BinaryReader(bytes, 'tex');
@@ -498,6 +719,9 @@ export function extractTexMedia(bytes: Uint8Array): ExtractedTex | null {
 
     // 3. 原始 / DXT 像素格式
     if (mipW <= 0 || mipH <= 0 || mipW * mipH > MAX_TEX_IMAGE_PIXELS) return null;
+    if (shouldDecodePixels && !shouldDecodePixels(w > 0 && w <= mipW ? w : mipW, h > 0 && h <= mipH ? h : mipH)) {
+      return null;
+    }
     let rgba: Uint8ClampedArray | null = null;
     if (format === 0 && payload.length >= mipW * mipH * 4) {
       rgba = new Uint8ClampedArray(payload.subarray(0, mipW * mipH * 4));
@@ -677,8 +901,24 @@ export async function extractSceneFromPkg(
   let bestScore = -Infinity;
 
   for (const entry of texEntries.slice(0, 32)) {
+    const norm = entry.path.toLowerCase().replace(/\\/g, '/');
+    const isHint = bgHints.has(norm);
+    const isBgNamed = /(?:^|[/\\._ -])(?:bg|back|background)(?:[/\\._ -]|$)/i.test(norm);
+    const sizeScore = Math.log2(Math.max(1024, entry.size));
+    const scoreFor = (w: number, h: number): number => {
+      const pixels = w * h;
+      const aspect = w / h;
+      // 正常宽屏壁纸比例（1.25–2.6）加分；球面展开/超长条带降权
+      const aspectBonus = aspect >= 1.25 && aspect <= 2.6 ? 2.5 : aspect >= 0.6 && aspect <= 1.25 ? 0.5 : -2.0;
+      const pixelScore = Math.log2(Math.max(1024, Math.min(pixels, 3840 * 2160)));
+      return (isHint ? 6 : 0) + (isBgNamed ? 3 : 0) + aspectBonus + sizeScore * 1.4 + pixelScore * 0.6;
+    };
     const data = readPkgEntry(pkgBytes, archive, entry);
-    const parsed = extractTexMedia(data);
+    const parsed = extractTexMedia(data, (w, h) => {
+      if (w <= 0 || h <= 0) return false;
+      if (allTex.length > 2 && (w < 320 || h < 240)) return false;
+      return !(bestImage !== null && scoreFor(w, h) <= bestScore);
+    });
     if (!parsed) continue;
     if (parsed.kind === 'scene-video') {
       return {
@@ -707,15 +947,7 @@ export async function extractSceneFromPkg(
       if (pixels >= 500_000 && bpp < 0.012) continue;
     }
 
-    const norm = entry.path.toLowerCase().replace(/\\/g, '/');
-    const isHint = bgHints.has(norm);
-    const isBgNamed = /(?:^|[/\\._ -])(?:bg|back|background)(?:[/\\._ -]|$)/i.test(norm);
-    const aspect = w / h;
-    // 正常宽屏壁纸比例（1.25–2.6）加分；球面展开/超长条带降权
-    const aspectBonus = aspect >= 1.25 && aspect <= 2.6 ? 2.5 : aspect >= 0.6 && aspect <= 1.25 ? 0.5 : -2.0;
-    const sizeScore = Math.log2(Math.max(1024, entry.size));
-    const pixelScore = Math.log2(Math.max(1024, Math.min(pixels, 3840 * 2160)));
-    const score = (isHint ? 6 : 0) + (isBgNamed ? 3 : 0) + aspectBonus + sizeScore * 1.4 + pixelScore * 0.6;
+    const score = scoreFor(w, h);
 
     if (score > bestScore) {
       bestScore = score;

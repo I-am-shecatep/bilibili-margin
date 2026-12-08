@@ -27,7 +27,7 @@ onSettingsChange((next, previous) => {
   }
   // 更新周期变了就重新排期；刚打开周期时顺便查一次，不用等第一个闹钟
   if (previous.updateInterval !== next.updateInterval || previous.privacyExternal !== next.privacyExternal || previous.enabled !== next.enabled) {
-    void serial(() => syncSchedule()).then(() => (next.updateInterval ? runCheck() : undefined)).catch(() => {});
+    void serial(async () => { await syncSchedule(); if (next.updateInterval) await runCheck(); }).catch(() => {});
   }
 });
 
@@ -137,7 +137,11 @@ chrome.runtime.onMessage.addListener((m: FpMessage | AppMessage | HistoryMessage
   }
   if (m.margin === 'weather-location') { serial(() => handleWeatherLocation(m)).then(reply, () => reply({ ok: false, error: '天气位置保存失败' })); return true; }
   if (m.margin === 'privacy') { serial(() => handleHistory(m)).then(reply, () => reply({ ok: false, entries: [] })); return true; }
-  if (m && m.margin === 'app') { handleApp(m).then(reply, () => reply({ ok: false, error: '推荐请求失败，请稍后重试' })); return true; }
+  if (m && m.margin === 'app') {
+    const run = m.op === 'save' || m.op === 'revoke' || m.op === 'remember' ? serial(() => handleApp(m)) : handleApp(m);
+    run.then(reply, () => reply({ ok: false, error: '推荐请求失败，请稍后重试' }));
+    return true;
+  }
   if (!m || m.margin !== 'fp') return;
   serial(() => handle(m)).then(reply, (e) => reply({ ok: false, error: String(e) }));
   return true;

@@ -4,7 +4,7 @@ import { forgetSearch, hotSearch, rememberSearch, searchHistory, searchUrl, sugg
 import { isSearchHistoryEnabled } from '../api/search-history';
 import { loadSettings, onSettingsChange, saveSettings } from '../../shared/settings';
 import { highlight } from './highlight';
-import { h, icon, ICONS } from '../dom';
+import { h, icon, ICONS, revealInContainer } from '../dom';
 import { onUiMotionChange as onMotionChange, uiReducedMotion as reducedMotion } from '../motion';
 import { acceptTextDrop } from './text-drop';
 
@@ -128,7 +128,7 @@ export function createHeroSearch(app: () => HTMLElement, _onPalette?: () => void
   function setSel(i: number) {
     sel = i;
     opts.forEach((o, j) => o.setAttribute('aria-selected', String(j === i)));
-    if (i >= 0) { opts[i].scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', `hs-o${i}`); }
+    if (i >= 0) { revealInContainer(opts[i], list, { block: 'nearest', pad: 4 }); input.setAttribute('aria-activedescendant', `hs-o${i}`); }
     else input.removeAttribute('aria-activedescendant');
   }
 

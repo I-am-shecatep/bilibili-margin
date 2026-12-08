@@ -14,9 +14,6 @@ import { cardPlayButton } from './card-play';
 import { laterButton } from './later-btn';
 import { PageShell } from './shell';
 import { csrf } from '../api/http';
-import { createFavorites } from './favorites';
-import { createLaterDrawer } from './drawer';
-import { createHistoryDrawer } from './history-drawer';
 import { account } from '../api/account';
 import { targetOfVideo, targetOfDyn } from '../filter-targets';
 import type { FilterTarget } from '../filter';
@@ -33,19 +30,6 @@ type Layout = 'grid' | 'list';
 const LAYOUT_KEY = 'margin:space-layout';
 
 /** 个人空间：封面 + 编辑部式身份栏 + 视频 / 动态 两栏切换 */
-type LocalDrawers = { fav: { open: () => void }; hist: { open: () => void }; later: { open: () => void } };
-let local: LocalDrawers | null = null;
-/** 空间页自己的三个抽屉：挂在页面根节点上，不依赖顶层 Shell */
-function drawers(root: HTMLElement, getSettings: () => Settings): LocalDrawers {
-  if (local) return local;
-  const fav = createFavorites(() => { /* 空间页不做悬停预览 */ }, () => getSettings().favDirect);
-  const hist = createHistoryDrawer();
-  const later = createLaterDrawer(() => root);
-  root.append(fav.el, hist.el, later.el);
-  local = { fav: fav as unknown as LocalDrawers['fav'], hist, later };
-  return local;
-}
-
 export class SpaceApp {
   readonly shell: PageShell;
   private tab: Tab;
@@ -237,12 +221,13 @@ export class SpaceApp {
     const menu = h('div', { class: 'sp-menu', role: 'menu', hidden: '' });
     const closeMenu = () => { menu.hidden = true; document.removeEventListener('pointerdown', outside, true); };
     const outside = (e: Event) => { if (!e.composedPath().some((n) => n === menu || n === followBtn || n === moreBtn)) closeMenu(); };
+    let menuTrigger = followBtn;
     const openMenu = (nodes: Node[]) => {
+      menu.dataset.anchor = menuTrigger === moreBtn ? 'end' : 'start';
       menu.replaceChildren(...nodes);
       menu.hidden = false;
       setTimeout(() => document.addEventListener('pointerdown', outside, true));
     };
-    let menuTrigger = followBtn;
     menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); menuTrigger.focus(); } });
     const item = (label: string, fn: () => void, danger = false) => h('button', { class: `sp-mi${danger ? ' danger' : ''}`, type: 'button', role: 'menuitem', onclick: fn }, label);
     const setFollowing = (on: boolean) => { invalidateFollowStatus(i.mid); followBtn.classList.toggle('on', on); followBtn.textContent = on ? '已关注' : '+ 关注'; };
@@ -326,7 +311,7 @@ export class SpaceApp {
       // 21st「Glass Button」(jahed, 4922)：玻璃胶囊 + 图标底片，hover 微抬。抽屉在这里本地创建，
       // 不依赖 shell（空间页是独立 PageShell，顶层 Shell 可能没构造，panels 为空会导致点了没反应）
       const openPanel = (kind: 'fav' | 'hist' | 'later', fallback: string) => {
-        try { drawers(this.shell.app, () => this.shell.settings)[kind].open(); }
+        try { this.shell.openPanel(kind); }
         catch (e) { console.warn('[映间] 抽屉打开失败，退回原页面', e); openBili(fallback); }
       };
       bangumiLink.addEventListener('click', (e) => {
@@ -335,20 +320,9 @@ export class SpaceApp {
         dispatchEvent(ev);
         if (ev.defaultPrevented) e.preventDefault();
       });
-      const tile = (label: string, ic: string, run: () => void) => {
-        const b = h('button', {
-          class: 'sp-tile', type: 'button', onclick: run,
-          style: 'display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:13px;border:1px solid rgba(255,255,255,.14);'
-            + 'background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:13px;cursor:pointer;'
-            + 'backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);'
-            + 'transition:transform .18s cubic-bezier(.22,.61,.36,1),background .18s,border-color .18s,box-shadow .18s',
-        },
-          h('span', { style: 'display:grid;place-items:center;width:24px;height:24px;border-radius:9px;background:rgba(255,255,255,.1)' }, icon(ic)),
-          label);
-        b.onmouseenter = () => { b.style.transform = 'translateY(-2px)'; b.style.background = 'rgba(255,255,255,.13)'; b.style.borderColor = 'rgba(255,255,255,.28)'; b.style.boxShadow = '0 8px 24px rgba(0,0,0,.28)'; };
-        b.onmouseleave = () => { b.style.transform = ''; b.style.background = 'rgba(255,255,255,.06)'; b.style.borderColor = 'rgba(255,255,255,.14)'; b.style.boxShadow = ''; };
-        return b;
-      };
+      const tile = (label: string, ic: string, run: () => void) => h('button', {
+        class: 'sp-tile', type: 'button', onclick: run,
+      }, h('span', { class: 'sp-tile-ic' }, icon(ic)), label);
       acts.replaceChildren(
         h('a', { class: 'sp-msg', href: 'https://space.bilibili.com/' + i.mid + '?margin=off', target: '_blank', rel: 'noopener' }, '原版本人视角'),
         tile('收藏夹', ICONS.fav, () => openPanel('fav', 'https://www.bilibili.com/#fav')),

@@ -28,13 +28,13 @@ export const GLASS_PRESET_IDS: readonly GlassPreset[] = ['clear', 'prism', 'fros
 
 /**
  * Kora 液态玻璃三套实机打磨光学预设（Apple Liquid Glass 规范）：
- * - clear（Apple 极清，默认）：极低磨砂 0.35px、清澈折射、柔和色散
- * - prism（强折射棱镜）：48px 强倒角折射与 0.44 棱镜色散
+ * - clear（Apple 极清，默认）：极低磨砂 0.35px、紧致 8.5px 倒角与柔和 R/G/B 色散
+ * - prism（强折射棱镜）：8px 紧致外沿高陡度折射剖面（compactPrismBend）与 0.74 高对比棱镜色散，聚焦外圈 ~3–5px 不侵占内侧文字视野
  * - frost（轻磨砂水滴）：2.15px 柔雾与稍高体色，强花底场景更护眼
  */
 export const GLASS_PRESETS: Record<GlassPreset, GlassOpticalPreset> = {
-  clear: { id: 'clear', label: 'Apple 极清', refract: 24, bevel: 10, chrom: 0.18, frost: 0.35, spec: 0.95, bodyTint: 0.17, sat: '124%', panelBlur: 14, panelSat: '128%', merge: 16 },
-  prism: { id: 'prism', label: '强折射棱镜', refract: 48, bevel: 17, chrom: 0.44, frost: 0.15, spec: 1.22, bodyTint: 0.13, sat: '132%', panelBlur: 8, panelSat: '134%', merge: 24 },
+  clear: { id: 'clear', label: 'Apple 极清', refract: 24, bevel: 8.5, chrom: 0.28, frost: 0.35, spec: 0.95, bodyTint: 0.17, sat: '124%', panelBlur: 14, panelSat: '128%', merge: 16 },
+  prism: { id: 'prism', label: '强折射棱镜', refract: 28, bevel: 8, chrom: 0.74, frost: 0.15, spec: 1.22, bodyTint: 0.13, sat: '146%', panelBlur: 8, panelSat: '136%', merge: 24 },
   frost: { id: 'frost', label: '轻磨砂水滴', refract: 18, bevel: 13, chrom: 0.12, frost: 2.15, spec: 0.78, bodyTint: 0.30, sat: '120%', panelBlur: 22, panelSat: '122%', merge: 20 },
 };
 
@@ -59,6 +59,19 @@ export function snellBend(x: number): number {
   // sin(i - t), with tan(i) = slope and sin(t) = sin(i) / 1.5.
   const slope2 = slope * slope;
   return slope * (Math.sqrt(1 + (5 / 9) * slope2) - 2 / 3) / (1 + slope2);
+}
+
+const PRISM_TANH_NORM = Math.tanh(2.6);
+
+/**
+ * 强折射棱镜（prism）紧致高能边缘剖面：
+ * 将光学色散集中在外圈 ~3.5px 陡肩区（u = 0.55..1.0），在 bevel * 0.75 内 C² 快速归零，
+ * 避免厚棱镜带往胶囊中心拉伸而遮挡图标与文字视野。
+ */
+export function compactPrismBend(x: number): number {
+  const u = 1 - Math.max(0, Math.min(1, x));
+  if (u <= 0) return 0;
+  return Math.tanh(2.6 * u * u * u) / PRISM_TANH_NORM;
 }
 
 /** Kora 表面张力平滑最小融合（smin），用于水滴分裂回收与邻近边界液态桥接。 */
@@ -87,7 +100,7 @@ export function koraSpring(t: number): number {
 export function koraChromaticScales(refractPx: number, chrom: number, height: number): [number, number, number] {
   // 对极扁按钮按高度上限做温和保护，避免小尺寸控件边缘过度拉扯
   const base = Math.max(4, Math.min(refractPx, height * 0.85));
-  const c = Math.max(0, Math.min(0.65, chrom));
+  const c = Math.max(0, Math.min(0.8, chrom));
   return [
     +(base * (1 + c)).toFixed(2),
     +base.toFixed(2),

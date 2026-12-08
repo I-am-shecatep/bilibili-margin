@@ -6,9 +6,11 @@ html.margin-course #root [class*="_courseItem_"],
 html.margin-course #root [class*="_courseItem_"] .ant-image,
 .cover { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--chip); }
 html.margin-course #root [class*="_courseItem_"] .ant-image img,
-.cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--ease-out); }
-html.margin-course #root [class*="_courseItem_"]:is(:hover, :focus-visible) .ant-image img,
-.card:hover .cover img { transform: scale(1.04); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .32s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  html.margin-course #root [class*="_courseItem_"]:is(:hover, :focus-visible) .ant-image img,
+  .card:hover .cover img { transform: scale(1.03); }
+}
 .dur { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; font: 11px/1.5 var(--mono); color: #fff; background: rgb(0 0 0 / .62); }
 html.margin-course #root [class*="_courseItem_"] > :not(.ant-image),
 .body { padding: 10px 2px 0; }
@@ -31,6 +33,8 @@ html.margin-course #root [class*="_courseItem_"]:is(:hover, :focus-visible) .mar
 @media (max-width: 1279px) { .app.home, html.margin-course { --g: 40px; --cols: 5; } }
 @media (max-width: 1099px) { .app.home, html.margin-course { --cols: 4; } }
 @media (max-width: 900px) { .app.home, html.margin-course { --g: 18px; --cols: 3; } }
+@media (max-width: 640px) { .app.home, html.margin-course { --cols: 2; } }
+@media (max-width: 480px) { .app.home, html.margin-course { --g: 12px; --cols: 1; } }
 .app.home .grid:not(.fav-grid), html.margin-course #root [class*="_courseListWrap_"] > [class*="_list_"] { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 28px 16px; }
 @media (min-width: 1280px) {
   .app.home[data-home-width="compact"], html.margin-course[data-home-width="compact"] { --g: max(56px, calc((100vw - 1600px) / 2)); }

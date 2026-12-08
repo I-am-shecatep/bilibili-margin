@@ -12,7 +12,7 @@ import { FilterRuntime } from '../filter-runtime';
 import { targetOfVideo } from '../filter-targets';
 import { videoCard, skeleton, refreshCardFollow } from './card';
 import { toast } from './controls';
-import { h, icon, ICONS, guardTyping } from '../dom';
+import { h, icon, ICONS, guardTyping, revealInContainer } from '../dom';
 import { createFavorites } from './favorites';
 import { COURSE_ENTRY, createHeader, SITE_LINKS, type Header } from './header';
 import { shouldPlayIntro, setIntroActive } from '../intro-gate';
@@ -121,7 +121,10 @@ export class MarginApp {
     const prev = this.settings;
     this.settings = s;
     this.app.classList.toggle('header-static', this.settings.headerStatic);
-    if (prev.headerStatic !== s.headerStatic) this.syncHeroAway();
+    if (prev.headerStatic !== s.headerStatic) {
+      this.syncHeroAway();
+      this.measureStickyBar?.();
+    }
     if (this.filter.update(s)) this.repaint();
     if ((prev.appFeed !== s.appFeed || prev.rerank !== s.rerank) && this.tab === 'rcmd') this.reload();
     if (prev.classicSources.join() !== s.classicSources.join()) {
@@ -178,7 +181,8 @@ export class MarginApp {
           const control = this.panel.sheet.el.querySelector<HTMLElement>('[aria-label="允许外部辅助服务"]');
           const section = control?.closest('[role="tabpanel"]');
           if (section?.id) this.panel.sheet.el.querySelector<HTMLButtonElement>(`[aria-controls="${section.id}"]`)?.click();
-          control?.scrollIntoView({ block: 'center' }); control?.focus({ preventScroll: true });
+          revealInContainer(control, control?.closest<HTMLElement>('.stg-body') ?? this.panel.sheet.body, { block: 'center' });
+          control?.focus({ preventScroll: true });
         });
       });
       if (!this.wx.el.isConnected) this.dash.append(this.wx.el);
@@ -228,6 +232,7 @@ export class MarginApp {
   private headEl!: HTMLElement;
   private heroEl!: HTMLElement;
   private heroAway = false;
+  private measureStickyBar?: () => void;
   private mainEl!: HTMLElement;
   private sectionNodes = new Map<HomeSection, Node[]>();
   private orderKey = '';
@@ -238,6 +243,7 @@ export class MarginApp {
     const noHero = hide.includes('search');
     this.headEl.classList.toggle('no-search', !noHero);
     this.bg.setFocus(noHero ? null : this.heroEl);
+    this.measureStickyBar?.();
     this.syncHeroAway();
   }
 
@@ -263,6 +269,7 @@ export class MarginApp {
       const nodes = this.sectionNodes.get(id);
       if (nodes) this.mainEl.append(...nodes);
     }
+    this.measureStickyBar?.();
     this.syncHeroAway();
   }
 
@@ -413,16 +420,14 @@ export class MarginApp {
     let scrollT = 0;
     let heroFrame = 0;
     let heroNearTop = true;
-    let stickyRootTop: number | null = null;
-    const syncBarStuck = () => {
-      if (this.app.scrollTop > 1600 && bar.classList.contains('stuck')) return;
-      const top = stickyRootTop ?? (this.app.getBoundingClientRect().top + (this.app.classList.contains('header-static') ? 0 : 72));
-      const rect = barMark.getBoundingClientRect();
-      if (rect.bottom <= top) setBarStuck(bar, true, tabsInd);
-      else if (rect.top >= top) setBarStuck(bar, false, tabsInd);
+    let stickAt = Infinity, releaseAt = -Infinity;
+    const nextStuck = () => {
+      const y = this.app.scrollTop;
+      return bar.classList.contains('stuck') ? y > releaseAt : y >= stickAt;
     };
+    const syncBarStuck = () => setBarStuck(bar, nextStuck(), tabsInd);
     this.app.addEventListener('scroll', () => {
-      if (!heroFrame && (heroNearTop || this.app.scrollTop <= 1600 || !bar.classList.contains('stuck'))) {
+      if (!heroFrame && (heroNearTop || nextStuck() !== bar.classList.contains('stuck'))) {
         heroFrame = requestAnimationFrame(() => {
           heroFrame = 0;
           if (heroNearTop) this.syncHeroAway();
@@ -446,15 +451,27 @@ export class MarginApp {
     bindCardMenu(this.grid, cm, () => this.app, { onBlock: (x) => this.blockUp(x), onLater: () => later.open(), onDislike: (x, el) => this.nope(x, el) });
     const favGrid = this.fav.el.querySelector('.fav-grid') as HTMLElement | null;
     if (favGrid) bindCardMenu(favGrid, cm, () => this.app, { onLater: () => later.open() });
-    new IntersectionObserver((entries) => {
-      const e = entries[entries.length - 1];
-      const top = e?.rootBounds?.top;
-      if (top == null) return;
-      stickyRootTop = top;
-      // 标记完全越过才收拢，完全回到视口才展开，避免吸顶临界处反复切换。
-      if (e.boundingClientRect.bottom <= top) setBarStuck(bar, true, tabsInd);
-      else if (e.boundingClientRect.top >= top) setBarStuck(bar, false, tabsInd);
-    }, { root: this.app, rootMargin: '-72px 0px 0px 0px', threshold: [0, 1] }).observe(barMark);
+    // Measure the sentinel in scroll-content coordinates only when layout changes.
+    // Scroll events (including scrollbar jumps) use the latest scrollTop and the
+    // same hysteresis. A queued intersection record cannot reverse a newer scroll.
+    this.measureStickyBar = () => {
+      const mark = barMark.getBoundingClientRect();
+      const top = this.app.getBoundingClientRect().top
+        + (this.app.classList.contains('header-static') ? 0 : 72);
+      releaseAt = this.app.scrollTop + mark.top - top;
+      stickAt = releaseAt + mark.height;
+      syncBarStuck();
+    };
+    const stickySizes = new ResizeObserver(this.measureStickyBar);
+    stickySizes.observe(this.app);
+    stickySizes.observe(main);
+    for (const section of main.children) stickySizes.observe(section);
+    this.measureStickyBar();
+    document.addEventListener('margin:page-dispose', () => {
+      stickySizes.disconnect();
+      cancelAnimationFrame(heroFrame);
+      this.measureStickyBar = undefined;
+    }, { once: true });
     // 大搜索框进入顶栏前交接，避免透过透明顶栏看到两个搜索框；滚出首屏后跳过逐帧几何读取。
     new IntersectionObserver(([e]) => {
       heroNearTop = !!e?.isIntersecting;

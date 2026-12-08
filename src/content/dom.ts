@@ -139,3 +139,60 @@ export function guardTyping(host: HTMLElement): void {
   };
   for (const ty of ['keydown', 'keyup', 'keypress']) host.addEventListener(ty, stop);
 }
+
+const isMotionReduced = (el?: Element | null): boolean => {
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+  const de = document.documentElement;
+  if (de.classList.contains('margin-reduce') || de.classList.contains('margin-ui-still') || de.dataset.marginMotion === 'reduced') return true;
+  const rootHost = (el?.getRootNode?.() as ShadowRoot | undefined)?.host as HTMLElement | undefined;
+  if (rootHost?.dataset.motion === 'reduced') return true;
+  return !!el?.closest?.('.app.margin-reduce, .app.margin-ui-still');
+};
+
+/** 在指定可滚容器内展示目标元素，绝不连带滚动外层窗口。 */
+export function revealInContainer(
+  el: HTMLElement | null | undefined,
+  container: HTMLElement | null | undefined,
+  opts: { block?: 'start' | 'nearest' | 'center'; inline?: 'nearest' | 'center'; pad?: number; smooth?: boolean } = {},
+): void {
+  if (!el || !container) return;
+  const er = el.getBoundingClientRect();
+  const cr = container.getBoundingClientRect();
+  const pad = opts.pad ?? 8;
+  let nextTop = container.scrollTop;
+  let nextLeft = container.scrollLeft;
+
+  if (opts.block === 'start') {
+    nextTop += er.top - cr.top - pad;
+  } else if (opts.block === 'center') {
+    nextTop += er.top + er.height / 2 - (cr.top + cr.height / 2);
+  } else {
+    if (er.top < cr.top + pad) nextTop -= cr.top + pad - er.top;
+    else if (er.bottom > cr.bottom - pad) nextTop += er.bottom - (cr.bottom - pad);
+  }
+
+  if (opts.inline === 'center') {
+    nextLeft += er.left + er.width / 2 - (cr.left + cr.width / 2);
+  } else if (opts.inline === 'nearest') {
+    if (er.left < cr.left + pad) nextLeft -= cr.left + pad - er.left;
+    else if (er.right > cr.right - pad) nextLeft += er.right - (cr.right - pad);
+  }
+
+  nextTop = Math.max(0, nextTop);
+  nextLeft = Math.max(0, nextLeft);
+  if (Math.abs(nextTop - container.scrollTop) < 0.5 && Math.abs(nextLeft - container.scrollLeft) < 0.5) return;
+  const behavior: ScrollBehavior = opts.smooth && !isMotionReduced(el) ? 'smooth' : 'auto';
+  if (typeof container.scrollTo === 'function') container.scrollTo({ top: nextTop, left: nextLeft, behavior });
+  else { container.scrollTop = nextTop; container.scrollLeft = nextLeft; }
+}
+
+/** 平滑滚动视口到目标元素上方预留顶栏偏移处，兼顾 reduced motion。 */
+export function scrollWindowToElement(
+  el: Element | null | undefined,
+  opts: { offset?: number; smooth?: boolean } = {},
+): void {
+  if (!el) return;
+  const top = Math.max(0, el.getBoundingClientRect().top + scrollY - (opts.offset ?? 80));
+  const behavior: ScrollBehavior = opts.smooth && !isMotionReduced(el) ? 'smooth' : 'auto';
+  window.scrollTo({ top, behavior });
+}

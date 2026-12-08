@@ -94,21 +94,31 @@ export async function mountSearchExact(signal: AbortSignal): Promise<void> {
     source!.setAttribute('data-margin-search-source', ''); source!.inert = true; source!.setAttribute('aria-hidden', 'true');
     restore.hidden = false;
   };
+  let stalePageSig = '', lastRenderedSig = '', lastKw = '', lastPage = '';
   const refresh = (explicit = false) => {
     timer = 0; if (stopped) return;
     bindRoot();
     const found = document.querySelector<HTMLElement>(SOURCE);
-    if (found !== source) { native(); source = found; signature = ''; bar.remove(); view.remove(); }
+    if (found !== source) { native(); source = found; signature = ''; stalePageSig = ''; lastRenderedSig = ''; bar.remove(); view.remove(); }
     if (!source || location.pathname.replace(/\/$/, '') !== '/video') { native(); bar.hidden = true; return; }
     bar.hidden = false;
     if (!bar.isConnected) source.before(bar, view);
     const params = new URLSearchParams(location.search);
     const key = location.href, order = params.get('order') || 'totalrank';
+    const kw = params.get('keyword') || '', page = params.get('page') || '1';
     // Image decoding / CDN srcset changes do not change ordering inputs.
     const items = read(), next = JSON.stringify(items.map(item => [item.bvid, item.title]));
-    if (route !== key) { native(); signature = ''; route = key; }
+    if (route !== key) {
+      native();
+      stalePageSig = route && kw === lastKw && page !== lastPage ? lastRenderedSig : '';
+      signature = '';
+      status.textContent = '';
+      route = key; lastKw = kw; lastPage = page;
+    }
+    if (stalePageSig && next === stalePageSig && !explicit) return;
+    if (next !== stalePageSig) stalePageSig = '';
     if (!toggle.checked || order !== 'totalrank') {
-      native(); signature = next;
+      native(); signature = next; lastRenderedSig = next;
       status.textContent = toggle.checked ? '已暂停增强，遵循原生排序' : '';
       return;
     }
@@ -119,7 +129,7 @@ export async function mountSearchExact(signal: AbortSignal): Promise<void> {
       update.hidden = false; status.textContent = '结果已更新，点击更新排序'; return;
     }
     if (!explicit && saved && signature === next) return;
-    native(); signature = next;
+    native(); signature = next; lastRenderedSig = next;
     const sorted = exactFirst(items, params.get('keyword') || '', { enabled: true, category: 'video', order });
     if (sorted.some((item, index) => item !== items[index])) {
       render(sorted); status.textContent = '明确目标已提前；卡片原生操作可恢复原版使用';

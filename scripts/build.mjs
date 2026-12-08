@@ -58,6 +58,7 @@ const entries = [
   { name: 'background', entry: 'src/background/sw.ts' },
   { name: 'autoplayExt', entry: 'src/content/autoplay-ext.ts' },
   { name: 'wallpaperStage', entry: 'src/wallpaper/stage.ts' },
+  { name: 'wallpaperAudio', entry: 'src/wallpaper/audio-owner.ts' },
   { name: 'wallpaperManager', entry: 'src/wallpaper/manager.ts' },
   { name: 'wallpaperSandbox', entry: 'src/wallpaper/scene-sandbox.ts' },
   { name: 'wallpaperVisualizer', entry: 'src/wallpaper/visualizer-sandbox.ts' },

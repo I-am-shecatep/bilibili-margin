@@ -53,7 +53,7 @@ try {
   assert.equal(await page.getByRole('dialog', { name: '设置', exact: true }).count(), 1, 'other page preferences must not reload the homepage');
   await page.screenshot({ path: join(out, 'settings.png') });
   const popup = await ctx.newPage(); await popup.goto(`chrome-extension://${new URL(worker.url()).hostname}/popup.html`);
-  await popup.getByText('按页面重设计', { exact: true }).click();
+  await popup.locator('summary').click();
   const toggle = popup.getByRole('switch', { name: '动态重设计', exact: true });
   await toggle.waitFor(); assert.equal(await toggle.getAttribute('aria-checked'), 'false'); await toggle.click();
   await toggle.and(popup.locator('[aria-checked="true"]')).waitFor();

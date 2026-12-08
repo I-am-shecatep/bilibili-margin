@@ -35,7 +35,7 @@ import {
   updateWallpaperMeta,
   type SavedScanDir,
 } from './db';
-import { wireWallpaperAudio } from './audio-input';
+import { wireWallpaperAudio } from './audio-control';
 import { extractSceneFromPkg, MAX_PKG_ENTRY_BYTES, readScenePackageIndex, type PkgArchive } from './pkg-scene';
 import { IMAGE_EXTS, VIDEO_EXTS, parseProjectJson, scanDirectoryHandle, scanFileList, type ScanStats, type ScannedItem, type ScannedKind } from './we-scanner';
 
