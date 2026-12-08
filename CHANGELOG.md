@@ -4,6 +4,12 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.45](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.45) · 2026-12-08
+
+### 修复
+
+- 搜索结果卡的悬停预览沿用封面的平滑圆角，修复预览时边角露出底色的问题。
+
 ## [v0.7.44](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.44) · 2026-12-08
 
 ### 新增

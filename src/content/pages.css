@@ -290,6 +290,7 @@ html.margin-search[data-margin-glass="flat"] .lg-ripples { display: none; }
 html.margin-search .bili-video-card__image, html.margin-search .bili-video-card__cover,
 html.margin-search .bili-video-card__image--wrap, html.margin-search .bili-video-card__image img,
 html.margin-search .media-card-image, html.margin-search .media-card img { border-radius: 12px !important; }
+html.margin-search .bili-video-card .v-inline-player { corner-shape: inherit; }
 html.margin-search .bili-video-card__stats { border-radius: 0 0 12px 12px !important; }
 html.margin-search .bili-video-card__wrap { transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
 html.margin-search .bili-video-card:hover .bili-video-card__wrap { transform: translateY(-3px); }
