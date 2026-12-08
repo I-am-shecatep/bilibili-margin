@@ -44,6 +44,8 @@ export function createScrollRuler(backTop?: HTMLButtonElement): HTMLElement {
   };
   const update = (top: number) => {
     if (backTop) {
+      // 搜索列表可以溢出固定高度的 body，此时 ResizeObserver 看不到滚动范围变化。
+      measure();
       const hidden = top < innerHeight;
       if (backTop.hidden !== hidden) backTop.hidden = hidden;
     }
