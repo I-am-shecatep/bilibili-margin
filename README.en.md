@@ -84,6 +84,8 @@ Other Chromium browsers (Brave, Opera, Vivaldi, Arc and others) can follow the C
 
 Some account features require a Bilibili login. Availability also depends on Bilibili's APIs, permissions and regional restrictions.
 
+Right-click a conversation in Messages to remove it after confirmation. In the HD video sidebar, Reply opens the native editor for that comment.
+
 On a video page, use the queue button or press Alt+Q. Up to 200 videos can be added across tabs, with one entry per BV ID. Open the list inside listening mode to play or remove a track and select list repeat, shuffle, or repeat one. Shuffle plays each track once per round. A one-item list stops unless repeat one is selected. Track changes keep the page URL and use the native player for video and danmaku. Exiting restores the original video.
 
 Listening mode loads on first use and starts audio analysis during playback. Lyrics can come from loaded player captions, imported LRC/text files, or the original video image. Select the return-to-playback control or press Esc to exit.

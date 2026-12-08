@@ -74,6 +74,8 @@ export class MessageApp {
   private paintChat?: (id: string) => void;
   private chatCache = new Map<string, { list: Msg[]; preview?: Pick<Session, 'last' | 'lastKey' | 'lastSender' | 'ts' | 'lastRecalled' | 'lastTarget'>; previousKeys?: Set<string> }>();
   private gen = 0;
+  private deletingSessions = new Set<string>();
+  private sessionRemoved?: (id: string) => void;
   private replyPacks?: ReturnType<typeof messageEmotes>;
   private loadReplyPacks = () => this.replyPacks ??= messageEmotes().catch(error => { this.replyPacks = undefined; throw error; });
 
@@ -94,7 +96,6 @@ export class MessageApp {
   }
   /** 上次刷新当前视图的时间：标签页切回来太久没刷就自动重拉（点赞/回复不刷新的反馈） */
   private shownAt = 0;
-  private lastReturnAt = 0;
   /** 当前通知流已加载页数（>1 表示用户点了「加载更多」在翻旧消息，被动刷新不清空列表） */
   private feedPage = 1;
   /** 已推过已读游标的视图：15 秒轮询会反复走 feed()，游标只推一次 */
@@ -157,8 +158,6 @@ export class MessageApp {
     if (this.view === 'whisper') {
       const now = Date.now();
       if (mode === 'poll' && now - this.shownAt < 10_000) return;
-      if (mode === 'return' && now - this.lastReturnAt < 3_000) return;
-      if (mode === 'return') this.lastReturnAt = now;
       this.shownAt = now;
       await Promise.allSettled([this.refreshUnread(), this.refreshSessions?.(), this.refreshChat?.()]);
       return;
@@ -295,6 +294,7 @@ export class MessageApp {
     this.whisperDispose?.(); this.whisperDispose = undefined;
     this.refreshSessions = this.refreshChat = this.paintChat = undefined;
     this.visibleSessions = undefined;
+    this.sessionRemoved = undefined;
     this.gen++;
   }
 
@@ -501,8 +501,25 @@ export class MessageApp {
     const want = location.hash.match(/mid([1-9]\d*)$/)?.[1];
     // v0.49：会话分页（每页 20 个，滚到底自动加载下一页）+ 一键全部已读
     const models = this.visibleSessions = new Map<string, Session>();
+    installRightDragGuard();
     const rowByTalker = new Map<string, HTMLElement>();
-    this.lastReturnAt = Date.now();
+    const removedAt = new Map<string, number>();
+    let listRevision = 0;
+    this.sessionRemoved = id => {
+      removedAt.set(id, ++listRevision);
+      models.delete(id);
+      rowByTalker.get(id)?.remove();
+      rowByTalker.delete(id);
+      if (location.hash === '#/whisper/mid' + id) {
+        history.replaceState(null, '', '#/whisper');
+        this.show();
+      } else {
+        for (const heading of list.querySelectorAll('.wh-day')) {
+          if (!heading.nextElementSibling?.matches('.wh-s')) heading.remove();
+        }
+        if (!models.size) list.append(this.empty('还没有私信'));
+      }
+    };
     let endTs = 0, more = true, busy = false, first = true;
     const sentinel = h('button', { class: 'wh-more', type: 'button' }, '加载更多会话');
     sentinel.addEventListener('click', () => page());
@@ -527,10 +544,11 @@ export class MessageApp {
       busy = true;
       sentinel.textContent = '加载中…';
       try {
+        const requestRevision = listRevision;
         const p = await sessions(refresh ? 0 : endTs, this.me);
         if (gen !== this.gen) return;
         if (!refresh || first || !endTs) { more = p.more; endTs = p.endTs; }
-        const ss = p.list.map(remote => {
+        const ss = p.list.filter(remote => (removedAt.get(String(remote.talker)) ?? 0) <= requestRevision).map(remote => {
           const id = String(remote.talker), cache = this.chatCache.get(id);
           const local = cache?.preview;
           const serverRecalled = remote.lastRecalled, serverText = remote.last;
@@ -609,7 +627,7 @@ export class MessageApp {
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) page(); }, { root: list, rootMargin: '0px 0px 300px 0px' });
     list.append(sentinel);
     this.refreshSessions = () => page(true);
-    this.whisperDispose = () => { io.disconnect(); stopFit(); };
+    this.whisperDispose = () => { this.shell.contextMenu.close(); io.disconnect(); stopFit(); };
     io.observe(sentinel);
     page();
   }
@@ -621,6 +639,15 @@ export class MessageApp {
       h('span', { class: 'wh-sb' }, h('span', { class: 'wh-sn' }, h('b', {}, name), h('time', {}, s.ts ? fmtAgo(s.ts) : '')), h('span', { class: 'wh-sl' }, s.last)),
       s.unread ? h('i', { class: 'wh-dot' }, String(s.unread)) : null);
     b.dataset.talker = String(s.talker);
+    b.addEventListener('contextmenu', event => {
+      if (event.shiftKey || isGestureContextMenu(event)) return;
+      event.preventDefault();
+      const box = b.getBoundingClientRect();
+      this.shell.contextMenu.show(event.clientX || box.left, event.clientY || box.bottom, [{
+        label: '删除会话', icon: ICONS.close, danger: true,
+        disabled: this.deletingSessions.has(String(s.talker)), run: () => void this.deleteConversation(s),
+      }], b);
+    });
     b.addEventListener('click', () => {
       list.querySelectorAll('.wh-s').forEach((x) => x.toggleAttribute('data-selected', x === b));
       history.replaceState(null, '', `#/whisper/mid${s.talker}`);
@@ -657,6 +684,20 @@ export class MessageApp {
     });
   }
 
+  private async deleteConversation(s: Session): Promise<void> {
+    const id = String(s.talker);
+    if (!this.visibleSessions?.has(id) || this.deletingSessions.has(id)) return;
+    if (!confirm(`从私信列表删除与「${s.person?.name || 'UID ' + id}」的会话？聊天记录会保留。`)) return;
+    this.deletingSessions.add(id);
+    try {
+      await removeSession(s.talker, csrf());
+      this.chatCache.delete(id);
+      this.sessionRemoved?.(id);
+      void this.refreshUnread();
+    } catch (err) { toast(this.shell.app, `删除会话失败：${(err as Error).message}`); }
+    finally { this.deletingSessions.delete(id); }
+  }
+
   private async openChat(s: Session, name: string, chat: HTMLElement): Promise<void> {
     this.chatDispose?.();
     const log = h('div', { class: 'wh-log', tabindex: '-1' });
@@ -687,28 +728,13 @@ export class MessageApp {
       }, refresh: () => load() });
     this.chatDispose = () => { closeMenu?.(); composer.dispose(); };
     const remove = h('button', { class: 'ghost small wh-remove', type: 'button' }, '删除会话');
-    remove.onclick = async () => {
-      if (remove.disabled || !confirm(`从私信列表删除与「${name}」的会话？聊天记录会保留。`)) return;
-      remove.disabled = true;
-      try {
-        await removeSession(s.talker, csrf());
-        this.chatCache.delete(id);
-        if (this.view !== 'whisper') return;
-        if (remove.isConnected) history.replaceState(null, '', '#/whisper');
-        // Start a new list generation. A refresh started before deletion must not restore its stale row.
-        this.show();
-        void this.refreshUnread();
-      } catch (err) {
-        remove.disabled = false;
-        toast(this.shell.app, `删除会话失败：${(err as Error).message}`);
-      }
-    };
+    remove.onclick = () => void this.deleteConversation(s);
     chat.replaceChildren(
       h('header', { class: 'wh-head' }, h('a', { href: `https://space.bilibili.com/${s.talker}`, target: '_blank', rel: 'noopener' }, name), h('span', { class: 'eyebrow' }, `UID ${s.talker}`), remove),
       log, composer.el);
     let renderedSig = '';
     const paint = (list: Msg[], bottom = false) => {
-      const sig = list.map((m) => `${m.key}:${m.type}:${m.pendingKey ? 1 : 0}:${m.text.length}`).join('|');
+      const sig = JSON.stringify(list);
       if (sig === renderedSig && log.children.length === list.length && !bottom) {
         for (let i = 0; i < list.length; i++) {
           const row = log.children[i] as HTMLElement | undefined;

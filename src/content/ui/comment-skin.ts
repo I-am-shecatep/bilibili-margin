@@ -28,6 +28,13 @@ const SKINS: Record<string, string> = {
     :host-context(.margin-watch-hd-active) :is(button, bili-text-button, #reply) { white-space: nowrap; flex-shrink: 0; }
     :host-context(.margin-watch-hd-active) #pubdate { flex: 1 0 100%; min-width: 0; white-space: nowrap; flex-wrap: nowrap; gap: 4px; align-items: center; }
     :host-context(.margin-watch-hd-active) [data-margin-location-label] { overflow: hidden; text-overflow: ellipsis; }
+    :host([data-margin-hd-actions]) :has(> #reply) { display:flex; flex-wrap:wrap; align-items:center; height:auto; }
+    :host([data-margin-hd-actions]) #reply:not([hidden]),
+    :host([data-margin-hd-actions]) #reply:not([hidden]) button:not([hidden]) {
+      display:inline-flex !important; visibility:visible !important; opacity:1 !important;
+      flex:0 0 auto; align-items:center; min-height:24px; white-space:nowrap;
+    }
+    :host([data-margin-hd-actions]) #reply button { color:var(--m-muted, currentColor); }
     :host-context(.margin-watch-hd-active) #more { visibility: visible; }
     [data-margin-location-label] { color: var(--m-faint, #888); white-space: nowrap; font: inherit; }
     :host-context(html:not(.margin-skin)) [data-margin-location-label] { display: none !important; }
@@ -110,6 +117,7 @@ function skinElement(el: Element, depth: number): void {
   const tag = el.tagName.toLowerCase();
   if (tag === 'bili-comment-box') sr.querySelectorAll<HTMLButtonElement>('#pub button').forEach(decorateSendButton);
   if (tag === 'bili-comment-action-buttons-renderer') {
+    el.toggleAttribute('data-margin-hd-actions', document.documentElement.classList.contains('margin-watch-hd-active'));
     el.dispatchEvent(new Event('margin:read-comment-location', { bubbles: true, composed: true }));
     const text = el.getAttribute('data-margin-location') || '';
     const date = sr.querySelector('#pubdate');

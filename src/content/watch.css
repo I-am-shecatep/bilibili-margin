@@ -6,6 +6,10 @@ html.margin-skin {
   --sh-md: 0 4px 8px rgb(var(--shadow-rgb) / 0.08), 0 14px 14px rgb(var(--shadow-rgb) / 0.07), 0 32px 19px rgb(var(--shadow-rgb) / 0.04), 0 57px 22px rgb(var(--shadow-rgb) / 0.01);
   --sh-lg: 0 7px 14px rgb(var(--shadow-rgb) / 0.12), 0 27px 25px rgb(var(--shadow-rgb) / 0.1), 0 60px 34px rgb(var(--shadow-rgb) / 0.06), 0 106px 41px rgb(var(--shadow-rgb) / 0.02);
 }
+/* Legacy comment markup keeps the site's own reply target and sign-in flow. */
+html.margin-watch-hd-active #margin-hd-comments-slot :is(.reply-info,.sub-reply-info) { flex-wrap:wrap; }
+html.margin-watch-hd-active #margin-hd-comments-slot .reply-btn:not([hidden]) { display:inline-flex!important; visibility:visible!important; opacity:1!important; min-height:24px; align-items:center; }
+
 html.margin-skin[data-margin-theme="dark"] {
   --shadow-rgb: 0 0 0; --ring: 0 0 0 var(--hair) rgb(255 255 255 / .12);
   --sh-xs: 0 1px 1px rgb(var(--shadow-rgb) / 0.13), 0 2px 2px rgb(var(--shadow-rgb) / 0.11), 0 5px 3px rgb(var(--shadow-rgb) / 0.07), 0 8px 3px rgb(var(--shadow-rgb) / 0.02);

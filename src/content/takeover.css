@@ -781,8 +781,10 @@ button.fd-auto-btn { border-color: var(--line); }
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   border-radius: inherit; corner-shape: inherit; background: var(--chip);
 }
-.app:is([data-glass="liquid"], [data-glass="soft"]) :is(.dy-orig.dy-refract, .dy-cbox)::before {
-  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+@media not (prefers-reduced-transparency: reduce) {
+  .app:is([data-glass="liquid"], [data-glass="soft"]) :is(.dy-orig.dy-refract, .dy-cbox)::before {
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  }
 }
 @supports (mask-composite: exclude) and (backdrop-filter: blur(3px)) {
   .app[data-glass="liquid"] :is(.dy-orig, .dy-cbox).dy-refract::after {

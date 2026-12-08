@@ -8,6 +8,7 @@ Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/e
 
 ### Added
 
+- Right-click a conversation to remove it from the inbox after confirmation while retaining its history. Reply to a specific comment from the HD video sidebar.
 - Queue videos across tabs from the header or with Alt+Q. Duplicate BV IDs are ignored. Repeat the list, shuffle without repeats, or loop one track. Switching keeps the listening panel open and uses the same native player for video, captions and danmaku.
 
 ### Changed

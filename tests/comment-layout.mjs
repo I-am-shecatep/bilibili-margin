@@ -52,5 +52,30 @@ try {
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
   assert.equal(await page.locator('#expander-contents').isVisible(), true);
+  if (!baseline) {
+    await page.evaluate(() => {
+      document.documentElement.classList.add('margin-watch-hd-active');
+      const comments = document.querySelector('bili-comments').shadowRoot;
+      for (const id of ['771','772']) {
+        const actions = document.createElement('bili-comment-action-buttons-renderer');
+        const sr = actions.attachShadow({mode:'open'});
+        sr.innerHTML = '<style>#reply{display:none}button{visibility:hidden}</style><div><div id="pubdate">今天</div><div id="reply"><button>回复</button></div></div>';
+        sr.querySelector('button').onclick = () => {
+          if (!window.fixtureUser) { document.body.dataset.login = id; return; }
+          const input = document.createElement('textarea'); input.dataset.parent = id;
+          sr.append(input); input.focus();
+        };
+        comments.append(actions);
+      }
+    });
+    const actions = page.locator('bili-comment-action-buttons-renderer');
+    await actions.nth(0).getByRole('button',{name:'回复'}).click();
+    assert.equal(await page.locator('body').getAttribute('data-login'),'771');
+    await page.evaluate(()=>{window.fixtureUser=true;});
+    await actions.nth(1).getByRole('button',{name:'回复'}).click();
+    await actions.nth(1).locator('textarea[data-parent="772"]').fill('仅用于本地测试');
+    assert.equal(await actions.nth(0).locator('textarea').count(),0);
+    console.log('PASS narrow native reply control, login flow and editor bound to the selected comment');
+  }
   console.log('PASS third-party IP metadata width, scrolling collapse control and expand/collapse');
 } finally { await browser.close(); }
