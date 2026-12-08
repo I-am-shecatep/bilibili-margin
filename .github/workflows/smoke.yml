@@ -3,7 +3,7 @@ name: smoke
 # 发布逻辑在 build.yml，这里只测试。
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 permissions:
   contents: read
