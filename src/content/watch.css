@@ -654,6 +654,15 @@ html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.vid
   scrollbar-width: thin;
 }
 html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) > .m-wcard { right: 4px; }
+/* The native music panel opens beside the player, outside HD's clipped scroll pane. */
+html.margin-watch.margin-watch-hd-active :is(.left-container, .playlist-container--left) #bgm-entry {
+  position: fixed !important;
+  top: var(--m-hd-top) !important;
+  left: auto !important;
+  right: 20px !important;
+  max-height: calc(100dvh - var(--m-hd-top) - 12px);
+  overflow-y: auto;
+}
 html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) .video-info-container { margin-bottom: 12px !important; }
 html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) :is(h1.video-title, .video-info-title .video-title) { font-size: clamp(20px, 1.6vw, 24px) !important; line-height: 1.35 !important; }
 html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.left-container, .playlist-container--left) :is(#playerWrap, #bilibili-player, .bpx-player-container:not([data-screen]), .bpx-player-container[data-screen="normal"]) {
@@ -676,6 +685,7 @@ html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.vid
   height: 100% !important; margin: 0 !important; padding: 0 !important;
   box-sizing: border-box !important; display: flex !important; flex-direction: column !important;
   overflow: hidden !important;
+  isolation: isolate;
 }
 html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.right-container, .playlist-container--right) > .right-container-inner,
 html.margin-watch:is(.margin-watch-hd-active, [data-margin-hd-preview]) :is(.video-container-v1, .playlist-container) > :is(.right-container, .playlist-container--right):not(:has(.right-container-inner)) {

@@ -222,11 +222,36 @@ try {
   assert.notEqual(recState.recDisplay, 'none');
   await page.screenshot({ path: join(out, 'watch-hd-recommend-dark.png') });
 
+  // Keep the native action's target when the extension moves comments into the right pane.
+  await page.evaluate(() => {
+    const comments = document.createElement('bili-comments');
+    const thread = comments.attachShadow({ mode: 'open' });
+    for (const id of ['771', '772']) {
+      const actions = document.createElement('bili-comment-action-buttons-renderer');
+      actions.dataset.fixtureComment = id;
+      const root = actions.attachShadow({ mode: 'open' });
+      root.innerHTML = `<style>#reply{display:none}</style><div><span id=pubdate>今天</span><button id=reply>回复</button></div>`;
+      root.querySelector('button').addEventListener('click', () => {
+        const editor = document.createElement('textarea');
+        editor.dataset.parent = id;
+        root.append(editor);
+        editor.focus();
+      });
+      thread.append(actions);
+    }
+    document.getElementById('commentapp').prepend(comments);
+  });
+  const hdComments = page.locator('#margin-hd-comments-slot bili-comments');
+  assert.equal(await hdComments.getByRole('button', { name: '回复', exact: true }).first().isVisible(), false);
+
   // 亮色主题截一张评论视图确认可读性
   await setSettings({ theme: 'light' });
   await page.locator('#margin-hd-tabs [data-tab="comments"]').click();
-  await page.waitForTimeout(160);
+  await hdComments.locator('[data-fixture-comment="772"]').getByRole('button', { name: '回复', exact: true }).click();
+  await hdComments.locator('textarea[data-parent="772"]').fill('仅用于本地测试');
+  assert.equal(await hdComments.locator('textarea[data-parent="771"]').count(), 0);
   await page.screenshot({ path: join(out, 'watch-hd-comments-light.png') });
+  results.push('HD comments shows the native reply action and opens the selected comment editor');
   results.push('watch HD split layout mounts right-pane tabs, moves #commentapp live, and scrolls panes independently');
 
   // The live comment renderer must never disconnect across fullscreen.
