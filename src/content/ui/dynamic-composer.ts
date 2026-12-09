@@ -1,3 +1,7 @@
+/**
+ * Dynamic post composer sheet: text + up to 9 images (pick / paste, uploaded one by one), publish with Ctrl/⌘+Enter;
+ * on success calls back with the dyn id and toasts; controls locked while busy, draft preserved.
+ */
 import { publishDynamic, requireDynamicLogin, uploadDynamicImage, validateDynamicImage, type DynamicPicture } from '../api/dynamic-publish';
 import { h, icon, ICONS } from '../dom';
 import { createSheet, type Sheet } from './sheet';

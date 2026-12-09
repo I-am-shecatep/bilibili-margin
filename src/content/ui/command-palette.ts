@@ -1,3 +1,7 @@
+/**
+ * Command palette (Ctrl/⌘+K): Raycast-style two-column overlay — the left column handles search only
+ * (suggestions / recent / trending), the right column holds MARGIN commands; springs open from the trigger element, command history sorted by usage count.
+ */
 import { loadSettings, onSettingsChange, saveSettings } from '../../shared/settings';
 import { openBili } from '../navigation';
 import { uiReducedMotion as reducedMotion } from '../motion';

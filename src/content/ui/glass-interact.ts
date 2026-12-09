@@ -1,3 +1,7 @@
+/**
+ * Kora glass pointer effects: pointer light pool + click ripple on liquid / soft glass surfaces,
+ * fully GPU-composited (transform / opacity only, zero rAF when idle); respects reduced-motion and flat-glass settings.
+ */
 import { uiReducedMotion as reducedMotion } from '../motion';
 
 function isInteractiveGlass(el: HTMLElement): boolean {

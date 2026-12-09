@@ -1,3 +1,5 @@
+// Channel page (/c/) module: replaces the native channel carousel with a keyboard-operable, accessibility-annotated custom carousel, reusing the native image and link data (dist/pages/channel-carousel.js)
+// The native carousel may mount late or be replaced wholesale; remount only when nodes change.
 import { every } from '../sched';
 import { h, icon, ICONS } from '../dom';
 

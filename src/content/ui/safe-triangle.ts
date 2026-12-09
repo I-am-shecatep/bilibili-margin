@@ -1,3 +1,7 @@
+/**
+ * Safe-triangle test (Amazon-style pointer corridor): half-plane checks whether the pointer is still inside the aim corridor, preventing hover menus from dropping unexpectedly on diagonal movement.
+ * Used by hover menus such as user-menu.ts.
+ */
 export interface Point2D {
   x: number;
   y: number;

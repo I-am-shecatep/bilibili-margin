@@ -1,3 +1,7 @@
+/**
+ * Settings panel: assembles all settings (master switch, page takeover, wallpaper / shaders, search, privacy, location & weather, update check, etc.) into the settings page.
+ * Built only on first open; changes made while closed are synced in bulk the next time it opens.
+ */
 import { glassChoices, glassChoiceOf, glassPatch, type GlassChoice } from '../../shared/glass-choice';
 import type { BgMode, ClassicSource, HomeBit, HomeSection, Settings, ShaderId, Theme } from '../../shared/settings';
 import { BG_IMAGE_KEY, clampPaletteSpeed, cleanFont, DEFAULTS, HOME_BITS, HOME_SECTION_NAMES, REDESIGN_PAGES, REDESIGN_LABELS, normalizeHomeOrder, replaceSettings, sanitizeSettings, saveSettings } from '../../shared/settings';

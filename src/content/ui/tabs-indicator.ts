@@ -1,3 +1,7 @@
+/**
+ * Category tab indicator: measurement and FLIP transition between the non-sticky underline and the sticky liquid-glass capsule (shared by the category bars on home / space / dynamics pages).
+ * The sticky state supports press-and-hold or horizontal-drag water-drop convex-lens follow selection; animates with GPU transforms only and never touches font-size, avoiding per-frame re-rasterization of CJK glyphs.
+ */
 import { uiReducedMotion } from '../motion';
 import { attachTravelLens, type LensRect } from './travel-lens';
 

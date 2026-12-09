@@ -1,3 +1,7 @@
+/**
+ * Expandable tab bar (top bar shortcuts): 21st "Expandable Tabs" + Kora liquid water-drop slider, used only by header.ts;
+ * constraints like 0 rAF at rest and instant jumps in reduced-motion / flat mode are documented at createExpandableTabs below.
+ */
 import { h, icon } from '../dom';
 import { uiReducedMotion as reducedMotion } from '../motion';
 import { attachTravelLens } from './travel-lens';

@@ -1,3 +1,7 @@
+/**
+ * Four-way glass material choice (soft frosted / ultra-clear / prism / flat), bidirectionally mapped to the glass + glassPreset settings, plus the Chinese label for each option.
+ * Shared by the settings panel and the music-mode UI; pure functions that never touch storage—persistence must go through saveSettings in settings.
+ */
 import type { Settings } from './settings';
 
 export type GlassChoice = 'soft' | 'clear' | 'prism' | 'flat';

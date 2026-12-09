@@ -1,3 +1,7 @@
+/**
+ * Generic right-click/context menu: instances are created by app.ts / shell.ts / watch.ts, with menu items filled by card-menu, search-play, etc.;
+ * see the comment at MenuEntry below for ported behaviors like edge flipping, keyboard navigation and typeahead.
+ */
 import { h, icon } from '../dom';
 
 /**

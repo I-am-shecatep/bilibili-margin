@@ -1,3 +1,4 @@
+/** Supplementary content sources for the space page: image-text dynamics (opus/feed/space, offset pagination) and audio submissions (audio/music-service, page-number pagination) */
 import { type BiliId } from '../../shared/json';
 import { getJSON, https } from './http';
 

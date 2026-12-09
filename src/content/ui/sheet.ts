@@ -1,3 +1,7 @@
+/**
+ * Right-slide-in glass drawer (Sheet): backdrop + panel; the whole layer is inert while closed, and focus is contained via modal-focus when open;
+ * larger panels such as the settings page and update notices extend this interface.
+ */
 import { h, icon, ICONS } from '../dom';
 import { containModalFocus } from './modal-focus';
 

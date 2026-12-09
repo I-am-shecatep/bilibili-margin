@@ -1,3 +1,8 @@
+/**
+ * Shared cross-page UI widgets (built with ../dom's h()): segmented control (slider animation referencing 21st "Segmented Control"),
+ * toggles, Enter-to-commit tag input, stepped/hairline sliders, row/block layouts, toast, multi-select capsules.
+ * Segmented controls measure-then-write in one batch (ResizeObserver / IntersectionObserver batching) so each control doesn't trigger its own reflow.
+ */
 import { h, icon, ICONS } from '../dom';
 
 // 多个分段控件同时出现时，先统一读几何，再写滑块，避免每个控件各触发一次布局。

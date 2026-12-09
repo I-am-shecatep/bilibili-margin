@@ -1,3 +1,8 @@
+/**
+ * Player adapter for Listening Mode (content script): creates a same-origin sandbox iframe outside the viewport and lets only the child document navigate,
+ * fully reusing Bilibili's native player (account checks, captions and danmaku all intact); injected CSS shows only the player area;
+ * polls until the main video is ready before playing (8s timeout; revision guards against stale loads overwriting newer requests). Esc closes it; removing the iframe releases all media resources.
+ */
 import { findPrimaryVideo } from '../modal-media';
 import { parseVideoUrl, videoUrl, type VideoPosition } from '../../shared/video-modal';
 

@@ -1,3 +1,7 @@
+/**
+ * Right-click context menu and "More" button menu for video cards: play in current window, open in new tab,
+ * Watch Later, copy link / BV id, uploader space, plus optional negative feedback items ("Not interested / Don't show this uploader").
+ */
 import { addWatchLater } from '../api/search';
 import type { Video } from '../api/feed';
 import { cardData } from './card';

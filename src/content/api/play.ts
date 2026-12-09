@@ -1,3 +1,4 @@
+/** Cover hover preview: fetches a low-res MP4 direct link via wbi/playurl by BV+cid (validating https and deadline); when cid is missing on space/dynamic pages, pagelist backfills the first part (1P); in-memory cache with TTL and a size cap */
 import { positiveId, type BiliId } from '../../shared/json';
 import { getJSON, getWbi } from './http';
 

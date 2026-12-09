@@ -1,3 +1,8 @@
+/**
+ * New-version update reminder: when the extension has a new version installed pending and the reminder is unread, shows
+ * a toast once on app.ts (home) and shell.ts (takeover pages); the entry points only to the official release page (installing is still done manually by the user);
+ * marked as seen after one view and never re-shown, while the extension icon badge stays until the new version is installed.
+ */
 import { readReminder, UPDATE_REMINDER_KEY, type UpdateReminder } from '../../shared/update-reminder';
 import { toast } from './controls';
 

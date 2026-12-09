@@ -1,3 +1,8 @@
+/**
+ * Local wallpaper scanning engine: walks a FileSystemDirectoryHandle or FileList, recognizes Wallpaper Engine project.json
+ * and classifies projects as video / scene / web / image, parses official presets and project dependencies, and skips Steam-client noise directories;
+ * preview images and primary files are always read lazily (loadPreview / loadPrimary) to avoid loading large files all at once, for the manager page's scan/import flows.
+ */
 import type { WallpaperAccent, WallpaperSource, WallpaperWebPackage } from '../shared/wallpaper';
 import { AUDIO_VISUALIZER_ID, inspectVisualizer, visualizerPackage, visualizerPresetAssets, type ReadProjectFile } from './we-audio-visualizer';
 import { accentFromWeSchemeColor } from './accent';

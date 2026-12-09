@@ -1,3 +1,6 @@
+/**
+ * Settings model and read/write: defaults, validation, change subscription; shared by the content script and popup, with changes synced via storage and broadcast.
+ */
 import { BATCH_DEFAULT, clampBatchSize } from './batch';
 import { isGlassPreset, type GlassPreset } from './glass';
 import { clampWallpaperBlur, clampWallpaperRate, isWallpaperFit, isWallpaperRotate, type WallpaperFit, type WallpaperRotate } from './wallpaper';

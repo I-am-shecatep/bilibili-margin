@@ -1,3 +1,7 @@
+/**
+ * Weather-location storage model: location validation, storage key, 6-hour TTL for automatic location, and the read/manual/auto/clear message protocol.
+ * The content script's weather module sends messages; the background reads/writes storage through a serial queue—late automatic fixes must never override a manual selection.
+ */
 export interface Loc { name: string; lat: number; lon: number; manual?: boolean; region?: string; at?: number }
 export interface WeatherLocation { revision: number; loc: Loc | null }
 export const WEATHER_LOCATION_KEY = 'margin:weather-location-v2';

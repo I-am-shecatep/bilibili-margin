@@ -1,3 +1,7 @@
+/**
+ * History page HistoryApp: day-grouped timeline (plus a grid view close to the native site), with category filtering,
+ * keyword search, pause recording, single-item delete and clear all; dynamically exported by pages/history.ts per route.
+ */
 import { type BiliId } from '../../shared/json';
 import { parseVideoUrl } from '../../shared/video-modal';
 import type { Settings } from '../../shared/settings';

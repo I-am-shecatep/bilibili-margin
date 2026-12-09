@@ -1,3 +1,7 @@
+/**
+ * Listening-view card layout: the four cards (cover / track info / spectrum / lyrics) can be dragged to new positions (pointer drag or arrow-key nudges, with the Kora follow animation),
+ * positions persist proportionally to chrome.storage.local with one-click restore to defaults; assembled by Listening Mode (music-mode.ts).
+ */
 import { startKoraDrag } from './kora-card-drag';
 import { h } from '../dom';
 import { uiReducedMotion } from '../motion';

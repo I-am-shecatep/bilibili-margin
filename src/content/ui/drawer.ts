@@ -1,3 +1,7 @@
+/**
+ * Glass drawer container (Watch Later): native port of the 21st "Drawer" spring slide-out + fling-to-close header;
+ * created by shell.ts / watch.ts / space-hooks.ts, animation and gesture parameters in the block comment below.
+ */
 import { removeWatchLater, watchLater, type LaterItem } from '../api/search';
 import { toast } from './controls';
 import { fmtAgo, fmtDuration, h, icon, ICONS } from '../dom';

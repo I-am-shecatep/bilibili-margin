@@ -1,3 +1,5 @@
+// Live room module: mounts a "this-stream SC review" panel above the chat area, keeps the latest 200 entries per stream locally, and supports filtering by "5s and under" (dist/pages/live-sc.js)
+// Persistence writes go through chrome.runtime; if local saving fails, this page remains viewable and can retry.
 import { SC_CHAT_ASIDE, SC_CHAT_CONTROL, SC_START, type LiveSc } from '../live-sc-protocol';
 import { isLive } from '../routes';
 import { applyChanges, archiveAt, emptyArchive, keyForRoom, type Archive, type Change, type ScArchiveWrite, type Scope } from '../../shared/live-sc-archive';

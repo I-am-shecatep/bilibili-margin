@@ -1,3 +1,7 @@
+/**
+ * Weather city picker: debounced input searches candidate cities (geocodeList); a picked place with district is saved via the onPick callback;
+ * shared by the weather card (weather.ts) and the settings panel (settings-panel.ts).
+ */
 import { geocodeList, type Place } from '../api/weather';
 import { h } from '../dom';
 import { PrivacyBlocked } from '../../shared/privacy';

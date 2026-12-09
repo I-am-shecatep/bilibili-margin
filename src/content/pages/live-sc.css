@@ -1,3 +1,4 @@
+/* Live room "this-stream SC review" panel styles: inlined into Shadow DOM by live-sc.ts (?inline bundles into dist/pages/live-sc.js with the module) */
 :host {
   position: relative;
   display: block;

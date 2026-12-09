@@ -1,3 +1,4 @@
+/** Batch query whether the current account follows given UPs (/x/relation/relations): requests in the same frame are merged into batches of 40, with up to two batches in flight; results are cached for 5 minutes; the cache can be invalidated on follow changes or account switch */
 import { decimalId, type BiliId } from '../../shared/json';
 import { getJSON, nav } from './http';
 

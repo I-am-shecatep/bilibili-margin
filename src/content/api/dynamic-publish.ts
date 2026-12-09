@@ -1,3 +1,4 @@
+/** Posting a dynamic: image upload goes through x/dynamic/feed/draw/upload_bfs and publishing through create/dyn; both require login (bili_jct CSRF, text ≤2000 chars, ≤9 images); on network errors, do not retry blindly — tell the user to check their dynamic list; drafts are preserved */
 import { decimalId, readJson } from '../../shared/json';
 import { csrf, nav, https } from './http';
 

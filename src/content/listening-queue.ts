@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Listening queue: a cross-tab shared to-play video queue (localStorage, cap 200, writes serialized via navigator.locks).
+ * Read/written by Listening Mode (music-mode) and the watch page; nextTrack supports list / shuffle / single modes.
+ */
 import { parseVideoUrl, readVideoPosition, type VideoPosition } from '../shared/video-modal';
 
 export const queueKey = 'margin:listen-queue';

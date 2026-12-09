@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Page-level filter runtime: uses predicates compiled by filter.ts to decide card visibility uniformly,
+ * layers on hideAds, warms up video tags on demand (prepare), and notifies each page to re-mark when settings change.
+ */
 import type { Settings } from '../shared/settings';
 import { compileFilter, type FilterTarget, type Predicate } from './filter';
 import { prepareTags } from './tags';

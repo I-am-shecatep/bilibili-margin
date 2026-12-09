@@ -1,4 +1,7 @@
-
+/**
+ * MARGIN "triple" animation: covers Bilibili's long-press effect — during a like long-press, the outlines of the like / coin / fav capsules are filled in sequence with the accent color, and once the triple is confirmed the capsules pop up in turn, scattering light shards with a "TRIPLE" tag.
+ * Key constraint: like / coin / fav still go through Bilibili's native buttons — this module only draws the progress ring; once the ring completes it holds the pointer-up, waits for Bilibili's triple to take effect (or at most 2.5s), then re-dispatches the original pointer events.
+ */
 import { setMarkup } from '../dom';
 import { onUiMotionChange, uiReducedMotion as reducedMotion } from '../motion';/**
  * 映间自己的「三连」动画，盖掉 B 站原版的长按动效。

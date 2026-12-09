@@ -1,3 +1,8 @@
+/**
+ * Live SuperChat (SC) archive: validates the write scope, applies incremental changes (new messages/deletions), enforces capacity quotas and eviction, and reads/writes chrome.storage.local serially.
+ * storeLiveSc runs only in the background service worker and additionally verifies the message originates from a live.bilibili.com top-level frame;
+ * the content script side only uses archiveAt/applyChanges/keyForRoom for local reads and optimistic merging.
+ */
 import { scId, scMessage, type LiveSc, type ScUpdate } from '../content/live-sc-protocol';
 
 export type Scope = { room: string; start: number; path: string };

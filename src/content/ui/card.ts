@@ -1,3 +1,7 @@
+/**
+ * Video card rendering: cover + duration / collaboration / charging badges + title + info row (uploader, views, danmaku, publish time),
+ * with compact mode and per-item "card info" hiding; the cardData WeakMap lets the context menu, preview and blocking retrieve raw data.
+ */
 import type { Video } from '../api/feed';
 import { fmtCount, fmtDateTime, fmtDuration, h, icon, ICONS } from '../dom';
 import { laterButton } from './later-btn';

@@ -1,3 +1,8 @@
+/**
+ * Home-feed exposure / click tracking: an IntersectionObserver reports cards seen more than halfway inside the real scrolling viewport as
+ * feed.expose, and intercepts card link clicks in the capture phase to report feed.click, so RecommendationFeed can report back to the
+ * Bilibili recommendation API per the home protocol; the "not interested" negative-feedback UI lives in card-menu.ts and app.ts — this module only mounts the tracking.
+ */
 import type { RecommendationFeed } from '../api/feed';
 import { cardData } from './card';
 

@@ -1,3 +1,6 @@
+/* MARGIN · Shared styles for taken-over pages (concatenated into the global style by main.ts, injected at document_start)
+   Defines the site-wide shared shadow and hairline-ring variables (html.margin-skin, incl. dark and 2x screens), the shader-background host (#margin-bg),
+   and the clearance rules once the native header is swapped for the MARGIN header; per-page layouts are distinguished by classes such as margin-search / margin-page. */
 html.margin-skin {
   /* movements.dev「Smooth Shadows」：size+intensity 合成的 6 层软阴影 + 0.5px 发丝环；「Perfect Corner Radius」：内圆角 = 外圆角 − 间距 */
   --shadow-rgb: 24 22 20; --hair: 1px; --ring: 0 0 0 var(--hair) rgb(0 0 0 / .06);

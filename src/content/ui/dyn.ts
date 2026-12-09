@@ -1,3 +1,7 @@
+/**
+ * Dyn card family: magazine-style single-column dynCard (text / horizontal video card / image grid / article / reservation / vote card),
+ * plus like, repost and comment (including nested replies) action bars; shared by the dyn home page, personal space and top bar hover lists.
+ */
 import { positiveId, type BiliId } from '../../shared/json';
 import { castVote, dynCommentTarget, dynLike, dynReplies, dynReply, dynReplyLike, dynRepost, dynReserve, dynSubReplies, voteInfo, type Dyn, type DynText, type Reply, type VoteInfo } from '../api/dyn';
 import { nav } from '../api/http';

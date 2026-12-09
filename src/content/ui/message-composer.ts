@@ -1,3 +1,7 @@
+/**
+ * Send box at the bottom of a private chat: adds a send button, Bilibili emoji sticker picker and image attachments
+ * (paste / drag / pick, uploaded first then sent one by one) on top of message-editor; data and sending all go through Bilibili's API; assembled by message.ts's openChat.
+ */
 import { messageEmotes, messageNow, sendImage, sendText, uploadMessageImage, validateMessageImage, type EmotePack, type MessageImage, type Msg } from '../api/msg';
 import { h, icon, ICONS } from '../dom';
 import { uiReducedMotion as reducedMotion } from '../motion';

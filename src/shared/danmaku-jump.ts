@@ -1,3 +1,7 @@
+/**
+ * Parsing and aggregation of danmaku "jump/parachute/portal" timestamps: extract a single timestamp from danmaku text, dedupe by sender, and emit a jump candidate only when ≥3 senders agree.
+ * Pure computation module invoked by the player-page content script (pages/danmaku-jump.ts); only explicit time formats are recognized (never guessed), and sender hashes serve only for in-run dedupe.
+ */
 export interface JumpComment { text: string; at: number; author: string }
 export interface JumpCandidate { time: number; from: number; until: number; votes: number }
 

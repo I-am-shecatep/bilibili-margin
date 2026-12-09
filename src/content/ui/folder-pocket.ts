@@ -1,3 +1,8 @@
+/**
+ * Graphic assets for favorites drawer (pocket) covers: 340×272 folder silhouette paths (the space grid reuses the same outlines at its own aspect ratio),
+ * plus SVG defs mounted once per shadow tree (clip paths, density masks, prism filters); the output layer is non-interactive pure skin.
+ * Prism refraction is limited to Chromium-family engines that declare backdrop-filter: url(#) sampling support; other engines fall back to static highlights.
+ */
 import { h, setMarkup } from '../dom';
 
 // The drawer's 340 × 272 silhouette. The space grid uses the same outlines at its own aspect ratio.

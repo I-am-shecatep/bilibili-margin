@@ -1,3 +1,7 @@
+/**
+ * Top-bar liquid glass assembly: attaches the lens filter to top-bar glass elements; the upload button is an opaque accent-colored solid,
+ * so it skips backdrop-filter and keeps only the material hook and pointer light effects, avoiding a wasted per-frame GPU displacement.
+ */
 import type { Header } from './header';
 import { attachGlass } from './liquid-glass';
 import { attachGlassInteraction } from './glass-interact';

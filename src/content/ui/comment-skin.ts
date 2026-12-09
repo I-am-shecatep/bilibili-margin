@@ -1,3 +1,9 @@
+/**
+ * Comment section reskin (content script). Bilibili's native bili-comments is a lit component with nested open shadow roots, so
+ * outer CSS cannot reach in: after locating key components, a constructed stylesheet is appended to each shadowRoot (--m-* variables inherited from html).
+ * Also includes: nested reply conversation trees (sorted via CSS order, DOM untouched, compatible with the legacy comment section),
+ * reply collapsing, Enter-to-send, and comment detail iframe theme sync.
+ */
 import { every } from '../sched';
 import { loadSettings, onSettingsChange } from '../../shared/settings';
 import { decorateSendButton } from './send-button';

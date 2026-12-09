@@ -1,3 +1,7 @@
+/**
+ * Watch-page HD split view: after Bilibili's SSR hydration completes, moves the live native #commentapp into the right-hand slot so comments / recommendations sit side by side with a switcher.
+ * Key constraint: no node cloning (keeps the comment area's Shadow DOM and drafts); right-column native cards only toggle CSS visibility without breaking Vue patches; automatically restores and exits in widescreen / fullscreen / mini window / narrow viewport (<1024px).
+ */
 import type { Settings } from '../../shared/settings';
 import { every } from '../sched';
 

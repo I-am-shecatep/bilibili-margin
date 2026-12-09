@@ -1,3 +1,9 @@
+/**
+ * Wallpaper Engine WebGL scene sandbox page (wallpaper-sandbox.html entry, runs inside an iframe):
+ * executes untrusted scene.pkg in an isolated environment via webwallgl and talks to the parent stage with the `wwgl-*` postMessage protocol
+ * (load/ctrl/pointer/audio/dispose; run sequence numbers invalidate stale loads); scene scripts run inside the webwallgl sandbox with
+ * localAssets disabled, rendering DPR tightens with blur, and first-frame timeout determination belongs to the stage (mountTimeoutMs=0).
+ */
 import { bytesSource, createScene, type Fit, type SceneInstance } from 'webwallgl';
 
 type SceneControls = {

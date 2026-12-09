@@ -1,3 +1,7 @@
+/**
+ * MARGIN top bar: brand TV logo, search box (new style with rotating trending-search placeholder, or a command palette entry button),
+ * sortable / hideable native-site entries (with unread badge polling and hover popovers), sun/moon theme toggle, settings and user menus.
+ */
 import { every } from '../sched';
 import { loadSettings, onSettingsChange, type Settings } from '../../shared/settings';
 import { account, dynamicUpdates, resetDynamicBaseline, unreadTotal } from '../api/account';

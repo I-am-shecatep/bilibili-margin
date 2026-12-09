@@ -1,3 +1,9 @@
+/**
+ * Offline baking of liquid glass height-field/displacement maps (content script; maps are static — backdrop content passes through them without a JS animation loop):
+ * lensData adapts Aakash Mehra's supplied LiquidGlass (n = 1.5, exactly zero distortion at the center); koraLensData is a
+ * Kora Squircle-Dome Snell SDF lookup table (prism uses a compact high-energy dispersion profile); the gradient rim comes from LiquidGlassCta.
+ * Outputs are statically sampled by SVG feDisplacementMap, with symmetry + fill/copyWithin amortizing pixel cost.
+ */
 import { compactPrismBend, snellBend } from '../../shared/glass';
 
 // Height-field optics adapted from Aakash Mehra's supplied LiquidGlass; gradient rim from LiquidGlassCta.

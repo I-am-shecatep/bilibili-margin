@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Unified data shape and rule compilation for filterable content: FilterTarget is the normalized shape shared by all data sources,
+ * and compileFilter / compileDynFilter compile block keywords (plain text + /regex/), uploaders, view counts, and duration thresholds into a predicate executed by FilterRuntime.
+ */
 import type { BiliId } from '../shared/json';
 import type { Filters } from '../shared/settings';
 

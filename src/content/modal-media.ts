@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Modal playback media utilities: findPrimaryVideo locates the real video element inside the player (including Shadow DOM / bwp-video);
+ * ModalPlayback records playback state before minimization and resumes on restore. Reused by the modal, Listening Mode, and ad skipping.
+ */
 function mediaIn(root: ParentNode, scanShadowHosts: boolean): HTMLVideoElement | null {
   for (const video of root.querySelectorAll<HTMLVideoElement>('video, bwp-video')) {
     if (typeof video.pause === 'function' && typeof video.play === 'function' && typeof video.paused === 'boolean') return video;

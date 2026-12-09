@@ -1,4 +1,8 @@
 /// <reference types="@webgpu/types" />
+/**
+ * SDR-to-HDR enhancement (Alt+H): prefers WebGPU to overlay a WGSL pass that lifts highlights (soft / standard / vivid levels), falling back to the CSS "compatible quality enhancement" when unavailable or on device loss.
+ * Assembled by WatchSkin (watch.ts); after a loss it retries twice automatically before falling back for good, never affecting native playback.
+ */
 import { loadSettings, saveSettings, type Settings } from '../../shared/settings';
 
 type Strength = Settings['hdrStrength'];

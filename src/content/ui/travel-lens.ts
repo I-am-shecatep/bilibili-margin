@@ -1,3 +1,8 @@
+/**
+ * Travel lens: a moving refraction convex-lens engine sharing a single WebGL2 context; the tab bar (tabs-indicator) and expandable tabs
+ * (expandable-tabs) borrow it to draw the water-drop slider while switching / dragging; only the track's own text, icons, and badges are rasterized into an offscreen texture,
+ * the idle state strictly runs 0 rAF and hands back to the static indicator; degrades to a no-op without WebGL2, with reduced motion, or in high-contrast mode.
+ */
 import { uiReducedMotion } from '../motion';
 
 /**

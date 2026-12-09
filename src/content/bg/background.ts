@@ -1,3 +1,8 @@
+/**
+ * MARGIN · Home background layer (bg subsystem): renders in three modes — WebGL shaders / custom images / live wallpapers.
+ * Draws at half resolution, adaptively throttles by frame time (30fps floor), pauses when the page is hidden; includes day/night
+ * palette interpolation, a glass lens, the intro animation, and upload image compression.
+ */
 import { introActive, onIntroEnd } from '../intro-gate';
 import { trackWallpaperPointer } from '../../shared/wallpaper-pointer';
 import type { Background, ShaderId } from '../../shared/settings';

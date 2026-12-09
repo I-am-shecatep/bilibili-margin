@@ -1,3 +1,8 @@
+/**
+ * Video-position model (BV id + part + timestamp): parsing, validation, and constructing player-page URLs (margin_modal=1 marks modal mode),
+ * plus the modal iframe's postMessage handshake validation (nonce must be a v4 UUID; origin restricted to trusted Bilibili origins).
+ * Shared by the content script's modal playback, listen-later queue, and history page.
+ */
 import { trustedBiliOrigin } from './url';
 
 export const VIDEO_ORIGIN = 'https://www.bilibili.com';

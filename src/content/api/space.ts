@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** UP host space-page data source: profile and follower/like stats (falling back to web-interface/card when acc/info is risk-controlled), live status, WBI submission search, collections and video lists, recent coin/like activity, follow/unfollow/block/grouping, plus "classic" video batches sampled from the following list and favorites */
 import { positiveId, readJson, type BiliId } from '../../shared/json';
 import { CLASSIC_SOURCES, normalizeClassicSources, type ClassicSource } from '../../shared/settings';
 import { account } from './account';

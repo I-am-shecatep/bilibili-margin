@@ -1,3 +1,7 @@
+/**
+ * Message center page (MessageApp): five views — private chats + replies / @ / likes / system notifications — taking over Bilibili's message page (forwarded by pages/message.ts, loaded on demand by main.ts).
+ * All data goes through Bilibili's official API (api/msg), supporting emoji / image messages, recall, read-state sync and content filtering.
+ */
 import type { Settings } from '../../shared/settings';
 import { decimalId } from '../../shared/json';
 import { httpUrl } from '../../shared/url';

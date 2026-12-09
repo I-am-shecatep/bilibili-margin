@@ -1,3 +1,8 @@
+/**
+ * Liquid glass filter engine: DOM + SVG displacement-map implementation of Kora Apple Liquid Glass (zero resident WebGL/rAF);
+ * attachGlass / filtersIn are wired by shell, watch, top bar, search box, video modal, music mode, etc.,
+ * optical presets and dispersion channel details in the block comment below.
+ */
 import barMap from '../assets/glass-bar.webp?inline';
 import thumbMap from '../assets/glass-thumb.webp?inline';
 import { setMarkup } from '../dom';

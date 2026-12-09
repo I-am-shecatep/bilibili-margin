@@ -1,3 +1,7 @@
+/**
+ * Avatar user menu: a port of 21st "ID Card Lanyard" — a Verlet lanyard hangs a swingable, flippable ID card from the avatar;
+ * the front shows level / membership / coins, the back shows a barcode, the personal-space QR code, and every entry of the native menu. No Google Fonts (all site-bundled fonts); the QR code library is lazy-loaded on demand.
+ */
 import { type BiliId } from '../../shared/json';
 import { loadSettings, onSettingsChange, type Settings } from '../../shared/settings';
 import { account, accountStat, dynamicUpdates, logout, resetDynamicBaseline, unreadTotal, type Account } from '../api/account';

@@ -1,3 +1,7 @@
+/**
+ * Personal space page (SpaceApp): cover + editor-style identity bar + tabs for videos / dynamics / favorites etc., mounted on PageShell and reusing its drawers.
+ * Includes charging-exclusive filtering, upload search, collections and public favorites, and follow actions; the grid / list layout preference is stored in localStorage.
+ */
 import { positiveId, type BiliId } from '../../shared/json';
 import type { Settings } from '../../shared/settings';
 import { invalidateFollowStatus } from '../api/follow-status';

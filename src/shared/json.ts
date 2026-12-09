@@ -1,3 +1,7 @@
+/**
+ * Bilibili API JSON parsing and ID normalization: before parsing, long numeric literals of 16+ digits under known ID keys are converted to strings to avoid number precision loss.
+ * Shared by the content script's API layer and the background service worker; decimalId/positiveId do not restore already-rounded numbers.
+ */
 export type BiliId = string | number;
 
 const idKeys = new Set([

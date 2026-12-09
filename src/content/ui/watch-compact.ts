@@ -1,3 +1,6 @@
+/**
+ * Compact watch viewport detection: detects QQ Browser pop-out mini windows, document picture-in-picture, and other compact windows so the watch page automatically collapses the fixed top bar, keeping it from covering the video.
+ */
 export interface CompactViewportMetrics {
   innerWidth: number;
   innerHeight: number;

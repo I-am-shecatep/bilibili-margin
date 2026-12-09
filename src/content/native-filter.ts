@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Enforce block words on native pages: scans Bilibili's native cards on search / watch-page recommendations / popular ranking / bangumi,
+ * and only tags matched cards with data-margin-filtered="native" (hiding is left to global.css) — native nodes are never deleted or modified.
+ */
 import { onSettingsChange, type Settings } from '../shared/settings';
 import { FilterRuntime } from './filter-runtime';
 import type { FilterTarget } from './filter';

@@ -1,3 +1,8 @@
+/**
+ * Footprint backfill sync with Bilibili watch history: v2 state (6-hour interval on success, exponential backoff on failure,
+ * hitting the page cap not treated as a transient failure), Web Locks dedup across tabs, and the footprint panel's hint copy.
+ * Triggered by ui/footprint.ts etc.; results are persisted via chrome.storage.local.
+ */
 import { activeOf, backfill, dayKey, DEEP_HISTORY_PAGES, failedBackfill, type Activity, type BackfillResult } from './store';
 
 /** Versioned state deliberately ignores the old, potentially false-positive success stamp. */

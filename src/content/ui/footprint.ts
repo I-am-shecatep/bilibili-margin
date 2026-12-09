@@ -1,3 +1,7 @@
+/**
+ * Footprint heatmap UI: the home "Bilibili footprint" card — daily open/visit-duration heatmap for the past year, month view,
+ * and backfill sync from Bilibili watch history; data reads/writes go through content/footprint/store and sync, mounted only by app.ts.
+ */
 import { activeOf, ContextInvalidatedError, dayKey, firstOf, levelOf, levelThresholds, loadActivity, secondsOf, sourceOf, type Activity, type DayRecord, type BackfillResult } from '../footprint/store';
 import { parseSyncState, syncHistory, syncNote, SYNC_KEY } from '../footprint/sync';
 import { ACTIVITY_KEY, LEGACY_ACTIVITY_KEY } from '../../shared/activity';

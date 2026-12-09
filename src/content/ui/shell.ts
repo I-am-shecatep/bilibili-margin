@@ -1,3 +1,7 @@
+/**
+ * Shared shell for takeover pages (PageShell): Shadow DOM, MARGIN top bar, background layer, theme switching, and common assembly for settings / favorites / Watch Later.
+ * Takeover pages such as the personal space and message center start here, ensuring the top bar, colors, and day-night animations match the home page exactly.
+ */
 import type { Settings } from '../../shared/settings';
 import { mountUpdateNotice } from './update-notice';
 import { mountUpdateReminder } from './update-reminder';

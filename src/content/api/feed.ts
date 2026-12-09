@@ -1,3 +1,4 @@
+/** Home feed source: the WBI-signed recommendation endpoint top/feed/rcmd (carrying impression/click tracking params per the home-page protocol), the popular ranking, and "not interested" feedback — all normalized into the Video card model */
 import { positiveId, type BiliId } from '../../shared/json';
 import { getJSON, getWbi, postForm, https } from './http';
 

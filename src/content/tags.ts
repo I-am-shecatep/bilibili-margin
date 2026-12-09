@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Video tag cache: block keywords also match video tags; Bilibili has no batch API, so tags are fetched one bvid at a time
+ * (concurrency 3, 7-day TTL, up to 3000 entries in chrome.storage.local), and requests are only made when block keywords are configured.
+ */
 import { getJSON } from './api/http';
 
 /**

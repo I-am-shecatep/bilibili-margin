@@ -1,3 +1,5 @@
+/* Shadow DOM base styles (concatenated and injected in numeric-prefix order 01→02→03… by styles/index.ts; this file comes first):
+ * host reset and fixed positioning, plus motion/typography/shadow/color design-token variables (see the comments inside .app) */
 :host { all: initial; }
 /* 接管页宿主固定在视口，防止 scroll-bridge 同步 html.scrollTop 时 Chromium 合成层把 Shadow DOM 内的 .app 瞬时带偏；
  * 内部 .app 改用 absolute 贴满宿主，避免嵌套 fixed + 吸顶 backdrop-filter 触发 Chromium 合成器掉帧 */

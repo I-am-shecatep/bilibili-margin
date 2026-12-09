@@ -1,3 +1,8 @@
+/**
+ * Wallpaper audio input (wallpaper-audio.html owner-window side): captures tab audio via getDisplayMedia,
+ * splits it into 64 logarithmic frequency bands with stereo AnalyserNodes, and broadcasts spectrum data via BroadcastChannel (the raw stream is never broadcast);
+ * navigator.locks guarantees only one owner window at a time.
+ */
 import { WALLPAPER_AUDIO_CHANNEL } from '../shared/wallpaper';
 
 /** The rendering thread clocks the analysers even when the library tab is in the background. */

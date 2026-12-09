@@ -1,3 +1,7 @@
+/**
+ * Liquid-glass material math library (shared, pure functions): three optical preset tables with Snell refraction bending,
+ * prism profiles, smin blending, closed-form damped springs, and R/G/B dispersion; shared by the content script's glass engine (liquid-glass) and offline texture baking (material-maps).
+ */
 export type GlassPreset = 'clear' | 'prism' | 'frost';
 
 export interface GlassOpticalPreset {

@@ -1,3 +1,7 @@
+/**
+ * Hover preview for video card covers: after 0.5s of hovering, plays a muted low-resolution loop with a thin progress bar syncing at the bottom;
+ * stops when the card is filtered out, the page is hidden, or a modal layer opens; attached by app.ts / shell.ts / feedpage.ts to card grids and the favorites drawer.
+ */
 import { cidOf, invalidatePreview, previewUrl } from '../api/play';
 import { cardData } from './card';
 import { h } from '../dom';

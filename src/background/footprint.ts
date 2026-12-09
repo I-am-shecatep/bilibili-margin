@@ -1,3 +1,8 @@
+/**
+ * Background footprint timing (service worker): receives per-tab heartbeat / first-open /
+ * history-merge / import-export messages, serially read-modify-writes chrome.storage.local
+ * (must run inside sw.ts's serial queue), and owns the one-off legacy footprint-data migration.
+ */
 import {
   ACTIVITY_KEY, LEGACY_ACTIVITY_KEY, SLOTS_KEY, applyBeat, dayKey, hhmm, mergeActivity,
   sanitizeActivity, type Activity, type FpMessage,

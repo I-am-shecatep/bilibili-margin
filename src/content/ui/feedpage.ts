@@ -1,3 +1,7 @@
+/**
+ * Dyn home page FeedApp (t.bilibili.com): magazine single-column dyn feed + category tabs, with MARGIN side rails
+ * on both sides (my profile card, now-live, trending search); a "new updates" pill pops when polling finds new dyns; exported by pages/feed.ts.
+ */
 import { type BiliId } from '../../shared/json';
 import { attachPreview } from './preview';
 import { saveSettings, type Settings } from '../../shared/settings';

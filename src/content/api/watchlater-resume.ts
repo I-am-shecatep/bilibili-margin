@@ -1,3 +1,4 @@
+/** Watch Later resume: when opening a multi-part/season video from Watch Later, redirect to the last-viewed part based on watch history; only clean address-bar navigations apply — bail out if the URL carries p/cid/t params or the user has interacted */
 import { decimalId, type BiliId } from '../../shared/json';
 import { getJSON } from './http';
 

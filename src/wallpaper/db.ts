@@ -1,3 +1,8 @@
+/**
+ * Local storage layer for live wallpapers: a Promise wrapper over IndexedDB (margin-wallpapers v2, three stores: meta/media/dirs),
+ * providing wallpaper CRUD plus scene/web missing-item repair (check and write share one transaction, honoring AbortSignal for concurrent cancellation),
+ * and syncing the library summary to chrome.storage.local + BroadcastChannel so the settings panel in the Bilibili content script reads it instantly.
+ */
 import {
   BG_WALLPAPER_ACCENT_KEY,
   BG_WALLPAPER_REV_KEY,

@@ -1,3 +1,9 @@
+/**
+ * "Flux" home background: a WebGPU compute renderer built on the vgpu library — 24,000 particles
+ * drift through a curl-noise flow field with trails, drawn to an off-DOM canvas that the background
+ * layer uploads as a WebGL texture, reusing the original GL pipeline. Lazy-loaded via dynamic
+ * import('flux.js') by bg/background.ts; falls back to the WebGL version on failure.
+ */
 import { compute, draw, effect, frame, init, storage, surface, target, type Gpu, type InitOptions, type Surface, type Target } from 'vgpu';
 import simWgsl from './sim.wgsl';
 import dotsWgsl from './dots.wgsl';

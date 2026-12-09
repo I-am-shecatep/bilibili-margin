@@ -1,3 +1,7 @@
+/**
+ * Settings preference utilities: flattens nested settings (bg.* / filters.* / headHide / homeHide) into nameable, comparable preference keys,
+ * backing the settings page's "show changed only" filter and one-click reset to defaults.
+ */
 import { DEFAULTS, HOME_BITS, normalizeHomeOrder, type HomeBit, type Settings, type SettingsWrite } from '../../shared/settings';
 import { SHADER_IDS } from '../bg/shaders';
 

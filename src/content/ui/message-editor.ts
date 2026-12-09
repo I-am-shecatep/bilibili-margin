@@ -1,3 +1,8 @@
+/**
+ * contenteditable message editor base: maintains selection and caret inside the Shadow DOM, emojis display as images in the editing area while
+ * the send protocol remains [emoji] text, with a character limit and 50-step undo/redo; reused by message-composer, message.ts's reply box
+ * and comment-tools' comment emojis.
+ */
 import { h } from '../dom';
 import type { MessageEmote } from '../api/msg';
 

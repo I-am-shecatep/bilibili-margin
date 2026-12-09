@@ -1,3 +1,7 @@
+/**
+ * Action group for favorites entries: unfavorite, move / copy to a target folder (custom-drawn listbox picker,
+ * keyboard accessible); shared by the favorites drawer and personal space, notifying the list to update via the changed callback only after a successful request.
+ */
 import { removeFolderVideo, transferFolderVideo, type Folder } from '../api/fav';
 import type { Video } from '../api/feed';
 import { h, icon, ICONS } from '../dom';

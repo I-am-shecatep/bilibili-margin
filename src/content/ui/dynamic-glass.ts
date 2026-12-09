@@ -1,3 +1,8 @@
+/**
+ * Glass edge refraction filter for dyn repost/comment cards: a one-time-baked Snell SDF bevel displacement map
+ * (glass-dynamic.png) via feImage + feDisplacementMap replaces random feTurbulence noise,
+ * keeping the card center 100% sharp and distortion-free with clean bending only at the bevel; an IntersectionObserver attaches the refraction class only near the viewport.
+ */
 import dynamicMap from '../assets/glass-dynamic.png?inline';
 
 // Kora Squircle-Dome Snell SDF 边缘折射滤镜：

@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Ad chapter skipping: reads Bilibili's official view_points chapter data (cached 10 minutes by bvid+cid),
+ * jumps ad segments via the native timeupdate event, and shows a 10-second undo notice; enabled/disabled via settings from main.ts and modal-frame.ts.
+ */
 import { findPrimaryVideo } from './modal-media';
 import { every } from './sched';
 import { decimalId } from '../shared/json';

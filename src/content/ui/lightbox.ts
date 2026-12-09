@@ -1,3 +1,7 @@
+/**
+ * Image lightbox: dyn / private-message image-set viewer (v0.47.2, replaces opening small images in new tabs since GitHub #8), called by dyn.ts and message.ts;
+ * single-instance exclusive, mounts in the host Shadow Root; see the block comment below for keyboard switching and prefetch strategy.
+ */
 import { h, icon, ICONS, revealInContainer } from '../dom';
 import { httpUrl } from '../../shared/url';
 import { containModalFocus } from './modal-focus';

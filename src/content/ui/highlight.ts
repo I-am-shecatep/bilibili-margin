@@ -1,3 +1,7 @@
+/**
+ * Search keyword highlighting: writes the suggest_high_light fragments returned by Bilibili's API into an element after DOMPurify filtering,
+ * allowing only em / mark, no attributes; used by the suggestion / trending panels of command-palette and hero-search.
+ */
 import DOMPurify from 'dompurify';
 
 /**

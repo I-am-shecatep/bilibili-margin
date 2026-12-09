@@ -1,3 +1,7 @@
+/**
+ * Listening Mode: lifts the page's existing Bilibili player in place into an immersive music interface — video / listening views, lyrics, spectrum visualizer, cover art, and the play queue.
+ * Key constraint: only wraps the existing player in place; never remounts, clones, or replaces the native video / danmaku nodes.
+ */
 import { findPrimaryVideo } from '../modal-media';
 import { addCurrentTrack, editQueue, nextTrack, queueKey, readQueue, type QueueMode } from '../listening-queue';
 import { parseVideoUrl, type VideoPosition } from '../../shared/video-modal';

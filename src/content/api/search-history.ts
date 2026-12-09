@@ -1,3 +1,4 @@
+/** Local search history: never calls Bilibili directly — reads/writes go through chrome.runtime messages to the extension background (shared/privacy), which also migrates legacy localStorage records; controlled by the "search history" setting switch, and cleared when that switch is off */
 import { loadSettings, onSettingsChange } from '../../shared/settings';
 import { cleanHistory, SEARCH_HISTORY_KEY, type HistoryMessage, type SearchEntry } from '../../shared/privacy';
 

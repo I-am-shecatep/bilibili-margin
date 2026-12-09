@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** Watch history: cursor-paginated list and search on /x/web-interface/history, plus deleting single entries, clearing all, and the pause-recording toggle; archive/live/article/PGC and other businesses are normalized into HistItem with a working jump link restored */
 import { positiveId, decimalId, type BiliId } from '../../shared/json';
 import { httpUrl } from '../../shared/url';
 import { getJSON, postForm, https } from './http';

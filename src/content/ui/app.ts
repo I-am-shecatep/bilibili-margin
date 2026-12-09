@@ -1,3 +1,8 @@
+/**
+ * Home recommendation feed main app (MarginApp): mounts under a Shadow DOM root, assembling the MARGIN
+ * top bar, Hero search, Recommendation / Following / classic-source tab feeds, favorites drawer,
+ * command palette and video modal; batch-window loading + preload, dynamically exported by pages/home.ts per route.
+ */
 import { dislike, popular, RecommendationFeed, type RecommendScene, type Video } from '../api/feed';
 import { openBili } from '../navigation';
 import { appDislike, appRecommended } from '../api/appfeed';

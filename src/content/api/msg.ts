@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** Message center: msgfeed unread counts and reply/@/like/system-notification lists, session_svr private-message conversations, message history, send and recall, plus emotes, image upload, and cross-tab read broadcasts; requests carry a _t param to vary the URL and bypass caches keyed by URL */
 import { postForm } from './http';
 import { decimalId, parseJson, readJson, type BiliId as Id } from '../../shared/json';
 import { httpUrl } from '../../shared/url';

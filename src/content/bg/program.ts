@@ -1,3 +1,9 @@
+/**
+ * MARGIN · bg shader program: compiles a single background shader into a WebGLProgram and draws it
+ * (two uniform layouts: original and 21st Builder). Day/night switching interpolates between light and
+ * dark palettes via k; shaderThumb renders a thumbnail for the settings panel on an offscreen canvas and
+ * caches it in localStorage for reuse.
+ */
 import type { ShaderId } from '../../shared/settings';
 import { BUILDER } from './builder';
 import { fragment, isBuilder, PALETTES } from './shaders';

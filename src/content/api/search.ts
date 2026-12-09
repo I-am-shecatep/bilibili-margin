@@ -1,3 +1,9 @@
+/**
+ * Search suggestions, trending searches (WBI-signed endpoints + 5-minute cache),
+ * and Watch Later (add/remove/query) — all endpoints used by Bilibili's own
+ * web client; search history lives in ./search-history.
+ * Consumed by the command palette, hero search, Watch Later drawer, and card menus.
+ */
 import { readJson, positiveId, type BiliId } from '../../shared/json';
 import { csrf, getJSON, getWbi, https } from './http';
 export { searchHistory, rememberSearch, forgetSearch } from './search-history';

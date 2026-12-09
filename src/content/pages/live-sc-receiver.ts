@@ -1,3 +1,5 @@
+// Live room SC event receiver (companion to live-sc.ts, not a standalone page bundle): parses SC_UPDATE events dispatched from the page world.
+// Whether this stream is recorded is verified only by the isolated script via Bilibili public APIs; page events supply hints only and never make persistence decisions.
 import { SC_UPDATE, scId, scMessage, type LiveSc, type ScUpdate } from '../live-sc-protocol';
 import { isLive } from '../routes';
 import { plausibleStart, type Change, type Scope } from '../../shared/live-sc-archive';

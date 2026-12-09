@@ -1,3 +1,8 @@
+/**
+ * Watch-page rearrangement core (WatchSkin): does not replace Bilibili's native player / danmaku / comments, only swaps in a Shadow DOM top bar identical to the home page,
+ * and rewrites Bilibili's theme variables and layout with global styles (CSS variables pierce the comment area's Shadow DOM).
+ * Also assembles watch-page-specific features: HDR enhancement, HD split view, Listening Mode, the triple animation, Watch Later resume, and more.
+ */
 import { addCurrentTrack } from '../listening-queue';
 import { watchLights } from './watch-lights';
 import { every } from '../sched';

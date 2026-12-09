@@ -1,3 +1,7 @@
+/**
+ * Modal-layer focus management: scopes focus for stacked overlays such as Sheet, drawers, and the video modal — inert-isolates sibling nodes, Tab cycling, Esc close, and focus restoration on close.
+ * Maintains a global scope stack to support nested layers; open context menus, toasts, and the minimized video dock are companion elements and are not isolated.
+ */
 interface Scope {
   layer: HTMLElement;
   close(): void;

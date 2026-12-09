@@ -1,3 +1,7 @@
+/**
+ * Watch Later button: appears on hover at the cover's top-right corner; click to add, click again to remove
+ * (checked state / retry hint); mounted when card.ts, dyn.ts, dyn-pop.ts and space.ts render cards.
+ */
 import { type BiliId } from '../../shared/json';
 import { addWatchLater, removeWatchLater } from '../api/search';
 import { h, icon, ICONS } from '../dom';

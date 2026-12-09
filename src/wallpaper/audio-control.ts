@@ -1,3 +1,7 @@
+/**
+ * Wallpaper audio control channel (wallpaper-library page side): aggregates capture states from owner windows via BroadcastChannel
+ * and drives the "connect / disconnect wallpaper audio" button, able to open or stop owner windows; the audio stream itself never passes through this page.
+ */
 export const CONTROL_CHANNEL = 'margin-wallpaper-capture-state';
 export interface CaptureState { owner: string; connected: boolean; pending: boolean; label: string }
 export type CaptureMessage = { type: 'query' } | { type: 'stop'; owner: string } | { type: 'state'; state: CaptureState };

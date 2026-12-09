@@ -1,3 +1,8 @@
+/**
+ * MARGIN · Live room SC data source (liveScSource entry, live pages only): reads Bilibili's native Vuex store (__vue__.$store),
+ * watches room info, subscribes to SC batch mutations, and listens for official delete events via the webpackChunklive_room runtime;
+ * deliberately does not hook WebSocket, sanitizes entries, then broadcasts them outward via the margin:live-sc-update event.
+ */
 import { isLive } from './routes';
 import { SC_CHAT_CONTROL, SC_START, SC_UPDATE, scId, scMessage, type ScUpdate } from './live-sc-protocol';
 

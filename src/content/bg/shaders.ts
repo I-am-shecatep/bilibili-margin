@@ -1,3 +1,9 @@
+/**
+ * Home animated background shaders (WebGL1 fragment shaders). Six — veil/smoke/neuro/flow/rays/blend —
+ * are assembled by builder.ts; seven — gate/flux/ice/aurora/silk/mesh/grain — are hand-written here, sharing
+ * a common value-noise / fbm prefix; colors are passed in via u_c1..u_c3 + u_bg, with light/dark palette pairs
+ * (flux's particle flow is pre-rendered by a WebGPU compute shader).
+ */
 import { BUILDER, BUILDER_FRAG } from './builder';
 import type { ShaderId } from '../../shared/settings';
 

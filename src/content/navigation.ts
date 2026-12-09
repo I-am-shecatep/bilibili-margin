@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Navigation utilities: openBili unifies in-site navigation (opens in a normal new tab);
+ * when the extension runs as an app window (PWA / display-mode: standalone), installAppNavigation intercepts capture-phase clicks to navigate within the current window instead.
+ */
 import { httpUrl } from '../shared/url';
 
 /** 应用窗口内的站内入口留在当前窗口，浏览器普通标签页仍沿用新开行为。 */

@@ -1,3 +1,8 @@
+/**
+ * Wallpaper-library manager page (wallpaper.html entry, extension-page environment): local file/URL import, Steam Workshop directory scanning
+ * (we-scanner), scene.pkg unpacking into the library, media probing for accent colors, IntersectionObserver lazy-loading queue for thumbnails,
+ * rotation/sound controls, and an embedded stage iframe for live preview; scan and repair tasks can be cancelled via AbortController, and objectURLs are revoked immediately after use.
+ */
 import { stillScenePoster } from './scene-poster';
 import { trackWallpaperPointer } from '../shared/wallpaper-pointer';
 import { DEFAULTS, loadSettings, onSettingsChange, saveSettings, type Settings } from '../shared/settings';

@@ -1,3 +1,7 @@
+/**
+ * Kora follow-pointer drag animation engine: elastic deformation while dragging a card (--hud-scale), canvas glow and press ripples,
+ * invoked by the Listening Mode card layout (music-layout.ts) among others; snaps directly into place under reduced motion or flat glass.
+ */
 import { createHud, pressHud, rippleLight, stepHud } from './kora-hud';
 import { uiReducedMotion } from '../motion';
 

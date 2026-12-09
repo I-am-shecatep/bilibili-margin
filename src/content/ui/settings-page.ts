@@ -1,3 +1,7 @@
+/**
+ * Full-page settings shell: top-bar search + left group tabs, showing one panel at a time;
+ * implements the SettingsPage interface (extending Sheet with section / refresh / focusFilter) for settings panels to assemble content.
+ */
 import { h, icon, ICONS } from '../dom';
 import type { Sheet } from './sheet';
 import { uiReducedMotion } from '../motion';

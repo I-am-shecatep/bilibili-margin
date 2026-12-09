@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Watch-page top bar search shortcut: at document_start, intercepts keyboard events from the search box inside
+ * the #margin-watch-top shadow root at the window capture phase and re-dispatches them as CustomEvents, so Bilibili's native listeners don't consume them first (the command palette listens for this event).
+ */
 export const WATCH_SEARCH_KEY = 'margin:watch-search-key';
 
 /** Register at document_start, before native capture listeners can consume search keys. */

@@ -1,3 +1,6 @@
+/**
+ * Historical release notes: when expanded, reads local pages/release-history.json and renders each version's notes, switched via a searchable version selector (combobox).
+ */
 import { h } from '../dom';
 
 interface ReleaseEntry {

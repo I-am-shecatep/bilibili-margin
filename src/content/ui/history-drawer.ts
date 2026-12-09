@@ -1,3 +1,7 @@
+/**
+ * History drawer: right-side panel that paginates Bilibili watch history, used by shell.ts and the space page hooks space-hooks.ts;
+ * see the block comment below for why it deliberately does not reuse drawer.ts's spring implementation.
+ */
 import { historyList, type Cursor, type HistItem } from '../api/history';
 import { fmtAgo, h, icon, ICONS } from '../dom';
 import { containModalFocus } from './modal-focus';

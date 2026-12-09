@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Filter target adapters: normalize API entries (video / Watch Later / history / dynamics / hover list rows / message cards) into FilterTarget.
+ * Pure functions, no side effects; rule compilation and execution live in filter.ts / filter-runtime.ts.
+ */
 import type { Video } from './api/feed';
 import type { LaterItem } from './api/search';
 import type { HistItem } from './api/history';

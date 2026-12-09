@@ -1,3 +1,6 @@
+/* MARGIN · Watch-page rearrangement styles (concatenated into the global style by main.ts, active only under html.margin-skin)
+   Approach: override Bilibili's own theme variables (--bg1 / --text1 …, which pierce the comment section's Shadow DOM) for a unified look, then tidy the layout;
+   does not change any behavior of the native player, danmaku, comments, or account actions. */
 html.margin-skin {
   /* movements.dev「Smooth Shadows」：size+intensity 合成的 6 层软阴影 + 0.5px 发丝环；「Perfect Corner Radius」：内圆角 = 外圆角 − 间距 */
   --shadow-rgb: 24 22 20; --hair: 1px; --ring: 0 0 0 var(--hair) rgb(0 0 0 / .06);

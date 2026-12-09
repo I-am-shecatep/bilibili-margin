@@ -1,3 +1,9 @@
+/**
+ * Favorites source: list/query folders and subscribed collections, videos inside
+ * a folder (with keyword search), create/delete/move/copy, plus the bangumi/drama
+ * following list — reusing endpoints used by Bilibili's web client.
+ * Consumed by the favorites drawer, top-bar popover, and space page.
+ */
 import { positiveId, decimalId, type BiliId } from '../../shared/json';
 import { getJSON, nav, postForm, https } from './http';
 import type { Video } from './feed';

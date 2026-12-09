@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Search page "exact target first" ranking core: active only in the video partition with the default sort (totalrank),
+ * hoisting whole card groups matched by BV id or exact full title while the rest keep their native relative order. Pure function: touches no DOM and sends no requests.
+ */
 export interface Candidate { bvid: string; title: string }
 export interface Context { enabled: boolean; category: string; order: string }
 

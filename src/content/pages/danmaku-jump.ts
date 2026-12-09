@@ -1,3 +1,5 @@
+// Player page module: fetches danmaku for the current video, filters "airborne/skydiving/portal" timestamps, and shows an in-player hint when playback nears a candidate; only the click changes the native playback position, with undo support (dist/pages/danmaku-jump.js)
+// Off by default and toggled by a setting; when danmaku is unavailable, playback stays native and this page does not retry automatically.
 import { decimalId, readJson } from '../../shared/json';
 import { every } from '../sched';
 import { fmtDuration, h } from '../dom';

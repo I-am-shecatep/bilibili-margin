@@ -1,3 +1,7 @@
+/**
+ * Intro animation: 21st.dev "Glass Reveal" WebGL glass reveal (~3.8s, skippable via click / key / wheel),
+ * the engine is dynamically imported by app.ts on demand to call playIntro; software-rendering fallback and the margin:intro-freeze debug switch are documented in-file.
+ */
 import { setIntroActive, SESSION_KEY } from '../../intro-gate';
 import { BILI, BILI_TIGHT } from './logo';
 export { BILI, BILI_TIGHT };

@@ -1,3 +1,9 @@
+/**
+ * Top-bar account info source: profile (level/coins/B-coins/premium membership),
+ * following/follower/dynamic counts, unread messages and dynamic updates
+ * (baseline polling), and logout — all endpoints used by Bilibili's web client.
+ * Consumed by the top bar, user menu, feed home, and space page.
+ */
 import { readJson, positiveId, type BiliId } from '../../shared/json';
 import { csrf, getJSON, getWbi, https, nav } from './http';
 import { unread } from './msg';

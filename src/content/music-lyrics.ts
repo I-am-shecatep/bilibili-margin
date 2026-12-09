@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Local lyric parsing (for Listening Mode): parseLrc parses LRC text (multiple timestamps, millisecond offset, line cap),
+ * and lyricIndex binary-searches the current line; pure functions, no network requests — both local files and subtitle sources go through here.
+ */
 export interface LyricLine { at: number; text: string }
 
 /** LRC is local text only; multiple timestamps and the standard millisecond offset are supported. */

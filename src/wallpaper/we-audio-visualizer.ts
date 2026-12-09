@@ -1,3 +1,9 @@
+/**
+ * Dedicated importer for the Steam Workshop "Audio Visualizer" (Workshop 893418273): only when the author's original
+ * index.html / main.js / font.css are verified by SHA-256 against the bundled hashes does it assemble a WallpaperWebPackage
+ * from the extension-bundled, manually reviewed renderer assets; user-provided scripts are never executed, custom preset images under files/ get
+ * path-traversal validation, total assets stay under 256MB, and files are read in 4MB chunks to cap memory peaks.
+ */
 import type { WallpaperWebPackage } from '../shared/wallpaper';
 import type { WeProjectJson } from './we-scanner';
 

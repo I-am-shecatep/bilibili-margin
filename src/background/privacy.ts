@@ -1,3 +1,10 @@
+/**
+ * Background privacy gatekeeping (service worker side, invoked by sw.ts via the serial queue):
+ * trustedSender validates runtime message senders — only the extension's own popup/wallpaper pages and
+ * trusted Bilibili https origins are accepted, subframes rejected; protectAuthStorage restricts storage.session
+ * to trusted contexts and clears legacy credentials; handleHistory/clearSearchHistory manage local search
+ * history (record/delete/read, incl. legacy migration; once recording is off, nothing is written back).
+ */
 import { loadSettings } from '../shared/settings';
 import { cleanHistory, SEARCH_HISTORY_KEY, type HistoryMessage } from '../shared/privacy';
 import { APP_AUTH_KEY } from '../shared/app-feed';

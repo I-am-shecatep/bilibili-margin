@@ -1,3 +1,4 @@
+/** Bilibili API request base: getJSON (deduplicates identical signal-less requests), getWbi (WBI signing, retrying once with a fresh mixin key on -403), nav login-info cache, postForm/postJSON with bili_jct, and https URL normalization; on HTTP 412 / code -352 (risk control), native-guard is disabled so a refresh returns to the stock page */
 import { readJson, type BiliId } from '../../shared/json';
 import { md5 } from '../../shared/md5';
 import { setGuard } from '../native-guard';

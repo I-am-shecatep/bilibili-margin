@@ -1,3 +1,9 @@
+/**
+ * Space-page "native mode" interception hooks: event delegation intercepts the native
+ * favorites/history/Watch Later entry <a> elements and opens MARGIN's own drawers in a separate
+ * shadow root instead (drawers inject the full app CSS to get theme variables); installed by the
+ * spaceNative path in pages/main, and also re-exported by tests/drawers-entry.ts.
+ */
 import css from '../styles/index';
 import { createFavorites } from '../ui/favorites';
 import { createLaterDrawer } from '../ui/drawer';

@@ -1,3 +1,8 @@
+/**
+ * MARGIN · In-modal inner script (modalFrame.js, injected into the watch-page iframe carrying ?margin_modal=1).
+ * After validating the parent window origin and performing a one-time nonce handshake, it reports playback position to the parent via postMessage, keeps the video paused while minimized, and forwards Esc to close;
+ * it also applies modal styles, HDR enhancement, and ad-chapter skipping.
+ */
 import { loadSettings, onSettingsChange, type Settings } from '../shared/settings';
 import { trustedBiliOrigin } from '../shared/url';
 import { parseVideoUrl, readModalMessage, VIDEO_PATH } from '../shared/video-modal';

@@ -1,3 +1,7 @@
+/**
+ * Video modal: plays Bilibili videos in-app via an iframe ("play in this window"), with minimize-to-dock, maximize-open-in-new-tab, and Esc / backdrop close.
+ * Only one instance is mounted per ShadowRoot; opening locks page scrolling and contains focus, both returned on close.
+ */
 import { readModalMessage, readVideoPosition, VIDEO_ORIGIN, videoUrl, type VideoPosition } from '../../shared/video-modal';
 import { findPrimaryVideo } from '../modal-media';
 import { h, icon, ICONS } from '../dom';

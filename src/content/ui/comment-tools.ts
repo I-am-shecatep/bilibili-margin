@@ -1,3 +1,7 @@
+/**
+ * Comment input toolbar: emoji picker (commentEmojiTools, reused by the message editor), @ mention of followed uploaders,
+ * paste / upload images (up to 9), passing mentions and pictures fields back on publish.
+ */
 import { type BiliId } from '../../shared/json';
 import { searchFollowing } from '../api/dyn';
 import { nav } from '../api/http';

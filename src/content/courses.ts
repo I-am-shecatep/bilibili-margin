@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Course page entry (mall.bilibili.com/lesson; standalone content script in the manifest, courses.js).
+ * Redesigns the course list / player layout: injects styles, turns course titles into keyboard-operable buttons annotated with aria-current, shows chapter progress (current/total), and mounts the WatchSkin top bar.
+ */
 import { loadSettings, onSettingsChange, type Settings } from '../shared/settings';
 import { applyAppearance } from './appearance';
 import { h, icon, ICONS } from './dom';

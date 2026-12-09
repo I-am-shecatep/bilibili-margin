@@ -1,3 +1,5 @@
+/* Card styles (concatenated and injected in numeric-prefix order 01→02→03… by styles/index.ts; this file comes after 01-base):
+ * meta rows, followed-author badges, play/danmaku icon-plus-count figures, etc.; the @import at the top pulls in the release-picker component styles and must remain the first rule */
 @import '../../../public/release-picker.css';
 
 /* card extras */

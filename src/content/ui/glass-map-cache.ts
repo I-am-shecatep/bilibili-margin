@@ -1,3 +1,8 @@
+/**
+ * Ref-counted cache for glass displacement maps (capacity 24): keyed by size × radius × bevel × profile (kora/gradient/prism),
+ * lazily baked to blob URLs for reuse, evicted LRU and revoked beyond capacity. A mounted feImage pins its own URL,
+ * so in-use maps are never reclaimed early by a resize storm.
+ */
 import { koraGlassCanvas, materialCanvas } from './material-maps';
 
 interface GlassMap {

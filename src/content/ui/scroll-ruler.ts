@@ -1,3 +1,8 @@
+/**
+ * Scroll ruler on the right edge of the page (vertical port of 21st Scroll Bars): 51 ticks plus a spring-following indicator bar and percentage,
+ * appears only while scrolling or on hover; click a tick to jump, press and hold to drag up and down; mounted into the app container by WatchSkin in watch.ts,
+ * with optional linkage to the "back to top" button's visibility.
+ */
 import { h } from '../dom';
 import { uiReducedMotion as reducedMotion } from '../motion';
 

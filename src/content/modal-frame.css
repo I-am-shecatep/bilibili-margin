@@ -1,3 +1,6 @@
+/* MARGIN · Styles inside the video modal iframe (html.margin-modal-frame)
+   Hides the Bilibili header / footer / sidebar / recommendations, collapsing the page to a single-column player layout;
+   includes RTX compatibility (removing border-radius / masks) and an HDR quality fallback. Injected into the watch-page iframe by modal-frame.ts. */
 html.margin-modal-frame {
   color-scheme: light;
   --bg1: #fff; --bg2: #f5f4f1; --bg3: #eeede9;

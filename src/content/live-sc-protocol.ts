@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Live room SC (SuperChat) protocol: event names, DOM selectors, and message types, plus strict validation at the entry (scId / scMessage).
+ * Producer live-sc-source broadcasts margin:live-sc-update; consumers live-sc-receiver / shared/live-sc-archive parse per this contract.
+ */
 export const SC_START = 'margin:live-sc-start';
 export const SC_UPDATE = 'margin:live-sc-update';
 export const SC_CHAT_ASIDE = '#aside-area-vm';

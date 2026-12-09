@@ -1,3 +1,8 @@
+/**
+ * Wallpaper accent-color extraction and generation (pure-function library, no side effects): perceptual color picking from RGBA samples / media frames
+ * (36 hue-bucket voting, center-focus weighting, multi-frame merging that skips intro fades), generating a [primary, lightText, darkText] triplet
+ * that meets WCAG AA contrast, shared by the manager page, stage, and scanner.
+ */
 import { pickAccentForeground, type WallpaperAccent } from '../shared/wallpaper';
 
 function clamp(v: number, lo: number, hi: number): number {

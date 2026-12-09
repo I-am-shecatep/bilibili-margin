@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Global appearance: applies the accent color and glass texture as documentElement CSS variables (--margin-*) and data attributes.
+ * Shared by every entry (main.ts, courses.ts, ...); the wallpaper accent is synced and cached via chrome.storage and the margin:wallpaper-accent event.
+ */
 import type { Settings } from '../shared/settings';
 import { BG_WALLPAPER_ACCENT_KEY, isWallpaperAccent, pickAccentForeground, type WallpaperAccent } from '../shared/wallpaper';
 

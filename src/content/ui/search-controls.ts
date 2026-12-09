@@ -1,3 +1,8 @@
+/**
+ * In-place decoration of the search page's native controls: attaches Kora glass backplates to the Vue-managed search input, tab bar, and filter row,
+ * and manages sliding-row highlight and bottom-bar keyboard hints in the suggestion / trending popover without rewriting framework DOM or events;
+ * mounted only by watch.ts (kind=search).
+ */
 import { attachGlass, glassFilters } from './liquid-glass';
 
 const SELECTOR = '.search-input-wrap, .search-tabs .vui_tabs--nav, .search-conditions .search-condition-row, .search-conditions .i_button_more';

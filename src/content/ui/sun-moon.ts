@@ -1,3 +1,7 @@
+/**
+ * Day-night toggle switch: a sliding button whose canvas particles morph between sun and moon, with press deformation, damped spring physics, and a one-time-generated glass microtexture.
+ * Handles only the animation and the switch callback; theme read/write is wired in by the shell (header.ts).
+ */
 import { h } from '../dom';
 import { uiReducedMotion, onUiMotionChange } from '../motion';
 

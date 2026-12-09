@@ -1,3 +1,9 @@
+/**
+ * Wallpaper rendering stage (wallpaper-stage.html entry): injected as an iframe into Bilibili pages by the content script,
+ * and also embedded by the wallpaper-library manager page as a live preview. Renders video/image wallpapers with per-slot cross-fading; web/scene
+ * wallpapers load progressively through a sandbox iframe (poster first, degraded display until WebGL is ready); posts messages only to
+ * allowlist-validated parent origins, and handles rotation scheduling, a playback watchdog, background pausing, and live accent-color publishing while playing.
+ */
 import { stillScenePoster } from './scene-poster';
 import {
   BG_WALLPAPER_REV_KEY,

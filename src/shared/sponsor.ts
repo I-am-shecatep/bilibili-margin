@@ -1,3 +1,8 @@
+/**
+ * Ad-chapter recognition and interval merging (shared by the content script and background): matches ad/sponsor/promo chapter titles by exact whole-string equality
+ * (normal chapters that merely discuss ads are not skipped) and validates the time intervals. Merging requires the same CID, a cross-source duration deviation within the API-agreed 2 seconds,
+ * and merges overlapping fragments into one segment; unskipping releases the whole segment.
+ */
 export interface SponsorSegment { cid: string; start: number; end: number; duration: number }
 export interface SponsorRange { start: number; end: number }
 // Match the entire chapter title so discussions about ads play normally.

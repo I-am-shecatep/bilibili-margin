@@ -1,3 +1,7 @@
+/**
+ * Wallpaper pointer-message protocol (shared): the background iframe is click-through; while a native scene is playing, page pointer coordinates
+ * are normalized to u/v and sent to the wallpaper child window via postMessage (raf-throttled; listening is enabled only for native scenes).
+ */
 import type { StageToParentMessage } from './wallpaper';
 
 /** The background iframe is click-through. Send hover coordinates while a native scene is playing. */

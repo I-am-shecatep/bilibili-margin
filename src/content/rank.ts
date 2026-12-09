@@ -1,3 +1,7 @@
+/**
+ * MARGIN · Recommendation reranking data source (home feed): builds a local uploader-preference profile from Bilibili watch history only (6-hour cache),
+ * and reranks a batch of recommendations by "drop watched, promote frequently watched uploaders and new uploads from followed ones, demote quick bounces (<10s watches) and Not-Interested feedback, and never place the same uploader consecutively."
+ */
 import type { BiliId } from '../shared/json';
 import { parseClock, parseCountText } from '../shared/parse';
 /**

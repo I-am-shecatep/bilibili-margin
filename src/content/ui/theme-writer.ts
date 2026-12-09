@@ -1,3 +1,8 @@
+/**
+ * Merger for theme CSS variable writes: coalesces the multiple theme saves produced by rapid clicks into the last write,
+ * keeping the user's current choice until the write is confirmed and not letting storage-sync read-backs overwrite it;
+ * used by the day-night toggle (toggleTheme) in app.ts and shell.ts.
+ */
 import { loadSettings, saveSettings, type Settings } from '../../shared/settings';
 
 /** 合并连续点击的主题写入，在最后一次保存确认前保留用户当前选择。 */

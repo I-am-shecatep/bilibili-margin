@@ -1,3 +1,7 @@
+/**
+ * Update notice dialog: after the extension updates to a new version, shows a Sheet in-app with the built-in release notes, plus entries for historical notices and the full changelog.
+ * A purely local decision (UPDATE_PENDING / UPDATE_SEEN in chrome.storage): no remote check and no new tab; the seen version is written back only after the user confirms.
+ */
 import { UPDATE_PENDING, UPDATE_SEEN } from '../../shared/updates';
 import { h } from '../dom';
 import { createSheet, type Sheet } from './sheet';

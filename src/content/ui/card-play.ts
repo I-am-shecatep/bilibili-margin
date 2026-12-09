@@ -1,3 +1,7 @@
+/**
+ * Video card "Play in current window" button and page-level playback wiring: the button opens the video modal;
+ * mountCardPlayback lets the page own the modal lifecycle, coordinating the background blur cap and sheet state.
+ */
 import type { BackgroundLayer } from '../bg/background';
 import { h, icon, ICONS } from '../dom';
 import { mountVideoModal, openVideoModal, type VideoModalTarget } from './video-modal';

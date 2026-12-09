@@ -1,3 +1,8 @@
+/**
+ * Watch page "one card": the player + action bar + description + tags composed into a single surface card; since these nodes are Vue-managed and
+ * cannot be moved into a new container, an absolutely positioned backplate is padded into .left-container and aligned to their extent; started by watch.ts on the watch page,
+ * recomputed only when the left column resizes, and degraded or hidden in widescreen / web fullscreen / fullscreen.
+ */
 import { every } from '../sched';
 
 /**

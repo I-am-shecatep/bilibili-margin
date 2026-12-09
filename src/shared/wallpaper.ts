@@ -1,3 +1,8 @@
+/**
+ * Wallpaper data model and utilities: wallpaper metadata, stage config, parent/child iframe message protocol, storage keys,
+ * blur/rate clamping, accent foreground selection, stage parent-origin whitelist, HTTPS media-URL validation, and byte formatting.
+ * Shared by the content script's wallpaper layer, the settings panel, and the popup; key-name and message-protocol changes must be kept in sync across both ends.
+ */
 export type WallpaperKind = 'video' | 'scene-video' | 'scene-image' | 'image' | 'web' | 'url';
 export type WallpaperSource = 'upload' | 'steam-431960' | 'folder' | 'url';
 export type WallpaperFit = 'cover' | 'contain';

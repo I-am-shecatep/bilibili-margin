@@ -1,3 +1,7 @@
+/**
+ * Course player (mall.bilibili.com/lesson): attaches picture-in-picture / wide / web-fullscreen
+ * mode buttons to the XGPlayer control bar; wired by the course page entry courses.ts, whose MutationObserver uses coursePlayerChanged to decide when to re-mount.
+ */
 import { h, icon } from '../dom';
 
 const wrapper = '[class*="_videoWrap_"]';

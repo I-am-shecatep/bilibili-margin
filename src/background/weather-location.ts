@@ -1,3 +1,8 @@
+/**
+ * Background weather-location read/write (service worker): handles content-script location messages
+ * (read / auto / manual / clear); a revision counter keeps late IP-lookup replies from overwriting
+ * manual choices. Must run inside sw.ts's serial queue.
+ */
 import { WEATHER_LOCATION_KEY, validLocation, type WeatherLocation, type WeatherLocationMessage } from '../shared/weather-location';
 
 /** Called through the worker's existing serial queue so late IP replies cannot overwrite manual choices. */

@@ -1,3 +1,9 @@
+/**
+ * Background service-worker login-auth storage. Remembered credentials live in extension-origin
+ * IndexedDB (out of content-script reach for storage.local and settings exports); without "remember me"
+ * they sit only in chrome.storage.session, vanish on browser close, and cap at 30 days. All reads/writes
+ * serialize through one queue; revocation matches by key so stale requests cannot wipe a newer login.
+ */
 import { APP_AUTH_KEY, type AppAuth } from '../shared/app-feed';
 
 const MAX_AGE = 30 * 86400;

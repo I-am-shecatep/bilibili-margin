@@ -1,3 +1,5 @@
+// Search page module: "exact-goal first" trial — only under the default sort (totalrank) it moves exact-goal video cards earlier, taking over native results with a self-rendered list (dist/pages/search-exact.js)
+// Leaves framework-owned nodes untouched and makes no API requests; the preference is stored locally only. When results change, it restores the original first, then reorders on demand.
 import { exactFirst, type Candidate } from '../search-exact-core';
 
 const KEY = 'margin:search-exact-first';

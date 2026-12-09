@@ -1,3 +1,7 @@
+/**
+ * Home Hero main search: rotating trending-search placeholder, focus dimming, a suggestion panel that grows downward from the input
+ * (history chips + trending + suggestions), text dissolving into canvas particles on Enter; references 21st "Placeholders And Vanish Input" and "Morphing Search".
+ */
 import { every } from '../sched';
 import { openBili } from '../navigation';
 import { forgetSearch, hotSearch, rememberSearch, searchHistory, searchUrl, suggest, type Hot } from '../api/search';

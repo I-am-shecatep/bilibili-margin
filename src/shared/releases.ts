@@ -1,3 +1,7 @@
+/**
+ * Latest stable-release check on GitHub: checkRelease uses the API (6-hour cache; detects rate limiting when forced), checkViaReleasePage follows the release page's HEAD redirect (requires github.com permission), and newerRelease compares version numbers.
+ * Shared by the popup's automatic check, the settings panel's manual check, and the background's scheduled reminders; requests go through optionalFetch in privacy.ts and honor the "external services" switch.
+ */
 import { optionalFetch } from './privacy';
 
 export interface ReleaseInfo { at: number; tag: string; name?: string; url: string }

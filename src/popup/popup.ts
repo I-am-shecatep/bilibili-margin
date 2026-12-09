@@ -1,3 +1,9 @@
+/**
+ * Popup entry: renders the settings panel (master toggle, watch mode, theme, per-page redesign switches,
+ * wallpaper summary, version and update history) and, for manual installs (no manifest update_url), polls
+ * GitHub Releases for a newer version and shows a notice bar. location.hash = #release-check switches the
+ * whole page to the "check for MARGIN updates" flow (grants the releases-page read permission, then checks).
+ */
 import { loadSettings, onSettingsChange, saveSettings, REDESIGN_PAGES, REDESIGN_LABELS, type Settings, type Theme } from '../shared/settings';
 import { checkRelease, checkViaReleasePage, RELEASE_PERMISSION, newerRelease } from '../shared/releases';
 import { BG_WALLPAPER_SUMMARY_KEY, type WallpaperSummary } from '../shared/wallpaper';
