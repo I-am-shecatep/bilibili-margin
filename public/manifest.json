@@ -3,8 +3,8 @@
   "name": "__MSG_extensionName__",
   "default_locale": "en",
   "short_name": "MARGIN",
-  "version": "0.70.45",
-  "version_name": "0.7.45",
+  "version": "0.70.46",
+  "version_name": "0.7.46",
   "minimum_chrome_version": "110",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' https://app.bilibili.com https://api.github.com https://github.com https://ipwho.is https://api.open-meteo.com https://geocoding-api.open-meteo.com https://www.nmc.cn",
@@ -43,6 +43,13 @@
     "service_worker": "background.js"
   },
   "content_scripts": [
+    {
+      "matches": ["https://live.bilibili.com/*"],
+      "js": ["liveScSource.js"],
+      "all_frames": false,
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
     {
       "matches": [
         "https://www.bilibili.com/*",

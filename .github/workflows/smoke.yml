@@ -237,6 +237,7 @@ jobs:
           SMOKE_OUT=smoke-artifacts/dynamic-replies node tests/dynamic-replies.mjs
           SMOKE_OUT=smoke-artifacts/live-rank-theme node tests/live-rank-theme.mjs
           SMOKE_OUT=smoke-artifacts/live-home-theme node tests/live-home-theme.mjs
+          SMOKE_OUT=smoke-artifacts/live-sc node tests/live-sc.mjs
           SMOKE_OUT=smoke-artifacts/dyn-vote npm run test:dyn-vote
       - name: Native share button sizing
         run: npm run test:watch-share

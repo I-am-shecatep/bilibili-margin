@@ -46,6 +46,7 @@ type Pages = {
   'danmaku-airborne': typeof import('./pages/danmaku-airborne');
   'channel-carousel': typeof import('./pages/channel-carousel');
   'search-exact': typeof import('./pages/search-exact');
+  'live-sc': typeof import('./pages/live-sc');
 };
 async function retryStartup<T>(
   run: (attempt: number) => Promise<T>,
@@ -245,6 +246,10 @@ async function startWatch(kind: SkinKind = 'watch'): Promise<void> {
     load('search-exact').then(m => m.mountSearchExact(controller.signal)).catch(e => console.error('[MARGIN] 搜索试用加载失败', e));
   }
   skinStyle(kind, settings.theme);
+  if (kind === 'live') {
+    load('live-sc').then(m => { if (!settingsReload) m.mountLiveSc(); })
+      .catch(error => console.error('[MARGIN] 本场 SC 回看加载失败', error));
+  }
   if (kind === 'watch') {
     rememberHd(settings);
     previewHd(settings.watchHdLayout ? settings.watchHdWidth : 0, settings.watchHdTab);
