@@ -57,6 +57,7 @@ const entries = [
   { name: 'popup', entry: 'src/popup/popup.ts' },
   { name: 'background', entry: 'src/background/sw.ts' },
   { name: 'autoplayExt', entry: 'src/content/autoplay-ext.ts' },
+  { name: 'liveScSource', entry: 'src/content/live-sc-source.ts' },
   { name: 'wallpaperStage', entry: 'src/wallpaper/stage.ts' },
   { name: 'wallpaperAudio', entry: 'src/wallpaper/audio-owner.ts' },
   { name: 'wallpaperManager', entry: 'src/wallpaper/manager.ts' },
@@ -64,7 +65,7 @@ const entries = [
   { name: 'wallpaperVisualizer', entry: 'src/wallpaper/visualizer-sandbox.ts' },
 ];
 // 按路由动态 import 的页面模块（ES，共享代码自动拆成 pages/chunk-*.js）
-const PAGES = ['home', 'watch', 'space', 'message', 'history', 'feed', 'detail', 'space-hooks', 'danmaku-jump', 'danmaku-airborne', 'channel-carousel', 'search-exact'];
+const PAGES = ['home', 'watch', 'space', 'message', 'history', 'feed', 'detail', 'space-hooks', 'danmaku-jump', 'danmaku-airborne', 'channel-carousel', 'search-exact', 'live-sc'];
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
@@ -78,7 +79,7 @@ for (const { name, entry } of entries) {
     build: {
       outDir: 'dist',
       emptyOutDir: false,
-      target: 'chrome110',
+      target: 'chrome111',
       minify: !process.env.NOMIN,
       lib: { entry, name: `margin_${name}`, formats: ['iife'], fileName: () => `${name}.js` },
     },
@@ -93,7 +94,7 @@ await build({
   build: {
     outDir: 'dist',
     emptyOutDir: false,
-    target: 'chrome110',
+    target: 'chrome111',
     minify: !process.env.NOMIN,
     lib: {
       entry: Object.fromEntries(PAGES.map((p) => [p, `src/content/pages/${p}.ts`])),

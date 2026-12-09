@@ -4,6 +4,18 @@
 
 Entries are grouped according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version headings link to their GitHub releases. Display versions (`version_name`) and GitHub Release titles use three-part SemVer (`X.Y.Z`). The browser-store `manifest.version` and Git tags follow a monotonically increasing `0.Y0.Z` scheme (`0.60.x` → `0.70.x`) solely for Chrome/Edge extension store upgrade ordering. Every formal release must document all user-facing changes since the previous release in both `CHANGELOG.md` and `CHANGELOG.en.md`. `npm run check:release` and the build automatically validate the release entries' format.
 
+## [v0.7.48](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.48) · 2026-12-09 · Development preview
+
+### Added
+
+- Open SC history in the live chat sidebar to revisit Super Chats after their pins expire, with a filter for messages displayed for up to five seconds. The latest 200 entries are saved locally for the current broadcast, survive refresh, and are removed when Bilibili explicitly deletes them.
+- SC history verifies room and broadcast scope from the isolated extension layer, and buffers displayed messages while the broadcast start time is still being confirmed so early messages are not missed.
+- SC local storage uses a shared 1 MiB budget with LRU eviction of older rooms while reserving quota for extension settings; if writes fail, a notice with a retry action appears outside the list while messages stay readable in the current tab.
+
+### Changed
+
+- Set the minimum Chromium version to 111 to match the live-room and existing static `MAIN` world content scripts.
+
 ## [v0.7.47](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.47) · 2026-12-09
 
 ### Fixed

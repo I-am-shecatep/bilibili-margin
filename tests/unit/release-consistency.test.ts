@@ -15,15 +15,33 @@ const release = {
 describe('release consistency', () => {
   it('validates the current workspace changelogs and versions', () => {
     const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    const workspaceManifest = JSON.parse(read('public/manifest.json'));
     const { zhGroups, enGroups } = validateRelease({
-      manifest: JSON.parse(read('public/manifest.json')),
+      manifest: workspaceManifest,
       pkg: JSON.parse(read('package.json')),
       changelogZh: read('CHANGELOG.md'),
       changelogEn: read('CHANGELOG.en.md'),
     });
 
+    expect(Number.parseInt(workspaceManifest.minimum_chrome_version, 10)).toBeGreaterThanOrEqual(111);
     expect(zhGroups.length).toBeGreaterThan(0);
     expect(enGroups.length).toBeGreaterThan(0);
+  });
+
+  it('requires minimum_chrome_version >= 111 when static MAIN world content scripts are declared', () => {
+    const mainScript = [{ matches: ['https://live.bilibili.com/*'], js: ['liveScSource.js'], world: 'MAIN' }];
+    expect(() => validateRelease({
+      ...release,
+      manifest: { ...manifest, minimum_chrome_version: '110', content_scripts: mainScript },
+    })).toThrow(/minimum_chrome_version must be at least 111/);
+    expect(() => validateRelease({
+      ...release,
+      manifest: { ...manifest, content_scripts: mainScript },
+    })).toThrow(/minimum_chrome_version must be at least 111/);
+    expect(validateRelease({
+      ...release,
+      manifest: { ...manifest, minimum_chrome_version: '111', content_scripts: mainScript },
+    }).zhGroups).toHaveLength(1);
   });
 
   it('returns grouped items from only the current release', () => {

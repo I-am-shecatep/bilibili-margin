@@ -48,6 +48,14 @@ export function validateRelease({ manifest, pkg, changelogZh, changelogEn }) {
   if (pkg.version !== version) {
     throw new Error(`package.json: version ${pkg.version} must match manifest.version ${version}`);
   }
+  const hasMainWorldScript = Array.isArray(manifest.content_scripts)
+    && manifest.content_scripts.some(entry => entry?.world === 'MAIN');
+  if (hasMainWorldScript) {
+    const minChrome = Number.parseInt(String(manifest.minimum_chrome_version ?? ''), 10);
+    if (!Number.isFinite(minChrome) || minChrome < 111) {
+      throw new Error('public/manifest.json: minimum_chrome_version must be at least 111 when static MAIN world content scripts are declared');
+    }
+  }
 
   const releaseLabel = `v${versionName} (${version})`;
   const tagUrl = `https://github.com/jiuyang5354/bilibili-margin/releases/tag/v${version}`;

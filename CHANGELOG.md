@@ -4,6 +4,18 @@
 
 条目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 归类，版本标题链接到对应的 GitHub Release。显示版本（`version_name`）和 GitHub Release 标题采用三段式 SemVer（`X.Y.Z`）。浏览器商店使用的 `manifest.version` 和 Git 标签采用单调递增的 `0.Y0.Z`（如 `0.60.x` → `0.70.x`），仅用于 Chrome/Edge 扩展商店的更新排序。每次正式发布须在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 中记录自上次发布以来的所有用户可感知变更，`npm run check:release` 和构建流程会自动校验发布条目的格式。
 
+## [v0.7.48](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.48) · 2026-12-09 · 开发尝鲜
+
+### 新增
+
+- 直播间右侧新增「SC 记录」。在本场收到的醒目留言到期后仍可回看，可筛选原始展示时长为 5 秒及以内的留言。同一房间同场刷新可恢复最近 200 条，收到明确的删除通知时同步移除。
+- 「SC 记录」由扩展隔离层向公开房间接口核验房间与场次归属；开播时间待确认期间暂存已展示留言，确认后自动补写不漏记。
+- 为 SC 本机记录设置 1 MiB 共享预算并按最近写入回收旧房间记录，为常规设置预留配额；存储写入失败时提示置于列表上方，本页仍可查看并支持重试保存。
+
+### 变更
+
+- Chromium 最低版本明确为 111，以与直播间及既有静态 `MAIN` 世界脚本声明保持一致。
+
 ## [v0.7.47](https://github.com/jiuyang5354/bilibili-margin/releases/tag/v0.70.47) · 2026-12-09
 
 ### 修复
