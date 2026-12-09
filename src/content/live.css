@@ -21,6 +21,15 @@ html.margin-live #head-info-vm .text-ellipsis, html.margin-live #head-info-vm .u
 html.margin-live #head-info-vm .lower-row *, html.margin-live #head-info-vm .room-owner-info * { color: var(--m-muted); }
 html.margin-live .room-owner-username { font: 600 16px/1.3 var(--m-serif) !important; }
 html.margin-live #aside-area-vm { border-radius: var(--m-radius); overflow: hidden; box-shadow: var(--ring), var(--sh-md); background: var(--m-surface) !important; }
+/* The native list is 100% high and its entry effects sit in an absolute
+   sibling. Reserve their actual height outside the scrolling viewport. */
+html.margin-live #aside-area-vm > :is(#rank-list-vm, #chat-msg-bubble-vm, #chat-control-panel-vm) { flex-shrink: 0; }
+html.margin-live #aside-area-vm > .chat-history-panel { min-height: 0; }
+html.margin-live #aside-area-vm > .chat-history-panel:has(> .chat-overlay-layer) { display: flex; flex-direction: column; }
+html.margin-live #aside-area-vm > .chat-history-panel > .chat-overlay-layer { position: relative !important; flex: none; }
+html.margin-live #aside-area-vm .chat-overlay-layer > .welcome-section-bottom { margin-top: 0 !important; }
+html.margin-live #aside-area-vm .chat-overlay-layer ~ #chat-history-list { min-height: 0; padding-top: 5px !important; }
+html.margin-live #aside-area-vm #chat-history-list ~ * { flex-shrink: 0; }
 html.margin-live .chat-history-panel, html.margin-live #chat-control-panel-vm { background: var(--m-surface) !important; background-image: none !important; }
 html.margin-live .chat-history-panel .chat-item .danmaku-item-right { color: var(--m-ink) !important; }
 html.margin-live .chat-history-panel .chat-item.important-prompt-item,

@@ -19,21 +19,27 @@ const epoch = Math.floor(Date.now() / 1000);
 const oldStart = epoch - 30 * 3600;
 const html = (room, start, alias = 0) => `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>测试直播间 · 本场 SC 回看</title>
 <style>
-body{margin:0}.app-body{max-width:1280px;margin:16px auto;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+body{margin:0}.app-body{max-width:1280px;margin:16px auto;display:grid;grid-template-columns:minmax(0,1fr) var(--aside-width,300px);gap:16px}
 #head-info-vm{padding:18px 20px 16px;margin-bottom:12px;border-radius:14px}.room-owner-username,.live-title{margin:0}
 .live-title{margin:3px 0 0;font-size:21px;line-height:1.4}
 #player-ctnr{height:596px;display:grid;place-items:center;color:#777;font-size:17px}
 #aside-area-vm{display:flex;flex-direction:column;height:684px}
-#rank-list-vm{flex:none;padding:12px;color:var(--m-muted);border-bottom:1px solid var(--m-line)}
+#rank-list-vm{height:128px;position:relative;z-index:0;color:var(--m-ink)}
+.rank-list-ctnr{position:absolute;inset:0 0 auto;height:128px;box-sizing:border-box;padding:12px}.avatars{display:flex;justify-content:space-around;margin-top:40px}.avatar{display:grid;place-items:center;width:52px;height:52px;background:#49657f;border-radius:50%}
 #chat-msg-bubble-vm{color:var(--m-ink);white-space:pre-wrap}
-.chat-history-panel{flex:1 1 auto;min-height:0;position:relative}
+.chat-history-panel{height:calc(100% - 188px);flex:1;position:relative;z-index:9}
+.chat-overlay-layer{position:absolute;inset:0 0 auto;z-index:10;pointer-events:none}
+#welcome-area-bottom-vm{color:white;background:linear-gradient(90deg,#45678b,transparent);line-height:34px}
+#chat-history-list{height:100%;box-sizing:border-box;overflow-y:scroll;transform:translateZ(0)}
+.chat-item{padding:8px 0;border-bottom:1px solid var(--m-line)}
+#pay-note-panel-vm:not(:empty){background:#993f52;padding:10px;color:white}
 #chat-items{padding:10px;font-size:13px;color:var(--m-ink)}
 #chat-control-panel-vm{padding:9px;flex:none;display:flex;gap:6px}textarea{flex:1;padding:6px}
 </style><body><main class="app-body"><div>
 <header id="head-info-vm"><p class="room-owner-username">映间测试直播</p><h1 class="live-title"><span class="text">本场 SC 回看 · 控制样例</span></h1></header>
 <div id="player-ctnr">直播画面区域</div></div>
-<aside id="aside-area-vm"><div id="rank-list-vm">直播聊天</div><div id="chat-msg-bubble-vm"></div>
-<div class="chat-history-panel"><div id="chat-history-list"><div id="chat-items">欢迎来到直播间</div></div></div>
+<aside id="aside-area-vm"><div id="rank-list-vm" class="rank-list-section"><div class="rank-list-ctnr">房间观众　｜　大航海<div class="avatars"><span class="avatar">榜 1</span><span class="avatar">榜 2</span><span class="avatar">榜 3</span></div></div></div><div id="chat-msg-bubble-vm"></div>
+<div class="chat-history-panel"><div class="chat-overlay-layer"><div id="pay-note-panel-vm"></div><div id="welcome-area-bottom-vm">哈夫克红狼　来了</div></div><div id="chat-history-list"><div id="chat-items">${Array.from({length:60}, (_, i) => '<div class="chat-item">观众 ' + (i + 1) + '　今天的直播好精彩</div>').join('')}</div></div></div>
 <div id="chat-control-panel-vm"><textarea aria-label="聊天输入"></textarea><button>发送</button></div></aside></main>
 <script>
 const pin = document.querySelector('#chat-msg-bubble-vm');
@@ -142,6 +148,32 @@ try {
   await page.goto('https://live.bilibili.com/901');
   await ready();
   await count(0);
+  const aside = page.locator('#aside-area-vm');
+  const nativeList = page.locator('#chat-history-list');
+  const note = page.locator('#pay-note-panel-vm');
+  for (const width of [300, 420]) {
+    await page.locator('html').evaluate((el, w) => el.style.setProperty('--aside-width', w + 'px'), width);
+    for (const pinned of [false, true]) {
+      await note.evaluate((el, active) => { el.textContent = active ? '醒目留言　谢谢主播' : ''; }, pinned);
+      await nativeList.evaluate(el => el.scrollTop = 180);
+      const scroll = await nativeList.evaluate(el => el.scrollTop);
+      assert(scroll > 0);
+      await aside.screenshot({path:join(out, `chat-${width}-${pinned}-closed.png`)});
+      await expect(aside.locator('.footer')).toBeHidden();
+      const [avatars, overlay, list] = await Promise.all(['.avatars','.chat-overlay-layer','#chat-history-list'].map(sel => aside.locator(sel).boundingBox()));
+      assert(avatars.y + avatars.height <= overlay.y + 1);
+      assert(overlay.y + overlay.height <= list.y + 1);
+      await button().click();
+      await aside.screenshot({path:join(out, `chat-${width}-${pinned}-open.png`)});
+      await expect(panel().getByText('本场还没有收到 SC')).toBeVisible();
+      await expect(panel().locator('.footer')).toBeVisible();
+      await panel().getByRole('button', {name:'返回聊天',exact:false}).click();
+      await expect(aside.locator('.footer')).toBeHidden();
+      assert.equal(await nativeList.evaluate(el => el.scrollTop), scroll);
+    }
+  }
+  await note.evaluate(el => { el.textContent = ''; });
+
   await button().click();
   await expect(panel().getByText('本场还没有收到 SC')).toBeVisible();
   await panel().getByRole('button', {name: '返回聊天', exact: false}).click();

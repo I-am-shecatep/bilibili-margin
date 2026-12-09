@@ -8,6 +8,9 @@
 
 [hidden] { display: none !important; }
 
+/* Native history is a stacking context at 9, with entry effects above it. */
+:host([data-open]) { z-index: 101; }
+
 button {
   border: 0;
   border-radius: 999px;

@@ -60,7 +60,7 @@ export function mountLiveSc(): void {
   body.append(list, emptyState);
   section.append(back, filters, notice, body, footer);
   bar.append(toggle);
-  root.append(style, bar, section);
+  root.append(style, bar);
 
   let current: OpenArchive | undefined;
   let items: LiveSc[] = [];
@@ -105,7 +105,9 @@ export function mountLiveSc(): void {
   };
   const setOpen = (value: boolean) => {
     opened = value;
-    section.hidden = !value;
+    host.toggleAttribute('data-open', value);
+    if (value) root.append(section);
+    else section.remove();
     toggle.setAttribute('aria-expanded', String(value));
     if (value) render(false);
   };
